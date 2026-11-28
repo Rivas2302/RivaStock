@@ -424,6 +424,8 @@ export async function exportSalesReportToExcel(
   currencySymbol: string,
   rangeLabel: string,
   businessName: string,
+  filtersLabel = 'Sin filtros adicionales',
+  comparison?: { rangeLabel: string; kpis: ReportKpis },
 ): Promise<void> {
   const excelDate = (value: string) => {
     const [year, month, day] = value.split('-').map(Number);
@@ -434,6 +436,8 @@ export async function exportSalesReportToExcel(
     ['REPORTE DE VENTAS', ''],
     ['Negocio', businessName],
     ['Período', rangeLabel],
+    ['Filtros', filtersLabel],
+    ['Comparado con', comparison?.rangeLabel ?? 'No disponible'],
     ['Vendido', roundPrice(k.totalSales)],
     ['Cobrado por fecha de pago', roundPrice(k.collectedAmount)],
     ['Por cobrar en ventas del período', roundPrice(k.pendingAmount)],
@@ -445,6 +449,10 @@ export async function exportSalesReportToExcel(
     ['Unidades', k.unitsSold],
     ['Costo histórico completo', `${k.costAvailableCount} de ${k.transactionCount} tickets`],
     ['Cobros con fecha estimada', report.receipts.filter(receipt => receipt.legacyFallback).length],
+    ['Vendido (período anterior)', comparison ? roundPrice(comparison.kpis.totalSales) : ''],
+    ['Cobrado (período anterior)', comparison ? roundPrice(comparison.kpis.collectedAmount) : ''],
+    ['Ganancia bruta (período anterior)', comparison ? roundPrice(comparison.kpis.grossProfit) : ''],
+    ['Resultado (período anterior)', comparison ? roundPrice(comparison.kpis.netProfit) : ''],
   ];
   const ticketRows = report.sales.map(row => [
     row.ticketNumber, excelDate(row.date), row.client, row.productName, row.quantity,
@@ -453,8 +461,9 @@ export async function exportSalesReportToExcel(
     roundPrice(row.pending), row.status, row.paymentMethod,
   ]);
   const productRows = report.products.map(row => [
-    row.ticketNumber, excelDate(row.date), row.productName, row.quantity,
-    roundPrice(row.unitPrice), roundPrice(row.subtotal), roundPrice(row.discount),
+    row.ticketNumber, excelDate(row.date), row.productName, row.categoryName,
+    row.holders.map(holder => holder.name).join(', ') || 'Sin titular',
+    row.quantity, roundPrice(row.unitPrice), roundPrice(row.subtotal), roundPrice(row.discount),
     roundPrice(row.adjustment), roundPrice(row.total),
     row.cost === null ? '' : roundPrice(row.cost),
     row.grossProfit === null ? '' : roundPrice(row.grossProfit),
@@ -471,7 +480,7 @@ export async function exportSalesReportToExcel(
       rows: summaryRows,
       widths: [38, 42],
       headerRows: 0,
-      moneyCells: [[3, 1], [4, 1], [5, 1], [6, 1], [7, 1], [8, 1], [9, 1]],
+      moneyCells: [[5, 1], [6, 1], [7, 1], [8, 1], [9, 1], [10, 1], [11, 1], [16, 1], [17, 1], [18, 1], [19, 1]],
     },
     {
       name: 'Tickets',
@@ -486,11 +495,11 @@ export async function exportSalesReportToExcel(
     {
       name: 'Productos vendidos',
       rows: [
-        ['Ticket', 'Fecha', 'Producto', 'Cantidad', 'Precio unitario', 'Subtotal', 'Descuento', 'Ajuste aplicado', 'Importe neto producto', 'Costo histórico', 'Ganancia bruta', 'Costo disponible'],
+        ['Ticket', 'Fecha', 'Producto', 'Categoría', 'Titular(es)', 'Cantidad', 'Precio unitario', 'Subtotal', 'Descuento', 'Ajuste aplicado', 'Importe neto producto', 'Costo histórico', 'Ganancia bruta', 'Costo disponible'],
         ...productRows,
       ],
-      widths: [14, 16, 36, 12, 18, 16, 16, 18, 22, 18, 18, 20],
-      moneyColumns: [4, 5, 6, 7, 8, 9, 10],
+      widths: [14, 16, 36, 22, 24, 12, 18, 16, 16, 18, 22, 18, 18, 20],
+      moneyColumns: [6, 7, 8, 9, 10, 11, 12],
       dateColumns: [1],
     },
     {
@@ -513,6 +522,8 @@ export async function exportSalesReportToPDF(
   report: SalesReportData,
   ctx: PdfReportContext,
   mode: 'summary' | 'detail',
+  filtersLabel = 'Sin filtros adicionales',
+  comparison?: { rangeLabel: string; kpis: ReportKpis },
 ): Promise<void> {
   const k = report.kpis;
   const summaryRows: Array<[string, string]> = [
@@ -525,6 +536,14 @@ export async function exportSalesReportToPDF(
     ['Resultado después de gastos', formatCurrency(roundPrice(k.netProfit))],
     ['Tickets y unidades', `${k.transactionCount} tickets · ${k.unitsSold} unidades`],
     ['Costo histórico completo', `${k.costAvailableCount} de ${k.transactionCount} tickets; ${k.costMissingCount} incompletos`],
+    ['Filtros', filtersLabel],
+    ...(comparison ? [
+      ['Período anterior', comparison.rangeLabel],
+      ['Vendido anterior', formatCurrency(roundPrice(comparison.kpis.totalSales))],
+      ['Cobrado anterior', formatCurrency(roundPrice(comparison.kpis.collectedAmount))],
+      ['Ganancia bruta anterior', formatCurrency(roundPrice(comparison.kpis.grossProfit))],
+      ['Resultado anterior', formatCurrency(roundPrice(comparison.kpis.netProfit))],
+    ] : []),
   ];
   await exportToPDF(ctx, {
     title: mode === 'summary' ? 'Resumen de ventas' : 'Detalle de ventas',
@@ -557,6 +576,7 @@ export async function exportSalesReportToPDF(
       cobrado: formatCurrency(roundPrice(row.collected)),
       saldo: formatCurrency(roundPrice(row.pending)),
     })),
+    filtersLabel,
     fileName: `reporte-ventas-${mode}-${new Date().toISOString().slice(0, 10)}.pdf`,
   });
 }
