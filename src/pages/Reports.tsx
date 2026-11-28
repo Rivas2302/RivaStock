@@ -227,7 +227,12 @@ export default function Reports() {
     selection.holderId !== 'all' ? holderOptions.find(option => option.id === selection.holderId)?.name ?? 'Titular seleccionado' : null,
     selection.status !== 'all' ? selection.status : null,
   ].filter((label): label is string => Boolean(label));
-  const exportFiltersLabel = selectionLabels.length ? selectionLabels.join(' · ') : 'Sin filtros adicionales';
+  const exportFiltersLabel = [
+    selectionLabels.length ? selectionLabels.join(' · ') : 'Sin filtros adicionales',
+    selectionLabels.some(label => label !== 'Pagado' && label !== 'Pendiente')
+      ? 'Categoría/titular selecciona tickets completos'
+      : null,
+  ].filter(Boolean).join(' · ');
   const compareSummary = visiblePreviousReport ? {
     rangeLabel: rangeLabel(previousPeriod.from, previousPeriod.to),
     kpis: visiblePreviousReport.kpis,
@@ -295,6 +300,14 @@ export default function Reports() {
 
   const handleCustomDate = (field: 'from' | 'to', value: string) => {
     setFilters(prev => ({ ...prev, preset: 'custom', [field]: value }));
+  };
+
+  const handleSelectionChange = (field: keyof ReportSelectionFilters, value: string) => {
+    setSelection(prev => {
+      if (field === 'status') return { ...prev, status: value as ReportSelectionFilters['status'] };
+      if (field === 'categoryId') return { ...prev, categoryId: value };
+      return { ...prev, holderId: value };
+    });
   };
 
   const chartDaily = useMemo(() => {
@@ -394,7 +407,7 @@ export default function Reports() {
       selection={selection}
       categoryOptions={categoryOptions}
       holderOptions={holderOptions}
-      onSelectionChange={(field, value) => setSelection(prev => ({ ...prev, [field]: value }))}
+      onSelectionChange={handleSelectionChange}
       onClearSelection={() => setSelection({ categoryId: 'all', holderId: 'all', status: 'all' })}
       loading={loading}
       error={error}
@@ -603,7 +616,7 @@ export default function Reports() {
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">La ganancia se muestra cuando el costo histórico está completo.</p>
               {rankedProducts.length === 0 ? <div className="h-40 flex items-center justify-center text-slate-400 text-sm">Sin ventas en el período</div> : (
-                <div className="space-y-3">{rankedProducts.map((p, i) => {
+                <div className="space-y-3">{rankedProducts.slice(0, 10).map((p, i) => {
                   const metric = productRanking === 'quantity' ? p.quantity : productRanking === 'revenue' ? p.revenue : p.grossProfit ?? 0;
                   const max = Math.max(1, ...rankedProducts.map(item => productRanking === 'quantity' ? item.quantity : productRanking === 'revenue' ? item.revenue : item.grossProfit ?? 0));
                   const pct = Math.round(Math.max(0, metric) / max * 100);
