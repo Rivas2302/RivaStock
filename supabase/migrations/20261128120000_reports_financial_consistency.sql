@@ -256,12 +256,45 @@ BEGIN
       i.line_rank, i.ticket_adjustment, i.rounded_adjustment_part,
       i.previous_adjustment_parts, i.active_snapshot_total, i.product_total
   ),
+  allocation_owners AS (
+    SELECT owner_rows.sale_item_id,
+      jsonb_agg(jsonb_build_object('id', owner_rows.owner_id, 'name', owner_rows.owner_name)
+        ORDER BY owner_rows.owner_name) AS holders
+    FROM (
+      SELECT a.sale_item_id,
+        a.inventory_owner_id_snapshot::text AS owner_id,
+        a.inventory_owner_name_snapshot AS owner_name
+      FROM public.sale_item_allocations a
+      WHERE a.user_id = v_uid AND a.reversed_at IS NULL
+      GROUP BY a.sale_item_id, a.inventory_owner_id_snapshot, a.inventory_owner_name_snapshot
+    ) owner_rows
+    GROUP BY owner_rows.sale_item_id
+  ),
   product_rows AS (
     SELECT l.*,
       (l.allocation_count > 0
         AND l.allocated_quantity = l.quantity
-        AND l.non_estimated_cost) AS cost_available
+        AND l.non_estimated_cost) AS cost_available,
+      COALESCE(NULLIF(p.category_id, ''),
+        CASE WHEN NULLIF(btrim(p.category), '') IS NOT NULL THEN 'name:' || lower(btrim(p.category)) END,
+        'uncategorized') AS category_id,
+      COALESCE(NULLIF(btrim(p.category), ''), c.name, 'Sin categoría') AS category_name,
+      COALESCE(ao.holders,
+        CASE WHEN p.inventory_owner_id IS NOT NULL THEN
+          jsonb_build_array(jsonb_build_object(
+            'id', p.inventory_owner_id::text,
+            'name', COALESCE(owner.name, 'Titular')
+          ))
+        ELSE '[]'::jsonb END
+      ) AS holders
     FROM line_costs l
+    LEFT JOIN public.products p
+      ON p.user_id = v_uid AND p.id::text = l.product_id
+    LEFT JOIN public.categories c
+      ON c.user_id = v_uid AND c.id::text = p.category_id
+    LEFT JOIN public.inventory_owners owner
+      ON owner.user_id = v_uid AND owner.id = p.inventory_owner_id
+    LEFT JOIN allocation_owners ao ON ao.sale_item_id = l.sale_item_id
   ),
   ticket_costs AS (
     SELECT sale_id,
@@ -319,7 +352,6 @@ BEGIN
       FROM product_rows
       GROUP BY product_id, product_name
       ORDER BY SUM(quantity) DESC, SUM(product_total) DESC
-      LIMIT 5
     ) grouped_products
   ),
   kpi_values AS (
@@ -407,7 +439,10 @@ BEGIN
       'total', product_total,
       'cost', CASE WHEN cost_available THEN historical_cost ELSE NULL END,
       'grossProfit', CASE WHEN cost_available THEN product_total - historical_cost ELSE NULL END,
-      'costAvailable', cost_available
+      'costAvailable', cost_available,
+      'categoryId', category_id,
+      'categoryName', category_name,
+      'holders', holders
     ) ORDER BY sale_date DESC, sale_created_at DESC NULLS LAST, sale_id, line_number), '[]'::jsonb) AS data
     FROM product_rows
   ),
