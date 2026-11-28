@@ -398,7 +398,7 @@ export async function exportToPDF(
     doc.setFontSize(7);
     doc.setTextColor(51, 65, 85);
     options.summaryHighlights.slice(0, 3).forEach((item, index) => {
-      doc.text((index + 1) + '. ' + doc.splitTextToSize(item.label, pageWidth - margin * 2 - 25)[0], margin, cursorY + index * 4);
+      doc.text((index + 1) + '. ' + (doc.splitTextToSize(item.label, pageWidth - margin * 2 - 25)[0] ?? item.label), margin, cursorY + index * 4);
       const valueWidth = doc.getTextWidth(item.value);
       doc.text(item.value, pageWidth - margin - valueWidth, cursorY + index * 4);
     });
@@ -586,11 +586,11 @@ export async function exportSalesReportToPDF(
     ['Costo histórico completo', `${k.costAvailableCount} de ${k.transactionCount} tickets; ${k.costMissingCount} incompletos`],
     ['Filtros', filtersLabel],
     ...(comparison ? [
-      ['Período anterior', comparison.rangeLabel],
-      ['Vendido anterior', formatCurrency(roundPrice(comparison.kpis.totalSales))],
-      ['Cobrado anterior', formatCurrency(roundPrice(comparison.kpis.collectedAmount))],
-      ['Ganancia bruta anterior', formatCurrency(roundPrice(comparison.kpis.grossProfit))],
-      ['Resultado anterior', formatCurrency(roundPrice(comparison.kpis.netProfit))],
+      ['Período anterior', comparison.rangeLabel] as [string, string],
+      ['Vendido anterior', formatCurrency(roundPrice(comparison.kpis.totalSales))] as [string, string],
+      ['Cobrado anterior', formatCurrency(roundPrice(comparison.kpis.collectedAmount))] as [string, string],
+      ['Ganancia bruta anterior', formatCurrency(roundPrice(comparison.kpis.grossProfit))] as [string, string],
+      ['Resultado anterior', formatCurrency(roundPrice(comparison.kpis.netProfit))] as [string, string],
     ] : []),
   ];
   await exportToPDF(ctx, {
