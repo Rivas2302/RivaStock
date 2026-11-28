@@ -298,36 +298,36 @@ export default function Reports() {
   };
 
   const chartDaily = useMemo(() => {
-    if (!report) return [];
-    return report.daily.map(d => ({
+    if (!visibleReport) return [];
+    return visibleReport.daily.map(d => ({
       date:  formatDate(d.date),
       total: roundPrice(d.total),
       count: d.count,
     }));
-  }, [report]);
+  }, [visibleReport]);
 
   const chartPayments = useMemo(() => {
-    if (!report) return [];
-    return report.byPayment
+    if (!visibleReport) return [];
+    return visibleReport.byPayment
       .filter(p => p.total > 0)
       .map(p => ({
         name:  p.paymentMethod,
         value: roundPrice(p.total),
         count: p.count,
       }));
-  }, [report]);
+  }, [visibleReport]);
 
   const rankedProducts = useMemo(() => {
-    if (!report) return [];
+    if (!visibleReport) return [];
     const value = (product: ReportTopProduct) => productRanking === 'quantity'
       ? product.quantity
       : productRanking === 'revenue'
         ? product.revenue
         : product.grossProfit ?? Number.NEGATIVE_INFINITY;
-    return [...report.topProducts].sort((a, b) => value(b) - value(a));
-  }, [report, productRanking]);
+    return [...visibleReport.topProducts].sort((a, b) => value(b) - value(a));
+  }, [visibleReport, productRanking]);
 
-  const topProductsChart = useMemo(() => rankedProducts.map(p => ({
+  const topProductsChart = useMemo(() => rankedProducts.slice(0, 10).map(p => ({
     name: p.productName,
     cantidad: p.quantity,
     ingresos: roundPrice(p.revenue),
@@ -533,17 +533,17 @@ export default function Reports() {
       )}
 
       {/* Report content */}
-      {report && !loading && (
+      {visibleReport && !loading && (
         <>
           {/* Indicadores conciliados del período */}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-            <KpiCard title="Vendido en el período" value={formatCurrency(roundPrice(report.kpis.totalSales))} subtitle={`${report.kpis.transactionCount} tickets · ${report.kpis.unitsSold} unidades`} icon={Wallet} color="indigo" delay={0} />
-            <KpiCard title="Cobrado por fecha de pago" value={formatCurrency(roundPrice(report.kpis.collectedAmount))} subtitle="Incluye señas y pagos parciales registrados" icon={Receipt} color="emerald" delay={0.05} />
-            <KpiCard title="Por cobrar" value={formatCurrency(roundPrice(report.kpis.pendingAmount))} subtitle={`${report.kpis.pendingCount} tickets con saldo`} icon={Clock} color="amber" delay={0.1} />
-            <KpiCard title="Costo de lo vendido" value={report.kpis.costAvailableCount ? formatCurrency(roundPrice(report.kpis.costOfGoodsSold)) : 'Sin datos'} subtitle={`${report.kpis.costAvailableCount} de ${report.kpis.transactionCount} tickets con costo histórico`} icon={TrendingUp} color="blue" delay={0.15} />
-            <KpiCard title="Ganancia bruta" value={report.kpis.costAvailableCount ? formatCurrency(roundPrice(report.kpis.grossProfit)) : 'Sin datos'} subtitle={`Envío excluido · ${report.kpis.costMissingCount} costos incompletos`} icon={Award} color="emerald" delay={0.2} />
-            <KpiCard title="Resultado después de gastos" value={report.kpis.costAvailableCount ? formatCurrency(roundPrice(report.kpis.netProfit)) : 'Sin datos'} subtitle={`Gastos pagados: ${formatCurrency(roundPrice(report.kpis.expenseTotal))}`} icon={BarChart3} color="violet" delay={0.25} />
-            <KpiCard title="Envíos cobrados" value={formatCurrency(roundPrice(report.shippingCollected))} subtitle="Prorrateado según los cobros registrados" icon={Truck} color="blue" delay={0.3} />
+            <KpiCard title="Vendido en el período" value={formatCurrency(roundPrice(visibleReport.kpis.totalSales))} subtitle={`${visibleReport.kpis.transactionCount} tickets · ${visibleReport.kpis.unitsSold} unidades`} icon={Wallet} color="indigo" delay={0} />
+            <KpiCard title="Cobrado por fecha de pago" value={formatCurrency(roundPrice(visibleReport.kpis.collectedAmount))} subtitle="Incluye señas y pagos parciales registrados" icon={Receipt} color="emerald" delay={0.05} />
+            <KpiCard title="Por cobrar" value={formatCurrency(roundPrice(visibleReport.kpis.pendingAmount))} subtitle={`${visibleReport.kpis.pendingCount} tickets con saldo`} icon={Clock} color="amber" delay={0.1} />
+            <KpiCard title="Costo de lo vendido" value={visibleReport.kpis.costAvailableCount ? formatCurrency(roundPrice(visibleReport.kpis.costOfGoodsSold)) : 'Sin datos'} subtitle={`${visibleReport.kpis.costAvailableCount} de ${visibleReport.kpis.transactionCount} tickets con costo histórico`} icon={TrendingUp} color="blue" delay={0.15} />
+            <KpiCard title="Ganancia bruta" value={visibleReport.kpis.costAvailableCount ? formatCurrency(roundPrice(visibleReport.kpis.grossProfit)) : 'Sin datos'} subtitle={`Envío excluido · ${visibleReport.kpis.costMissingCount} costos incompletos`} icon={Award} color="emerald" delay={0.2} />
+            <KpiCard title="Resultado después de gastos" value={visibleReport.kpis.costAvailableCount ? formatCurrency(roundPrice(visibleReport.kpis.netProfit)) : 'Sin datos'} subtitle={`Gastos pagados: ${formatCurrency(roundPrice(visibleReport.kpis.expenseTotal))}`} icon={BarChart3} color="violet" delay={0.25} />
+            <KpiCard title="Envíos cobrados" value={formatCurrency(roundPrice(visibleReport.shippingCollected))} subtitle="Prorrateado según los cobros registrados" icon={Truck} color="blue" delay={0.3} />
           </div>
 
           {/* Top products + Payment distribution */}
@@ -716,14 +716,14 @@ export default function Reports() {
 
           {/* Ticket detail table */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-            <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between"><div><h3 className="font-bold text-slate-900 dark:text-white">Detalle de tickets</h3><p className="text-xs text-slate-500 dark:text-slate-400">{report.sales.length} tickets en el período · el total final aparece una vez por ticket</p></div></div>
+            <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between"><div><h3 className="font-bold text-slate-900 dark:text-white">Detalle de tickets</h3><p className="text-xs text-slate-500 dark:text-slate-400">{visibleReport.sales.length} tickets en el período · el total final aparece una vez por ticket</p></div></div>
             <div className="overflow-x-auto max-h-[480px] overflow-y-auto">
               <table className="w-full min-w-[1240px] text-left">
                 <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 text-xs uppercase font-semibold sticky top-0 z-10"><tr>
                   <th className="px-4 py-3">Ticket</th><th className="px-4 py-3">Fecha</th><th className="px-4 py-3">Cliente / productos</th><th className="px-4 py-3 text-right">Unidades</th><th className="px-4 py-3 text-right">Subtotal</th><th className="px-4 py-3 text-right">Descuento</th><th className="px-4 py-3 text-right">Ajuste</th><th className="px-4 py-3 text-right">Envío</th><th className="px-4 py-3 text-right">Total final</th><th className="px-4 py-3 text-right">Cobrado</th><th className="px-4 py-3 text-right">Saldo</th><th className="px-4 py-3">Medio</th><th className="px-4 py-3">Estado</th>
                 </tr></thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                  {report.sales.length === 0 ? <tr><td colSpan={13} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">No hay ventas en el período seleccionado</td></tr> : pagination.rows.map(s => (
+                  {visibleReport.sales.length === 0 ? <tr><td colSpan={13} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">No hay ventas en el período seleccionado</td></tr> : pagination.rows.map(s => (
                     <tr key={s.id} className="text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                       <td className="px-4 py-3 whitespace-nowrap"><a className="font-bold text-indigo-600 hover:underline dark:text-indigo-300" href={`/ventas?sale=${encodeURIComponent(s.id)}`}>{s.ticketNumber}</a></td>
                       <td className="px-4 py-3 whitespace-nowrap dark:text-slate-300">{formatDate(s.date)}</td><td className="px-4 py-3"><span className="block max-w-72 font-medium text-slate-900 dark:text-white">{s.productName}</span><span className="text-xs text-slate-500 dark:text-slate-400">{s.client ?? 'Sin cliente'}</span></td>
