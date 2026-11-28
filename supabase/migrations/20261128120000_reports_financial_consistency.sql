@@ -135,7 +135,7 @@ BEGIN
     SELECT s.id AS sale_id, s.date AS sale_date, s.created_at AS sale_created_at,
       s.total AS sale_total, s.report_shipping AS shipping,
       si.id AS sale_item_id, si.line_number,
-      si.product_id_snapshot AS product_id,
+      si.product_id_snapshot::text AS product_id,
       si.product_name_snapshot AS product_name,
       si.quantity,
       si.unit_price,
@@ -330,15 +330,13 @@ BEGIN
       COUNT(*) FILTER (WHERE sm.pending_to_date > 0)::integer AS pending_count,
       COALESCE(SUM(sm.pending_to_date), 0)::numeric AS pending_amount,
       COALESCE(SUM(sm.collected_to_date), 0)::numeric AS collected_to_date,
-      COALESCE(SUM(pr.quantity), 0)::integer AS units_sold,
+      (SELECT COALESCE(SUM(pr.quantity), 0)::integer FROM product_rows pr) AS units_sold,
       COUNT(*) FILTER (WHERE tc.cost_complete)::integer AS cost_available_count,
       (COUNT(*) - COUNT(*) FILTER (WHERE tc.cost_complete))::integer AS cost_missing_count,
       COALESCE(SUM(tc.cost_of_goods) FILTER (WHERE tc.cost_complete), 0)::numeric AS cost_of_goods_sold,
       COALESCE(SUM(tc.product_revenue - tc.cost_of_goods) FILTER (WHERE tc.cost_complete), 0)::numeric AS gross_profit
     FROM sale_money sm
     LEFT JOIN ticket_costs tc ON tc.sale_id = sm.id
-    LEFT JOIN product_rows pr ON pr.sale_id = sm.id
-    GROUP BY (SELECT COUNT(*) FROM sale_money)
   ),
   expense_values AS (
     SELECT COALESCE(SUM(cf.amount), 0)::numeric AS expense_total
@@ -374,7 +372,24 @@ BEGIN
     ) p
   ),
   ticket_json AS (
-    SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY t.date DESC, t.id DESC), '[]'::jsonb) AS data
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+      'id', t.id,
+      'ticketNumber', t.ticket_number,
+      'date', t.date,
+      'client', t.client,
+      'productName', t.product_name,
+      'quantity', t.quantity,
+      'subtotal', t.subtotal,
+      'discount', t.discount,
+      'adjustment', t.adjustment,
+      'shipping', t.shipping,
+      'total', t.total,
+      'collected', t.collected,
+      'pending', t.pending,
+      'paymentMethod', t.payment_method,
+      'status', t.status,
+      'source', t.source
+    ) ORDER BY t.date DESC, t.id DESC), '[]'::jsonb) AS data
     FROM ticket_rows t
   ),
   products_json AS (
