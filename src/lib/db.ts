@@ -404,6 +404,15 @@ export function normalizeSalesReport(data: unknown): SalesReportData {
           ? null
           : reportNumber(row.grossProfit ?? row.gross_profit),
         costAvailable: row.costAvailable === true || row.cost_available === true,
+        categoryId: reportText(row.categoryId ?? row.category_id, 'uncategorized'),
+        categoryName: reportText(row.categoryName ?? row.category_name, 'Sin categoría'),
+        holders: (Array.isArray(row.holders) ? row.holders : []).map((holder) => {
+          const owner = reportRecord(holder);
+          return {
+            id: reportText(owner.id),
+            name: reportText(owner.name, 'Titular'),
+          };
+        }).filter((holder) => holder.id.length > 0),
       };
     }),
     receipts: (Array.isArray(raw.receipts) ? raw.receipts : []).map((receipt) => {
