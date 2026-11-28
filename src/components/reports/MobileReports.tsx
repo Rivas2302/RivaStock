@@ -99,7 +99,7 @@ export default function MobileReports({
             </select>
           </label>
           <button type="button" onClick={onClearSelection} disabled={selection.categoryId === 'all' && selection.holderId === 'all' && selection.status === 'all'} className="min-h-11 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-700 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200">Limpiar filtros</button>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Categoría y titular seleccionan tickets completos con algún producto coincidente. Cobros y gastos siguen la fecha real del movimiento.</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Categoría y titular seleccionan tickets completos con algún producto coincidente; estado filtra tickets. Cobros y gastos siguen la fecha real del movimiento.</p>
         </section>
       )}
 
