@@ -519,7 +519,7 @@ export async function exportSalesReportToExcel(
   ]);
   const receiptRows = report.receipts.map(row => [
     excelDate(row.date), row.ticketNumber ?? 'Sin ticket asociado', row.paymentMethod,
-    roundPrice(row.amount), row.description,
+    roundPrice(row.amount), row.description, row.legacyFallback ? 'Fecha estimada' : 'Registrado',
   ]);
 
   await exportWorkbookToExcel([
@@ -553,10 +553,10 @@ export async function exportSalesReportToExcel(
     {
       name: 'Cobros',
       rows: [
-        ['Fecha de pago', 'Ticket', 'Medio de pago', 'Importe cobrado', 'Detalle'],
+        ['Fecha de pago', 'Ticket', 'Medio de pago', 'Importe cobrado', 'Detalle', 'Origen de fecha'],
         ...receiptRows,
       ],
-      widths: [16, 18, 20, 18, 48],
+      widths: [16, 18, 20, 18, 48, 18],
       moneyColumns: [3],
       dateColumns: [0],
     },
@@ -584,7 +584,6 @@ export async function exportSalesReportToPDF(
     ['Resultado después de gastos', formatCurrency(roundPrice(k.netProfit))],
     ['Tickets y unidades', `${k.transactionCount} tickets · ${k.unitsSold} unidades`],
     ['Costo histórico completo', `${k.costAvailableCount} de ${k.transactionCount} tickets; ${k.costMissingCount} incompletos`],
-    ['Filtros', filtersLabel],
     ...(comparison ? [
       ['Período anterior', comparison.rangeLabel] as [string, string],
       ['Vendido anterior', formatCurrency(roundPrice(comparison.kpis.totalSales))] as [string, string],
