@@ -29,7 +29,13 @@ const periods: { id: ReportRangePreset; label: string }[] = [
   { id: 'custom', label: 'Elegir fechas' },
 ];
 
-const paymentColors = ['bg-indigo-500', 'bg-emerald-500', 'bg-amber-500', 'bg-sky-500', 'bg-pink-500'];
+const paymentColors = [
+  'bg-gradient-to-r from-indigo-700 via-indigo-500 to-violet-300 shadow-[0_0_14px_rgba(99,102,241,0.38)]',
+  'bg-gradient-to-r from-emerald-700 via-emerald-500 to-teal-300 shadow-[0_0_14px_rgba(16,185,129,0.34)]',
+  'bg-gradient-to-r from-amber-700 via-amber-500 to-yellow-300 shadow-[0_0_14px_rgba(245,158,11,0.32)]',
+  'bg-gradient-to-r from-sky-700 via-sky-500 to-cyan-300 shadow-[0_0_14px_rgba(56,189,248,0.32)]',
+  'bg-gradient-to-r from-pink-700 via-pink-500 to-rose-300 shadow-[0_0_14px_rgba(236,72,153,0.32)]',
+];
 
 export default function MobileReports({
   filters, report, previousReport, previousRangeLabel, selection, categoryOptions, holderOptions,
@@ -172,26 +178,26 @@ export default function MobileReports({
           </section>
         )}
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+        <section className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-indigo-50 p-4 shadow-[0_12px_32px_rgba(15,23,42,0.08)] dark:border-slate-700/80 dark:from-slate-800 dark:via-slate-900 dark:to-slate-950 dark:shadow-[0_18px_42px_rgba(0,0,0,0.32)]">
           <div className="mb-4 flex items-baseline justify-between gap-2"><h2 className="text-base font-bold">Cobros por fecha de pago</h2><span className="text-xs text-slate-500 dark:text-slate-400">Últimos {daily.length} días</span></div>
-          {daily.length === 0 ? <p className="py-5 text-center text-sm text-slate-500 dark:text-slate-400">Sin datos para graficar</p> : <div role="img" aria-label="Gráfico de barras de cobros por fecha de pago" className="flex h-36 items-end gap-2">
+          {daily.length === 0 ? <p className="py-5 text-center text-sm text-slate-500 dark:text-slate-400">Sin datos para graficar</p> : <div role="img" aria-label="Gráfico de barras de cobros por fecha de pago" className="relative flex h-40 items-end gap-1.5 border-b border-slate-300/70 pb-1 dark:border-slate-700" style={{ backgroundImage: 'repeating-linear-gradient(to top, rgba(148,163,184,0.12) 0 1px, transparent 1px 25%)' }}>
             {daily.map(point => <div key={point.date} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2" title={`${formatDate(point.date)}: ${formatCurrency(point.total)}`}>
-              <span className="w-full max-w-8 rounded-t-md bg-indigo-500" style={{ height: `${Math.max(4, point.total / maxDaily * 100)}%` }} />
+              <span className="w-full max-w-8 rounded-t-lg bg-gradient-to-t from-indigo-800 via-indigo-500 to-violet-300 shadow-[0_0_18px_rgba(99,102,241,0.28)] transition-all duration-300" style={{ height: `${Math.max(4, point.total / maxDaily * 100)}%` }} />
               <span className="text-[10px] text-slate-500 dark:text-slate-400">{formatDate(point.date).split(' ')[0]?.slice(0, 2)}</span>
             </div>)}
           </div>}
         </section>
 
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <section className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-violet-50 shadow-[0_12px_32px_rgba(15,23,42,0.08)] dark:border-slate-700/80 dark:from-slate-800 dark:via-slate-900 dark:to-slate-950 dark:shadow-[0_18px_42px_rgba(0,0,0,0.32)]">
           <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-4">
             <h2 className="text-sm font-bold">Productos</h2>
             <select aria-label="Ordenar productos" value={productMetric} onChange={event => setProductMetric(event.target.value as typeof productMetric)} className="min-h-9 max-w-44 rounded-lg border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-800">
               <option value="quantity">Unidades vendidas</option><option value="revenue">Importe vendido</option><option value="profit">Ganancia bruta</option>
             </select>
           </div>
-          {rankedProducts.length === 0 ? <p className="px-4 py-5 text-sm text-slate-500 dark:text-slate-400">Sin ventas en el período</p> : rankedProducts.slice(0, 5).map((product, index) => <button type="button" key={`${product.productId || product.productName}-${index}`} aria-label={`Ver tickets de ${product.productName}`} onClick={() => setSelectedProduct(product)} className="block w-full border-t border-slate-100 px-4 py-3 text-left first:border-0 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500 dark:border-slate-800">
-            <div className="mb-2 flex items-center gap-2"><span className="w-5 text-xs font-bold text-slate-500">{index + 1}</span><span className="min-w-0 flex-1 truncate text-sm font-semibold">{product.productName}</span><span className="text-sm font-bold">{productMetric === 'quantity' ? `${product.quantity} u.` : productMetric === 'revenue' ? formatCurrency(roundPrice(product.revenue)) : product.grossProfit === null ? 'Sin costo' : formatCurrency(roundPrice(product.grossProfit))}</span></div>
-            <div className="ml-7 flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full rounded-full bg-indigo-500" style={{ width: `${Math.max(3, productValue(product) / maxProduct * 100)}%` }} /></div><span className="text-xs text-slate-500 dark:text-slate-400">{product.quantity} u. · {formatCurrency(roundPrice(product.revenue))}</span></div>
+          {rankedProducts.length === 0 ? <p className="px-4 py-5 text-sm text-slate-500 dark:text-slate-400">Sin ventas en el período</p> : rankedProducts.slice(0, 5).map((product, index) => <button type="button" key={`${product.productId || product.productName}-${index}`} aria-label={`Ver tickets de ${product.productName}`} onClick={() => setSelectedProduct(product)} className="group block w-full border-t border-slate-100 px-4 py-3 text-left first:border-0 transition-colors hover:bg-indigo-50/60 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500 dark:border-slate-800 dark:hover:bg-indigo-500/5">
+            <div className="mb-2 flex items-center gap-2"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-700 text-[10px] font-black text-white shadow-[0_4px_12px_rgba(99,102,241,0.35)]">{index + 1}</span><span className="min-w-0 flex-1 truncate text-sm font-semibold">{product.productName}</span><span className="text-sm font-bold">{productMetric === 'quantity' ? `${product.quantity} u.` : productMetric === 'revenue' ? formatCurrency(roundPrice(product.revenue)) : product.grossProfit === null ? 'Sin costo' : formatCurrency(roundPrice(product.grossProfit))}</span></div>
+            <div className="ml-8 flex items-center gap-2"><div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100 shadow-inner dark:bg-slate-950/80"><div className="h-full rounded-full bg-gradient-to-r from-indigo-600 via-violet-500 to-fuchsia-300 shadow-[0_0_12px_rgba(139,92,246,0.42)] transition-all duration-500" style={{ width: `${Math.max(3, productValue(product) / maxProduct * 100)}%` }} /></div><span className="text-xs text-slate-500 dark:text-slate-400">{product.quantity} u. · {formatCurrency(roundPrice(product.revenue))}</span></div>
           </button>)}
           {selectedProduct && <div className="border-t border-slate-200 p-4 dark:border-slate-800">
             <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="text-sm font-bold">Tickets · {selectedProduct.productName}</h3><p className="text-xs text-slate-500 dark:text-slate-400">{selectedProductTickets.length} tickets</p></div><button type="button" onClick={() => setSelectedProduct(null)} className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-semibold dark:border-slate-700">Cerrar</button></div>
@@ -204,11 +210,11 @@ export default function MobileReports({
           </div>}
         </section>
 
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="px-4 pb-2 pt-4 text-sm font-bold">Cobros por medio de pago</h2>
-          {report.byPayment.filter(item => item.total > 0).length === 0 ? <p className="px-4 py-5 text-sm text-slate-500 dark:text-slate-400">Sin ventas cobradas en el período</p> : report.byPayment.filter(item => item.total > 0).map((payment, index) => <div key={payment.paymentMethod} className="border-t border-slate-100 px-4 py-3 first:border-0 dark:border-slate-800">
+        <section className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-emerald-50 p-1 shadow-[0_12px_32px_rgba(15,23,42,0.08)] dark:border-slate-700/80 dark:from-slate-800 dark:via-slate-900 dark:to-slate-950 dark:shadow-[0_18px_42px_rgba(0,0,0,0.32)]">
+          <h2 className="px-3 pb-2 pt-3 text-sm font-bold">Cobros por medio de pago</h2>
+          {report.byPayment.filter(item => item.total > 0).length === 0 ? <p className="px-4 py-5 text-sm text-slate-500 dark:text-slate-400">Sin ventas cobradas en el período</p> : report.byPayment.filter(item => item.total > 0).map((payment, index) => <div key={payment.paymentMethod} className="mx-2 mb-2 rounded-xl border border-slate-200/70 bg-white/65 px-3 py-3 dark:border-slate-700/70 dark:bg-slate-950/30">
             <div className="mb-2 flex justify-between gap-2 text-sm"><span>{payment.paymentMethod}</span><strong>{formatCurrency(roundPrice(payment.total))} <span className="font-normal text-slate-500">· {Math.round(payment.total / Math.max(1, report.kpis.collectedAmount) * 100)}%</span></strong></div>
-            <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className={`h-full rounded-full ${paymentColors[index % paymentColors.length]}`} style={{ width: `${Math.min(100, payment.total / maxPayment * 100)}%` }} /></div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-slate-100 shadow-inner dark:bg-slate-950/80"><div className={`h-full rounded-full ${paymentColors[index % paymentColors.length]}`} style={{ width: `${Math.min(100, payment.total / maxPayment * 100)}%` }} /></div>
           </div>)}
         </section>
 
