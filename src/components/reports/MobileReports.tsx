@@ -146,7 +146,7 @@ export default function MobileReports({
           <Metric label="Vendido" value={formatCurrency(roundPrice(report.kpis.totalSales))} hint={`${report.kpis.transactionCount} tickets · ${report.kpis.unitsSold} unidades`} />
           <Metric label="Cobrado en el período" value={formatCurrency(roundPrice(report.kpis.collectedAmount))} hint="Por fecha de pago" />
           <Metric label="Por cobrar" value={formatCurrency(roundPrice(report.kpis.pendingAmount))} hint="Saldo actual de estas ventas" warning />
-          <Metric label="Costo de lo vendido" value={formatCurrency(roundPrice(report.kpis.costOfGoodsSold))} hint={`${report.kpis.costAvailableCount}/${report.kpis.transactionCount} tickets completos`} />
+          <Metric label="Costo de lo vendido" value={report.kpis.costAvailableCount ? formatCurrency(roundPrice(report.kpis.costOfGoodsSold)) : 'Sin datos'} hint={`${report.kpis.costAvailableCount}/${report.kpis.transactionCount} tickets completos`} />
           <Metric label="Ganancia bruta" value={report.kpis.costAvailableCount ? formatCurrency(roundPrice(report.kpis.grossProfit)) : 'Sin datos'} hint={`${report.kpis.costMissingCount} sin costo histórico`} />
           <Metric label="Resultado tras gastos" value={report.kpis.costAvailableCount ? formatCurrency(roundPrice(report.kpis.netProfit)) : 'Sin datos'} hint={`Gastos: ${formatCurrency(roundPrice(report.kpis.expenseTotal))}${report.kpis.costMissingCount ? ` · parcial: ${report.kpis.costMissingCount} costos faltantes` : ''}`} />
           <Metric label="Envíos cobrados" value={formatCurrency(roundPrice(report.shippingCollected))} hint="Estimado por los cobros registrados" />
