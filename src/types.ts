@@ -660,7 +660,7 @@ export interface ReportFilters {
   to:   string; // YYYY-MM-DD (local), inclusive
 }
 
-export type ReportCollectionStatusFilter = 'all' | 'Pagado' | 'Pendiente';
+export type ReportCollectionStatusFilter = 'all' | 'Pagado' | 'Pendiente' | 'No Pagado';
 
 export interface ReportSelectionFilters {
   categoryId: string;
