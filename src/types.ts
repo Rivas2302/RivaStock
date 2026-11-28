@@ -661,54 +661,111 @@ export interface ReportFilters {
 }
 
 export interface ReportKpis {
-  totalSales:      number; // suma de `total` de ventas Pagado en el rango
-  transactionCount:number; // cantidad de ventas (cualquier estado) en el rango
-  paidCount:       number; // cantidad Pagado
-  pendingCount:    number; // cantidad Pendiente/No Pagado
-  averageTicket:   number; // totalSales / paidCount (0 si paidCount===0)
-  pendingAmount:   number; // suma de ventas no pagadas
+  /** Suma de los totales finales de tickets cuya fecha de venta cae en el período. */
+  totalSales: number;
+  transactionCount: number;
+  paidCount: number;
+  pendingCount: number;
+  averageTicket: number;
+  /** Saldo actual de los tickets vendidos en el período, neto de cobros parciales. */
+  pendingAmount: number;
+  /** Dinero que entró en las fechas del período, según la fecha de pago. */
+  collectedAmount: number;
+  /** Cobrado a la fecha de hoy en los tickets vendidos en el período. */
+  collectedToDate: number;
+  unitsSold: number;
+  costOfGoodsSold: number;
+  /** Se calcula solo sobre tickets con costo histórico completo. */
+  grossProfit: number;
+  costAvailableCount: number;
+  costMissingCount: number;
+  expenseTotal: number;
+  /** Parcial cuando costMissingCount es mayor que cero. */
+  netProfit: number;
 }
 
 export interface ReportTopProduct {
-  productId:   string;
+  productId: string;
   productName: string;
-  quantity:    number;
-  revenue:     number; // suma de (quantity * unitPrice) sin adjustment
+  quantity: number;
+  /** Importe final de productos, con descuentos y ajustes asignados; excluye envío. */
+  revenue: number;
+  grossProfit: number | null;
+  costAvailableCount: number;
+  costMissingCount: number;
 }
 
 export interface ReportPaymentSlice {
   paymentMethod: PaymentMethod | 'Sin especificar';
-  total:         number;
-  count:         number;
-}
-
-export interface ReportDailyPoint {
-  date:  string; // YYYY-MM-DD
-  total: number; // suma de ventas Pagado
+  total: number;
+  /** Cantidad de cobros, no cantidad de tickets. */
   count: number;
 }
 
-/** Una fila para la tabla y para exportar. Es una versión "aplanada" de Sale. */
+export interface ReportDailyPoint {
+  date: string;
+  /** Cobros asentados en la fecha del pago. */
+  total: number;
+  count: number;
+}
+
+/** Una fila por ticket; total aparece una sola vez y coincide con el total final de la venta. */
 export interface ReportSaleRow {
-  id:            string;
-  date:          string;
-  productName:   string;
-  quantity:      number;
-  unitPrice:     number;
-  total:         number;
+  id: string;
+  ticketNumber: string;
+  date: string;
+  productName: string;
+  quantity: number;
+  subtotal: number;
+  discount: number;
+  adjustment: number;
+  shipping: number;
+  total: number;
+  collected: number;
+  pending: number;
   paymentMethod: PaymentMethod | 'Sin especificar';
-  status:        Sale['status'];
-  client:        string | null;
-  source:        Sale['source'] | null;
+  status: Sale['status'];
+  client: string | null;
+  source: Sale['source'] | null;
+}
+
+export interface ReportProductRow {
+  saleId: string;
+  ticketNumber: string;
+  date: string;
+  productId: string | null;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
+  discount: number;
+  adjustment: number;
+  total: number;
+  cost: number | null;
+  grossProfit: number | null;
+  costAvailable: boolean;
+}
+
+export interface ReportReceiptRow {
+  id: string;
+  date: string;
+  saleId: string | null;
+  ticketNumber: string | null;
+  paymentMethod: PaymentMethod | 'Sin especificar';
+  amount: number;
+  description: string;
+  legacyFallback: boolean;
 }
 
 /** Payload completo que devuelve el RPC get_sales_report. */
 export interface SalesReportData {
-  kpis:           ReportKpis;
+  kpis: ReportKpis;
   shippingCollected: number;
-  daily:          ReportDailyPoint[];
-  byPayment:      ReportPaymentSlice[];
-  topProducts:    ReportTopProduct[];
-  sales:          ReportSaleRow[];
-  range:          { from: string; to: string };
+  daily: ReportDailyPoint[];
+  byPayment: ReportPaymentSlice[];
+  topProducts: ReportTopProduct[];
+  sales: ReportSaleRow[];
+  products: ReportProductRow[];
+  receipts: ReportReceiptRow[];
+  range: { from: string; to: string };
 }
