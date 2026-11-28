@@ -224,6 +224,8 @@ export interface ExportToPdfOptions {
   summaryOnly?: boolean;
   filtersLabel?: string;
   summaryRows?: Array<[string, string]>;
+  summaryChart?: Array<{ label: string; value: number }>;
+  summaryHighlights?: Array<{ label: string; value: string }>;
   orientation?: 'portrait' | 'landscape';
 }
 
@@ -355,6 +357,52 @@ export async function exportToPDF(
       doc.text(doc.splitTextToSize(value, cellWidth - 8), x + 4, y + 9);
     });
     cursorY += Math.ceil(options.summaryRows.length / columns) * 15 + 4;
+  }
+
+  if (options.summaryOnly && options.summaryChart?.length) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Evolución de cobros por fecha de pago', margin, cursorY + 3);
+    const chartTop = cursorY + 8;
+    const chartHeight = 26;
+    const baseline = chartTop + chartHeight;
+    const chartWidth = pageWidth - margin * 2;
+    const step = chartWidth / options.summaryChart.length;
+    const barWidth = Math.max(1.5, Math.min(8, step * 0.58));
+    const maxValue = Math.max(1, ...options.summaryChart.map(point => point.value));
+    doc.setDrawColor(203, 213, 225);
+    doc.line(margin, baseline, pageWidth - margin, baseline);
+    options.summaryChart.forEach((point, index) => {
+      const height = Math.max(0.8, (Math.max(0, point.value) / maxValue) * (chartHeight - 3));
+      const x = margin + index * step + (step - barWidth) / 2;
+      doc.setFillColor(...INDIGO_RGB);
+      doc.rect(x, baseline - height, barWidth, height, 'F');
+      if (options.summaryChart!.length <= 14) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(5.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text(point.label, x + barWidth / 2, baseline + 4, { align: 'center' });
+      }
+    });
+    cursorY = baseline + 10;
+  }
+
+  if (options.summaryOnly && options.summaryHighlights?.length) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Productos con mayor ganancia bruta', margin, cursorY + 2);
+    cursorY += 7;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(51, 65, 85);
+    options.summaryHighlights.slice(0, 3).forEach((item, index) => {
+      doc.text((index + 1) + '. ' + doc.splitTextToSize(item.label, pageWidth - margin * 2 - 25)[0], margin, cursorY + index * 4);
+      const valueWidth = doc.getTextWidth(item.value);
+      doc.text(item.value, pageWidth - margin - valueWidth, cursorY + index * 4);
+    });
+    cursorY += Math.min(options.summaryHighlights.length, 3) * 4 + 4;
   }
 
   // Main table
@@ -549,6 +597,15 @@ export async function exportSalesReportToPDF(
     title: mode === 'summary' ? 'Resumen de ventas' : 'Detalle de ventas',
     summaryOnly: mode === 'summary',
     summaryRows,
+    summaryChart: report.daily.slice(-14).map(point => ({
+      label: formatDate(point.date).slice(0, 5),
+      value: point.total,
+    })),
+    summaryHighlights: report.topProducts
+      .filter(product => product.grossProfit !== null)
+      .sort((a, b) => (b.grossProfit ?? 0) - (a.grossProfit ?? 0))
+      .slice(0, 3)
+      .map(product => ({ label: product.productName, value: formatCurrency(roundPrice(product.grossProfit ?? 0)) })),
     orientation: mode === 'detail' ? 'landscape' : 'portrait',
     columns: [
       { header: 'Ticket', dataKey: 'ticket' },
