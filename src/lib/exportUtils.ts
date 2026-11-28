@@ -490,9 +490,9 @@ export async function exportSalesReportToExcel(
     ['Cobrado por fecha de pago', roundPrice(k.collectedAmount)],
     ['Por cobrar en ventas del período', roundPrice(k.pendingAmount)],
     ['Costo de lo vendido (costo completo)', roundPrice(k.costOfGoodsSold)],
-    ['Ganancia bruta', roundPrice(k.grossProfit)],
+    [`Ganancia bruta${k.costMissingCount ? ' (parcial: faltan costos)' : ''}`, roundPrice(k.grossProfit)],
     ['Gastos pagados registrados', roundPrice(k.expenseTotal)],
-    ['Resultado después de gastos', roundPrice(k.netProfit)],
+    [`Resultado después de gastos${k.costMissingCount ? ' (parcial)' : ''}`, roundPrice(k.netProfit)],
     ['Tickets', k.transactionCount],
     ['Unidades', k.unitsSold],
     ['Costo histórico completo', `${k.costAvailableCount} de ${k.transactionCount} tickets`],
@@ -579,9 +579,9 @@ export async function exportSalesReportToPDF(
     ['Cobrado por fecha de pago', formatCurrency(roundPrice(k.collectedAmount))],
     ['Por cobrar en ventas del período', formatCurrency(roundPrice(k.pendingAmount))],
     ['Costo de lo vendido', formatCurrency(roundPrice(k.costOfGoodsSold))],
-    ['Ganancia bruta', formatCurrency(roundPrice(k.grossProfit))],
+    [`Ganancia bruta${k.costMissingCount ? ' (parcial: faltan costos)' : ''}`, formatCurrency(roundPrice(k.grossProfit))],
     ['Gastos pagados registrados', formatCurrency(roundPrice(k.expenseTotal))],
-    ['Resultado después de gastos', formatCurrency(roundPrice(k.netProfit))],
+    [`Resultado después de gastos${k.costMissingCount ? ' (parcial)' : ''}`, formatCurrency(roundPrice(k.netProfit))],
     ['Tickets y unidades', `${k.transactionCount} tickets · ${k.unitsSold} unidades`],
     ['Costo histórico completo', `${k.costAvailableCount} de ${k.transactionCount} tickets; ${k.costMissingCount} incompletos`],
     ...(comparison ? [
@@ -596,7 +596,7 @@ export async function exportSalesReportToPDF(
     title: mode === 'summary' ? 'Resumen de ventas' : 'Detalle de ventas',
     summaryOnly: mode === 'summary',
     // Keep the detailed ticket table near the top of each page.
-    summaryRows: mode === 'summary' ? summaryRows : summaryRows.slice(0, 4),
+    summaryRows: mode === 'summary' ? summaryRows : [...summaryRows.slice(0, 3), ...summaryRows.slice(7, 9)],
     summaryChart: report.daily.slice(-14).map(point => ({
       label: formatDate(point.date).slice(0, 5),
       value: point.total,
