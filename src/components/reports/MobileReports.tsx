@@ -12,7 +12,7 @@ interface MobileReportsProps {
   onPresetChange: (preset: ReportRangePreset) => void;
   onCustomDate: (field: 'from' | 'to', value: string) => void;
   onExportExcel: () => void;
-  onExportPDF: () => void;
+  onExportPDF: (mode?: 'summary' | 'detail') => void;
 }
 
 const periods: { id: ReportRangePreset; label: string }[] = [
@@ -30,11 +30,17 @@ export default function MobileReports({
 }: MobileReportsProps) {
   const [visibleSales, setVisibleSales] = useState(5);
   const [showExports, setShowExports] = useState(false);
+  const [productMetric, setProductMetric] = useState<'quantity' | 'revenue' | 'profit'>('quantity');
   useEffect(() => setVisibleSales(5), [filters.from, filters.to]);
 
   const daily = useMemo(() => report?.daily.slice(-7) ?? [], [report]);
   const maxDaily = Math.max(1, ...daily.map(day => day.total));
-  const maxProduct = report?.topProducts[0]?.revenue ?? 1;
+  const rankedProducts = useMemo(() => [...(report?.topProducts ?? [])].sort((a, b) => {
+    const value = (item: typeof a) => productMetric === 'quantity' ? item.quantity : productMetric === 'revenue' ? item.revenue : item.grossProfit ?? Number.NEGATIVE_INFINITY;
+    return value(b) - value(a);
+  }), [report, productMetric]);
+  const productValue = (product: typeof rankedProducts[number]) => productMetric === 'quantity' ? product.quantity : productMetric === 'revenue' ? product.revenue : product.grossProfit ?? 0;
+  const maxProduct = Math.max(1, ...rankedProducts.map(productValue));
   const maxPayment = Math.max(1, ...(report?.byPayment.map(item => item.total) ?? []));
 
   return (
@@ -50,7 +56,8 @@ export default function MobileReports({
           </button>
           {showExports && <div role="menu" className="absolute right-0 top-12 z-20 flex min-w-44 flex-col rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
             <button role="menuitem" type="button" disabled={!report || exporting !== null} onClick={() => { setShowExports(false); onExportExcel(); }} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm disabled:opacity-50"><FileSpreadsheet size={17} /> Exportar Excel</button>
-            <button role="menuitem" type="button" disabled={!report || exporting !== null} onClick={() => { setShowExports(false); onExportPDF(); }} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm disabled:opacity-50"><FileDown size={17} /> Exportar PDF</button>
+            <button role="menuitem" type="button" disabled={!report || exporting !== null} onClick={() => { setShowExports(false); onExportPDF('summary'); }} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm disabled:opacity-50"><FileDown size={17} /> PDF resumen</button>
+            <button role="menuitem" type="button" disabled={!report || exporting !== null} onClick={() => { setShowExports(false); onExportPDF('detail'); }} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm disabled:opacity-50"><FileDown size={17} /> PDF detallado</button>
           </div>}
         </div>
       </header>
@@ -70,15 +77,18 @@ export default function MobileReports({
       {loading && !report && <div role="status" className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">Cargando reporte…</div>}
       {report && <>
         <section aria-label="Resumen de ventas" className="grid grid-cols-2 gap-2.5">
-          <Metric label="Ventas" value={formatCurrency(roundPrice(report.kpis.totalSales))} hint={`${report.kpis.paidCount} cobradas`} />
-          <Metric label="Operaciones" value={String(report.kpis.transactionCount)} hint={`${report.kpis.pendingCount} pendientes`} />
-          <Metric label="Ticket promedio" value={formatCurrency(roundPrice(report.kpis.averageTicket))} />
-          <Metric label="Por cobrar" value={formatCurrency(roundPrice(report.kpis.pendingAmount))} warning />
+          <Metric label="Vendido" value={formatCurrency(roundPrice(report.kpis.totalSales))} hint={`${report.kpis.transactionCount} tickets · ${report.kpis.unitsSold} unidades`} />
+          <Metric label="Cobrado en el período" value={formatCurrency(roundPrice(report.kpis.collectedAmount))} hint="Por fecha de pago" />
+          <Metric label="Por cobrar" value={formatCurrency(roundPrice(report.kpis.pendingAmount))} hint="Saldo actual de estas ventas" warning />
+          <Metric label="Costo de lo vendido" value={formatCurrency(roundPrice(report.kpis.costOfGoodsSold))} hint={`${report.kpis.costAvailableCount}/${report.kpis.transactionCount} tickets completos`} />
+          <Metric label="Ganancia bruta" value={report.kpis.costAvailableCount ? formatCurrency(roundPrice(report.kpis.grossProfit)) : 'Sin datos'} hint={`${report.kpis.costMissingCount} sin costo histórico`} />
+          <Metric label="Resultado tras gastos" value={report.kpis.costAvailableCount ? formatCurrency(roundPrice(report.kpis.netProfit)) : 'Sin datos'} hint={`Gastos: ${formatCurrency(roundPrice(report.kpis.expenseTotal))}`} />
+          <Metric label="Envíos cobrados" value={formatCurrency(roundPrice(report.shippingCollected))} hint="Estimado por los cobros registrados" />
         </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-4 flex items-baseline justify-between gap-2"><h2 className="text-base font-bold">Cobrado por día</h2><span className="text-xs text-slate-500 dark:text-slate-400">Últimos {daily.length} días</span></div>
-          {daily.length === 0 ? <p className="py-5 text-center text-sm text-slate-500 dark:text-slate-400">Sin datos para graficar</p> : <div role="img" aria-label="Gráfico de barras de ventas cobradas por día" className="flex h-36 items-end gap-2">
+          <div className="mb-4 flex items-baseline justify-between gap-2"><h2 className="text-base font-bold">Cobros por fecha de pago</h2><span className="text-xs text-slate-500 dark:text-slate-400">Últimos {daily.length} días</span></div>
+          {daily.length === 0 ? <p className="py-5 text-center text-sm text-slate-500 dark:text-slate-400">Sin datos para graficar</p> : <div role="img" aria-label="Gráfico de barras de cobros por fecha de pago" className="flex h-36 items-end gap-2">
             {daily.map(point => <div key={point.date} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2" title={`${formatDate(point.date)}: ${formatCurrency(point.total)}`}>
               <span className="w-full max-w-8 rounded-t-md bg-indigo-500" style={{ height: `${Math.max(4, point.total / maxDaily * 100)}%` }} />
               <span className="text-[10px] text-slate-500 dark:text-slate-400">{formatDate(point.date).split(' ')[0]?.slice(0, 2)}</span>
@@ -87,25 +97,31 @@ export default function MobileReports({
         </section>
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-baseline justify-between px-4 pb-2 pt-4"><h2 className="text-sm font-bold">Productos más vendidos</h2><span className="text-xs text-slate-500 dark:text-slate-400">por ingresos</span></div>
-          {report.topProducts.length === 0 ? <p className="px-4 py-5 text-sm text-slate-500 dark:text-slate-400">Sin ventas en el período</p> : report.topProducts.slice(0, 5).map((product, index) => <div key={`${product.productId}-${index}`} className="border-t border-slate-100 px-4 py-3 first:border-0 dark:border-slate-800">
-            <div className="mb-2 flex items-center gap-2"><span className="w-5 text-xs font-bold text-slate-500">{index + 1}</span><span className="min-w-0 flex-1 truncate text-sm font-semibold">{product.productName}</span><span className="text-sm font-bold">{formatCurrency(roundPrice(product.revenue))}</span></div>
-            <div className="ml-7 flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full rounded-full bg-indigo-500" style={{ width: `${Math.max(3, product.revenue / maxProduct * 100)}%` }} /></div><span className="text-xs text-slate-500 dark:text-slate-400">{product.quantity} u.</span></div>
+          <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-4">
+            <h2 className="text-sm font-bold">Productos</h2>
+            <select aria-label="Ordenar productos" value={productMetric} onChange={event => setProductMetric(event.target.value as typeof productMetric)} className="min-h-9 max-w-44 rounded-lg border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-800">
+              <option value="quantity">Unidades vendidas</option><option value="revenue">Importe vendido</option><option value="profit">Ganancia bruta</option>
+            </select>
+          </div>
+          {rankedProducts.length === 0 ? <p className="px-4 py-5 text-sm text-slate-500 dark:text-slate-400">Sin ventas en el período</p> : rankedProducts.slice(0, 5).map((product, index) => <div key={`${product.productId}-${index}`} className="border-t border-slate-100 px-4 py-3 first:border-0 dark:border-slate-800">
+            <div className="mb-2 flex items-center gap-2"><span className="w-5 text-xs font-bold text-slate-500">{index + 1}</span><span className="min-w-0 flex-1 truncate text-sm font-semibold">{product.productName}</span><span className="text-sm font-bold">{productMetric === 'quantity' ? `${product.quantity} u.` : productMetric === 'revenue' ? formatCurrency(roundPrice(product.revenue)) : product.grossProfit === null ? 'Sin costo' : formatCurrency(roundPrice(product.grossProfit))}</span></div>
+            <div className="ml-7 flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full rounded-full bg-indigo-500" style={{ width: `${Math.max(3, productValue(product) / maxProduct * 100)}%` }} /></div><span className="text-xs text-slate-500 dark:text-slate-400">{product.quantity} u. · {formatCurrency(roundPrice(product.revenue))}</span></div>
           </div>)}
         </section>
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="px-4 pb-2 pt-4 text-sm font-bold">Cómo te pagaron</h2>
+          <h2 className="px-4 pb-2 pt-4 text-sm font-bold">Cobros por medio de pago</h2>
           {report.byPayment.filter(item => item.total > 0).length === 0 ? <p className="px-4 py-5 text-sm text-slate-500 dark:text-slate-400">Sin ventas cobradas en el período</p> : report.byPayment.filter(item => item.total > 0).map((payment, index) => <div key={payment.paymentMethod} className="border-t border-slate-100 px-4 py-3 first:border-0 dark:border-slate-800">
-            <div className="mb-2 flex justify-between gap-2 text-sm"><span>{payment.paymentMethod}</span><strong>{formatCurrency(roundPrice(payment.total))} <span className="font-normal text-slate-500">· {Math.round(payment.total / Math.max(1, report.kpis.totalSales) * 100)}%</span></strong></div>
+            <div className="mb-2 flex justify-between gap-2 text-sm"><span>{payment.paymentMethod}</span><strong>{formatCurrency(roundPrice(payment.total))} <span className="font-normal text-slate-500">· {Math.round(payment.total / Math.max(1, report.kpis.collectedAmount) * 100)}%</span></strong></div>
             <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className={`h-full rounded-full ${paymentColors[index % paymentColors.length]}`} style={{ width: `${Math.min(100, payment.total / maxPayment * 100)}%` }} /></div>
           </div>)}
         </section>
 
         <section aria-label="Detalle de ventas" className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between px-1"><h2 className="text-sm font-bold">Detalle de ventas</h2><span className="text-xs text-slate-500 dark:text-slate-400">{report.sales.length} en el período</span></div>
-          {report.sales.length === 0 ? <p className="rounded-2xl border border-slate-200 bg-white p-5 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">No hay ventas en el período seleccionado</p> : report.sales.slice(0, visibleSales).map((sale, index) => <article key={`${sale.id}-${index}`} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{sale.productName}</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{formatDate(sale.date)} · {sale.quantity} u.</p></div><strong className="shrink-0 text-sm">{formatCurrency(roundPrice(sale.total))}</strong></div>
+          {report.sales.length === 0 ? <p className="rounded-2xl border border-slate-200 bg-white p-5 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">No hay ventas en el período seleccionado</p> : report.sales.slice(0, visibleSales).map(sale => <article key={sale.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-start justify-between gap-3"><div className="min-w-0"><a href={`/ventas?sale=${encodeURIComponent(sale.id)}`} className="text-xs font-bold text-indigo-600 dark:text-indigo-300">{sale.ticketNumber}</a><p className="mt-1 text-sm font-semibold">{sale.productName}</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{sale.client} · {formatDate(sale.date)} · {sale.quantity} u.</p></div><strong className="shrink-0 text-sm">{formatCurrency(roundPrice(sale.total))}</strong></div>
+            <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400"><span>Subtotal: {formatCurrency(roundPrice(sale.subtotal))}</span><span>Descuento: {formatCurrency(roundPrice(sale.discount))}</span><span>Ajuste: {formatCurrency(roundPrice(sale.adjustment))}</span><span>Envío: {formatCurrency(roundPrice(sale.shipping))}</span><span>Cobrado: {formatCurrency(roundPrice(sale.collected))}</span><span>Saldo: {formatCurrency(roundPrice(sale.pending))}</span></div>
             <div className="mt-3 flex items-center justify-between gap-2"><span className="text-xs text-slate-500 dark:text-slate-400">{sale.paymentMethod}</span><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${sale.status === 'Pagado' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'}`}>{sale.status}</span></div>
           </article>)}
           {report.sales.length > visibleSales && <button type="button" onClick={() => setVisibleSales(report.sales.length)} className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-300">Ver todas las ventas del período <ChevronDown className="ml-1 inline" size={16} /></button>}
