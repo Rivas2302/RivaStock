@@ -1,6 +1,6 @@
 import { loadPdfRuntime } from './pdfRuntime';
 import { formatDate, formatCurrency, roundPrice } from './utils';
-import type { ReportSaleRow, ReportKpis } from '../types';
+import type { SalesReportData, ReportKpis } from '../types';
 
 export interface ExcelColumn<T> {
   header: string;
@@ -224,6 +224,9 @@ export interface ExportToPdfOptions {
   summaryOnly?: boolean;
   filtersLabel?: string;
   summaryRows?: Array<[string, string]>;
+  summaryChart?: Array<{ label: string; value: number }>;
+  summaryHighlights?: Array<{ label: string; value: string }>;
+  orientation?: 'portrait' | 'landscape';
 }
 
 /**
@@ -241,7 +244,7 @@ export async function exportToPDF(
   options: ExportToPdfOptions,
 ): Promise<void> {
   const { jsPDF, autoTable } = await loadPdfRuntime();
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: options.orientation ?? 'portrait' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 14;
   const title = options.title ?? 'Reporte de Ventas';
@@ -356,6 +359,52 @@ export async function exportToPDF(
     cursorY += Math.ceil(options.summaryRows.length / columns) * 15 + 4;
   }
 
+  if (options.summaryOnly && options.summaryChart?.length) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Evolución de cobros por fecha de pago', margin, cursorY + 3);
+    const chartTop = cursorY + 8;
+    const chartHeight = 26;
+    const baseline = chartTop + chartHeight;
+    const chartWidth = pageWidth - margin * 2;
+    const step = chartWidth / options.summaryChart.length;
+    const barWidth = Math.max(1.5, Math.min(8, step * 0.58));
+    const maxValue = Math.max(1, ...options.summaryChart.map(point => point.value));
+    doc.setDrawColor(203, 213, 225);
+    doc.line(margin, baseline, pageWidth - margin, baseline);
+    options.summaryChart.forEach((point, index) => {
+      const height = Math.max(0.8, (Math.max(0, point.value) / maxValue) * (chartHeight - 3));
+      const x = margin + index * step + (step - barWidth) / 2;
+      doc.setFillColor(...INDIGO_RGB);
+      doc.rect(x, baseline - height, barWidth, height, 'F');
+      if (options.summaryChart!.length <= 14) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(5.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text(point.label, x + barWidth / 2, baseline + 4, { align: 'center' });
+      }
+    });
+    cursorY = baseline + 10;
+  }
+
+  if (options.summaryOnly && options.summaryHighlights?.length) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Productos con mayor ganancia bruta', margin, cursorY + 2);
+    cursorY += 7;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(51, 65, 85);
+    options.summaryHighlights.slice(0, 3).forEach((item, index) => {
+      doc.text((index + 1) + '. ' + (doc.splitTextToSize(item.label, pageWidth - margin * 2 - 25)[0] ?? item.label), margin, cursorY + index * 4);
+      const valueWidth = doc.getTextWidth(item.value);
+      doc.text(item.value, pageWidth - margin - valueWidth, cursorY + index * 4);
+    });
+    cursorY += Math.min(options.summaryHighlights.length, 3) * 4 + 4;
+  }
+
   // Main table
   if (!options.summaryOnly) autoTable(doc, {
     startY: cursorY,
@@ -418,66 +467,173 @@ export async function exportToPDF(
  * user-supplied prefix; we do NOT bake the symbol into the cell text.
  */
 export async function exportSalesReportToExcel(
-  rows: ReportSaleRow[],
-  kpis: ReportKpis,
+  report: SalesReportData,
   fileName: string,
   currencySymbol: string,
   rangeLabel: string,
+  businessName: string,
+  filtersLabel = 'Sin filtros adicionales',
+  comparison?: { rangeLabel: string; kpis: ReportKpis },
 ): Promise<void> {
-  const columns: ExcelColumn<ReportSaleRow>[] = [
-    { header: 'Fecha',            value: r => formatDate(r.date),                       width: 14 },
-    { header: 'Producto',         value: r => r.productName,                            width: 32 },
-    { header: 'Cantidad',         value: r => r.quantity,                               width: 10 },
-    { header: 'Precio Unitario',  value: r => roundPrice(r.unitPrice),                  width: 16 },
-    { header: 'Total',            value: r => roundPrice(r.total),                      width: 16 },
-    { header: 'Método de Pago',   value: r => r.paymentMethod,                          width: 18 },
-    { header: 'Estado',           value: r => r.status,                                 width: 14 },
-    { header: 'Cliente',          value: r => r.client ?? '',                            width: 22 },
+  const excelDate = (value: string) => {
+    const [year, month, day] = value.split('-').map(Number);
+    return new Date(year, (month || 1) - 1, day || 1);
+  };
+  const k = report.kpis;
+  const summaryRows: Array<Array<string | number | Date | null>> = [
+    ['REPORTE DE VENTAS', ''],
+    ['Negocio', businessName],
+    ['Período', rangeLabel],
+    ['Filtros', filtersLabel],
+    ['Comparado con', comparison?.rangeLabel ?? 'No disponible'],
+    ['Vendido', roundPrice(k.totalSales)],
+    ['Cobrado por fecha de pago', roundPrice(k.collectedAmount)],
+    ['Por cobrar en ventas del período', roundPrice(k.pendingAmount)],
+    ['Costo de lo vendido (costo completo)', k.costAvailableCount ? roundPrice(k.costOfGoodsSold) : 'Sin datos'],
+    [`Ganancia bruta${k.costMissingCount ? ' (parcial: faltan costos)' : ''}`, k.costAvailableCount ? roundPrice(k.grossProfit) : 'Sin datos'],
+    ['Gastos pagados registrados', roundPrice(k.expenseTotal)],
+    [`Resultado después de gastos${k.costMissingCount ? ' (parcial)' : ''}`, k.costAvailableCount ? roundPrice(k.netProfit) : 'Sin datos'],
+    ['Tickets', k.transactionCount],
+    ['Unidades', k.unitsSold],
+    ['Costo histórico completo', `${k.costAvailableCount} de ${k.transactionCount} tickets`],
+    ['Cobros con fecha estimada', report.receipts.filter(receipt => receipt.legacyFallback).length],
+    ['Vendido (período anterior)', comparison ? roundPrice(comparison.kpis.totalSales) : ''],
+    ['Cobrado (período anterior)', comparison ? roundPrice(comparison.kpis.collectedAmount) : ''],
+    [`Ganancia bruta (período anterior)${comparison?.kpis.costMissingCount ? ' parcial' : ''}`, comparison ? comparison.kpis.costAvailableCount ? roundPrice(comparison.kpis.grossProfit) : 'Sin datos' : ''],
+    [`Resultado (período anterior)${comparison?.kpis.costMissingCount ? ' parcial' : ''}`, comparison ? comparison.kpis.costAvailableCount ? roundPrice(comparison.kpis.netProfit) : 'Sin datos' : ''],
   ];
+  const ticketRows = report.sales.map(row => [
+    row.ticketNumber, excelDate(row.date), row.client, row.productName, row.quantity,
+    roundPrice(row.subtotal), roundPrice(row.discount), roundPrice(row.adjustment),
+    roundPrice(row.shipping), roundPrice(row.total), roundPrice(row.collected),
+    roundPrice(row.pending), row.status, row.paymentMethod,
+  ]);
+  const productRows = report.products.map(row => [
+    row.ticketNumber, excelDate(row.date), row.productName, row.categoryName,
+    row.holders.map(holder => holder.name).join(', ') || 'Sin titular',
+    row.quantity, roundPrice(row.unitPrice), roundPrice(row.subtotal), roundPrice(row.discount),
+    roundPrice(row.adjustment), roundPrice(row.total),
+    row.cost === null ? '' : roundPrice(row.cost),
+    row.grossProfit === null ? '' : roundPrice(row.grossProfit),
+    row.costAvailable ? 'Sí' : 'Sin costo histórico',
+  ]);
+  const receiptRows = report.receipts.map(row => [
+    excelDate(row.date), row.ticketNumber ?? 'Sin ticket asociado', row.paymentMethod,
+    roundPrice(row.amount), row.description, row.legacyFallback ? 'Fecha estimada' : 'Registrado',
+  ]);
 
-  const summary = [
-    { label: 'Reporte',                  value: 'Ventas' },
-    { label: 'Período',                  value: rangeLabel },
-    { label: 'Moneda',                   value: currencySymbol },
-    { label: 'Ventas totales (Pagado)',  value: formatCurrency(roundPrice(kpis.totalSales)) },
-    { label: 'Transacciones',            value: String(kpis.transactionCount) },
-    { label: 'Ticket promedio',          value: formatCurrency(roundPrice(kpis.averageTicket)) },
-    { label: 'Pendiente de cobro',       value: formatCurrency(roundPrice(kpis.pendingAmount)) },
-  ];
-
-  await exportToExcel(rows, columns, fileName, 'Ventas', { summary });
+  await exportWorkbookToExcel([
+    {
+      name: 'Resumen',
+      rows: summaryRows,
+      widths: [38, 42],
+      headerRows: 0,
+      moneyCells: [[5, 1], [6, 1], [7, 1], [8, 1], [9, 1], [10, 1], [11, 1], [16, 1], [17, 1], [18, 1], [19, 1]],
+    },
+    {
+      name: 'Tickets',
+      rows: [
+        ['Ticket', 'Fecha de venta', 'Cliente', 'Productos', 'Unidades', 'Subtotal', 'Descuentos', 'Ajustes', 'Envío', 'Total final', 'Cobrado a hoy', 'Saldo pendiente', 'Estado', 'Medio registrado'],
+        ...ticketRows,
+      ],
+      widths: [14, 16, 24, 42, 12, 16, 16, 16, 14, 16, 16, 18, 16, 20],
+      moneyColumns: [5, 6, 7, 8, 9, 10, 11],
+      dateColumns: [1],
+    },
+    {
+      name: 'Productos vendidos',
+      rows: [
+        ['Ticket', 'Fecha', 'Producto', 'Categoría', 'Titular(es)', 'Cantidad', 'Precio unitario', 'Subtotal', 'Descuento', 'Ajuste aplicado', 'Importe neto producto', 'Costo histórico', 'Ganancia bruta', 'Costo disponible'],
+        ...productRows,
+      ],
+      widths: [14, 16, 36, 22, 24, 12, 18, 16, 16, 18, 22, 18, 18, 20],
+      moneyColumns: [6, 7, 8, 9, 10, 11, 12],
+      dateColumns: [1],
+    },
+    {
+      name: 'Cobros',
+      rows: [
+        ['Fecha de pago', 'Ticket', 'Medio de pago', 'Importe cobrado', 'Detalle', 'Origen de fecha'],
+        ...receiptRows,
+      ],
+      widths: [16, 18, 20, 18, 48, 18],
+      moneyColumns: [3],
+      dateColumns: [0],
+    },
+  ], fileName, currencySymbol);
 }
 
 /**
- * PDF export tailored for the Sales report.
- * PDF focuses on a clean data table + KPI summary in text — no chart image
- * (per project decision: html2canvas screenshots look pixelated).
+ * Export either a one-page summary or a ticket-level detail report.
  */
 export async function exportSalesReportToPDF(
-  rows: ReportSaleRow[],
-  kpis: ReportKpis,
+  report: SalesReportData,
   ctx: PdfReportContext,
+  mode: 'summary' | 'detail',
+  filtersLabel = 'Sin filtros adicionales',
+  comparison?: { rangeLabel: string; kpis: ReportKpis },
 ): Promise<void> {
+  const k = report.kpis;
+  const summaryRows: Array<[string, string]> = [
+    ['Vendido', formatCurrency(roundPrice(k.totalSales))],
+    ['Cobrado por fecha de pago', formatCurrency(roundPrice(k.collectedAmount))],
+    ['Por cobrar en ventas del período', formatCurrency(roundPrice(k.pendingAmount))],
+    ['Costo de lo vendido', k.costAvailableCount ? formatCurrency(roundPrice(k.costOfGoodsSold)) : 'Sin datos'],
+    [`Ganancia bruta${k.costMissingCount ? ' (parcial: faltan costos)' : ''}`, k.costAvailableCount ? formatCurrency(roundPrice(k.grossProfit)) : 'Sin datos'],
+    ['Gastos pagados registrados', formatCurrency(roundPrice(k.expenseTotal))],
+    [`Resultado después de gastos${k.costMissingCount ? ' (parcial)' : ''}`, k.costAvailableCount ? formatCurrency(roundPrice(k.netProfit)) : 'Sin datos'],
+    ['Tickets y unidades', `${k.transactionCount} tickets · ${k.unitsSold} unidades`],
+    ['Costo histórico completo', `${k.costAvailableCount} de ${k.transactionCount} tickets; ${k.costMissingCount} incompletos`],
+    ...(comparison ? [
+      ['Período anterior', comparison.rangeLabel] as [string, string],
+      ['Vendido anterior', formatCurrency(roundPrice(comparison.kpis.totalSales))] as [string, string],
+      ['Cobrado anterior', formatCurrency(roundPrice(comparison.kpis.collectedAmount))] as [string, string],
+      [`Ganancia bruta anterior${comparison.kpis.costMissingCount ? ' parcial' : ''}`, comparison.kpis.costAvailableCount ? formatCurrency(roundPrice(comparison.kpis.grossProfit)) : 'Sin datos'] as [string, string],
+      [`Resultado anterior${comparison.kpis.costMissingCount ? ' parcial' : ''}`, comparison.kpis.costAvailableCount ? formatCurrency(roundPrice(comparison.kpis.netProfit)) : 'Sin datos'] as [string, string],
+    ] : []),
+  ];
   await exportToPDF(ctx, {
-    title: 'Reporte de Ventas',
-    columns: [
-      { header: 'Fecha',         dataKey: 'fecha' },
-      { header: 'Producto',      dataKey: 'producto' },
-      { header: 'Cantidad',      dataKey: 'cantidad' },
-      { header: 'Precio Unit.',  dataKey: 'precio' },
-      { header: 'Total',         dataKey: 'total' },
-      { header: 'Método',        dataKey: 'metodo' },
-      { header: 'Estado',        dataKey: 'estado' },
-    ],
-    rows: rows.map(r => ({
-      fecha:    formatDate(r.date),
-      producto: r.productName,
-      cantidad: r.quantity,
-      precio:   formatCurrency(roundPrice(r.unitPrice)),
-      total:    formatCurrency(roundPrice(r.total)),
-      metodo:   r.paymentMethod,
-      estado:   r.status,
+    title: mode === 'summary' ? 'Resumen de ventas' : 'Detalle de ventas',
+    summaryOnly: mode === 'summary',
+    // Keep the detailed ticket table near the top of each page.
+    summaryRows: mode === 'summary' ? summaryRows : [...summaryRows.slice(0, 3), ...summaryRows.slice(7, 9)],
+    summaryChart: report.daily.slice(-14).map(point => ({
+      label: formatDate(point.date).slice(0, 5),
+      value: point.total,
     })),
-    fileName: `reporte-ventas-${new Date().toISOString().slice(0, 10)}.pdf`,
+    summaryHighlights: report.topProducts
+      .filter(product => product.grossProfit !== null)
+      .sort((a, b) => (b.grossProfit ?? 0) - (a.grossProfit ?? 0))
+      .slice(0, 3)
+      .map(product => ({ label: product.productName, value: formatCurrency(roundPrice(product.grossProfit ?? 0)) })),
+    orientation: mode === 'detail' ? 'landscape' : 'portrait',
+    columns: [
+      { header: 'Ticket', dataKey: 'ticket' },
+      { header: 'Fecha', dataKey: 'fecha' },
+      { header: 'Cliente', dataKey: 'cliente' },
+      { header: 'Productos', dataKey: 'productos' },
+      { header: 'Subtotal', dataKey: 'subtotal' },
+      { header: 'Descuentos', dataKey: 'descuentos' },
+      { header: 'Ajustes', dataKey: 'ajustes' },
+      { header: 'Envío', dataKey: 'envio' },
+      { header: 'Total final', dataKey: 'total' },
+      { header: 'Cobrado a hoy', dataKey: 'cobrado' },
+      { header: 'Saldo', dataKey: 'saldo' },
+    ],
+    rows: report.sales.map(row => ({
+      ticket: row.ticketNumber,
+      fecha: formatDate(row.date),
+      cliente: row.client ?? 'Sin cliente',
+      productos: row.productName,
+      subtotal: formatCurrency(roundPrice(row.subtotal)),
+      descuentos: formatCurrency(roundPrice(row.discount)),
+      ajustes: formatCurrency(roundPrice(row.adjustment)),
+      envio: formatCurrency(roundPrice(row.shipping)),
+      total: formatCurrency(roundPrice(row.total)),
+      cobrado: formatCurrency(roundPrice(row.collected)),
+      saldo: formatCurrency(roundPrice(row.pending)),
+    })),
+    filtersLabel,
+    fileName: `reporte-ventas-${mode}-${new Date().toISOString().slice(0, 10)}.pdf`,
   });
 }
