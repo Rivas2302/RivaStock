@@ -729,6 +729,11 @@ export interface ReportSaleRow {
   source: Sale['source'] | null;
 }
 
+export interface ReportHolderRef {
+  id: string;
+  name: string;
+}
+
 export interface ReportProductRow {
   saleId: string;
   ticketNumber: string;
@@ -744,6 +749,9 @@ export interface ReportProductRow {
   cost: number | null;
   grossProfit: number | null;
   costAvailable: boolean;
+  categoryId: string;
+  categoryName: string;
+  holders: ReportHolderRef[];
 }
 
 export interface ReportReceiptRow {
