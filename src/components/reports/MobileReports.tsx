@@ -50,6 +50,12 @@ export default function MobileReports({
   const productValue = (product: typeof rankedProducts[number]) => productMetric === 'quantity' ? product.quantity : productMetric === 'revenue' ? product.revenue : product.grossProfit ?? 0;
   const maxProduct = Math.max(1, ...rankedProducts.map(productValue));
   const maxPayment = Math.max(1, ...(report?.byPayment.map(item => item.total) ?? []));
+  const comparisonMetrics: Array<{ label: string; current: number | null; previous: number | null }> = report && previousReport ? [
+    { label: 'Vendido', current: report.kpis.totalSales, previous: previousReport.kpis.totalSales },
+    { label: 'Cobrado', current: report.kpis.collectedAmount, previous: previousReport.kpis.collectedAmount },
+    { label: 'Ganancia bruta', current: report.kpis.costAvailableCount ? report.kpis.grossProfit : null, previous: previousReport.kpis.costAvailableCount ? previousReport.kpis.grossProfit : null },
+    { label: 'Resultado', current: report.kpis.costAvailableCount ? report.kpis.netProfit : null, previous: previousReport.kpis.costAvailableCount ? previousReport.kpis.netProfit : null },
+  ] : [];
 
   return (
     <main data-testid="mobile-reports" className="business-page mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pb-8 pt-3 text-slate-900 dark:text-white">
@@ -120,19 +126,16 @@ export default function MobileReports({
           <section aria-label="Comparación con el período anterior" className="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-3 dark:border-indigo-900/50 dark:bg-indigo-950/20">
             <h2 className="text-sm font-bold">Comparado con {previousRangeLabel}</h2>
             <div className="mt-2 grid grid-cols-2 gap-2">
-              {[
-                ['Vendido', report.kpis.totalSales, previousReport.kpis.totalSales],
-                ['Cobrado', report.kpis.collectedAmount, previousReport.kpis.collectedAmount],
-                ['Ganancia bruta', report.kpis.grossProfit, previousReport.kpis.grossProfit],
-                ['Resultado', report.kpis.netProfit, previousReport.kpis.netProfit],
-              ].map(([label, current, previous]) => {
-                const currentValue = Number(current);
-                const previousValue = Number(previous);
-                const change = previousValue === 0 ? (currentValue === 0 ? '0%' : 'Nuevo') : ((currentValue - previousValue) / Math.abs(previousValue) * 100).toFixed(1) + '%';
-                return <div key={String(label)} className="rounded-lg bg-white p-2 dark:bg-slate-900">
-                  <span className="text-xs text-slate-500 dark:text-slate-400">{String(label)}</span>
-                  <strong className="block text-sm">{formatCurrency(roundPrice(currentValue))}</strong>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400">Anterior {formatCurrency(roundPrice(previousValue))} · {change}</span>
+              {comparisonMetrics.map(({ label, current, previous }) => {
+                const change = current === null || previous === null
+                  ? 'Sin datos de costo'
+                  : previous === 0
+                    ? (current === 0 ? '0%' : 'Nuevo')
+                    : ((current - previous) / Math.abs(previous) * 100).toFixed(1) + '%';
+                return <div key={label} className="rounded-lg bg-white p-2 dark:bg-slate-900">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">{label}</span>
+                  <strong className="block text-sm">{current === null ? 'Sin datos' : formatCurrency(roundPrice(current))}</strong>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400">Anterior {previous === null ? 'Sin datos' : formatCurrency(roundPrice(previous))} · {change}</span>
                 </div>;
               })}
             </div>
