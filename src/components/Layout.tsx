@@ -1,6 +1,6 @@
 import { lazyWithRetry } from '../lib/lazyWithRetry';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useAuth } from '../AuthContext';
 import { useBusinessPlan } from '../hooks/useBusinessPlan';
 import type { BusinessModuleKey } from '../lib/businessPlan';
@@ -17,7 +17,7 @@ import { normalizeDisplayName } from '../lib/accountProfile';
 export default function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, authUser, isOwner, isPlatformAdmin, logout, refetchData, permissions } = useAuth();
+  const { user, authUser, isOwner, isPlatformAdmin, logout, permissions } = useAuth();
   const [mobileChrome, setMobileChrome] = useState({ hideHeader: false, hideBottomNav: false });
   const { plan } = useBusinessPlan();
   const businessCanWrite = Boolean(plan && plan.status !== 'suspended');
@@ -31,12 +31,6 @@ export default function Layout() {
     || 'Mi perfil';
   const displayInitial = displayName.charAt(0).toUpperCase() || '?';
 
-  useEffect(() => {
-    if (plan?.status === 'suspended') return;
-    // Returning to a browser tab should preserve the current screen. Refresh only after connectivity returns.
-    window.addEventListener('online', refetchData);
-    return () => window.removeEventListener('online', refetchData);
-  }, [plan?.status, refetchData]);
 
   const handleLogout = async () => {
     if (loggingOut) return;

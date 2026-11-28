@@ -180,16 +180,14 @@ function AppShell() {
       const version = await fetchBuildVersion();
       if (!disposed && version && version.buildId !== __RIVASTOCK_BUILD_ID__) setAvailableBuild(version.buildId);
     };
-    const onVisibility = () => { if (document.visibilityState === 'visible') void checkBuild(); };
+    const checkOnOnline = () => { if (navigator.onLine) void checkBuild(); };
     void checkBuild();
     const timer = window.setInterval(() => { void checkBuild(); }, 10 * 60 * 1000);
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('online', onVisibility);
+    window.addEventListener('online', checkOnOnline);
     return () => {
       disposed = true;
       window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('online', onVisibility);
+      window.removeEventListener('online', checkOnOnline);
     };
   }, []);
 
