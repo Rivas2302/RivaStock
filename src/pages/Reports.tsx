@@ -36,6 +36,8 @@ import {
 import { motion } from 'motion/react';
 import {
   ResponsiveContainer,
+  AreaChart,
+  Area,
   LineChart,
   Line,
   XAxis,
@@ -61,6 +63,7 @@ const PRESETS: { id: ReportRangePreset; label: string }[] = [
 ];
 
 const PIE_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#3b82f6', '#ec4899', '#8b5cf6', '#14b8a6'];
+const PIE_DEPTH_COLORS = ['#3730a3', '#047857', '#b45309', '#1d4ed8', '#be185d', '#6d28d9', '#0f766e'];
 
 function ymd(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -634,7 +637,7 @@ export default function Reports() {
           {/* Top products + Payment distribution */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Ranking de productos */}
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-indigo-50 p-6 shadow-[0_14px_40px_rgba(15,23,42,0.08)] dark:border-slate-700/80 dark:from-slate-800 dark:via-slate-900 dark:to-slate-950 dark:shadow-[0_22px_55px_rgba(2,6,23,0.35)]">
               <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
                 <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2"><Award className="text-indigo-600" size={18} />Productos del período</h3>
                 <select aria-label="Ordenar productos" value={productRanking} onChange={event => setProductRanking(event.target.value as typeof productRanking)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
@@ -652,7 +655,7 @@ export default function Reports() {
                       <div className="flex items-center gap-2 min-w-0"><span className="w-6 h-6 rounded-full bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 text-xs font-black flex items-center justify-center shrink-0">{i + 1}</span><p className="font-semibold text-sm text-slate-900 dark:text-white truncate">{p.productName}</p></div>
                       <div className="text-right shrink-0 ml-3"><p className="text-sm font-bold text-slate-900 dark:text-white">{productRanking === 'quantity' ? `${p.quantity} un.` : productRanking === 'revenue' ? formatCurrency(roundPrice(p.revenue)) : p.grossProfit === null ? 'Sin costo histórico' : formatCurrency(roundPrice(p.grossProfit))}</p><p className="text-[10px] text-slate-500 dark:text-slate-400">{formatCurrency(roundPrice(p.revenue))} en productos</p></div>
                     </div>
-                    <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><motion.div initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ delay: 0.2 + i * 0.05, duration: 0.5 }} className="h-full bg-gradient-to-r from-indigo-500 to-violet-500" /></div>
+                    <div className="h-2 rounded-full bg-slate-100 shadow-inner dark:bg-slate-950/80"><motion.div initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ delay: 0.2 + i * 0.05, duration: 0.5 }} className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-400 shadow-[0_0_14px_rgba(99,102,241,0.5)]" /></div>
                   </motion.button>;
                 })}</div>
               )}
@@ -673,7 +676,7 @@ export default function Reports() {
             </div>
 
             {/* Payment methods donut */}
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-indigo-50 p-6 shadow-[0_14px_40px_rgba(15,23,42,0.08)] dark:border-slate-700/80 dark:from-slate-800 dark:via-slate-900 dark:to-slate-950 dark:shadow-[0_22px_55px_rgba(2,6,23,0.35)]">
               <h3 className="font-bold text-slate-900 dark:text-white mb-1">Cobros por medio de pago</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Importe recibido durante el período seleccionado</p>
               {chartPayments.length === 0 ? (
@@ -683,17 +686,45 @@ export default function Reports() {
               ) : (
                 <ResponsiveContainer width="100%" height={260}>
                   <PieChart>
+                    <defs>
+                      {PIE_COLORS.map((color, idx) => (
+                        <linearGradient key={idx} id={`report-payment-gradient-${idx}`} x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stopColor={color} stopOpacity={0.72} />
+                          <stop offset="55%" stopColor={color} />
+                          <stop offset="100%" stopColor={color} stopOpacity={0.9} />
+                        </linearGradient>
+                      ))}
+                    </defs>
                     <Pie
                       data={chartPayments}
                       cx="50%"
-                      cy="50%"
+                      cy="53%"
+                      innerRadius={55}
+                      outerRadius={95}
+                      paddingAngle={2}
+                      dataKey="value"
+                      legendType="none"
+                    >
+                      {chartPayments.map((_, idx) => (
+                        <Cell key={`depth-${idx}`} fill={PIE_DEPTH_COLORS[idx % PIE_DEPTH_COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Pie
+                      data={chartPayments}
+                      cx="50%"
+                      cy="47%"
                       innerRadius={55}
                       outerRadius={95}
                       paddingAngle={2}
                       dataKey="value"
                     >
                       {chartPayments.map((_, idx) => (
-                        <Cell key={idx} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
+                        <Cell
+                          key={`segment-${idx}`}
+                          fill={`url(#report-payment-gradient-${idx % PIE_COLORS.length})`}
+                          stroke="rgba(255,255,255,0.75)"
+                          strokeWidth={1.25}
+                        />
                       ))}
                     </Pie>
                     <Tooltip
@@ -702,16 +733,18 @@ export default function Reports() {
                         `${props.payload.name} (${props.payload.count})`,
                       ]}
                       contentStyle={{
-                        backgroundColor: 'rgba(15, 23, 42, 0.95)',
-                        border: 'none',
-                        borderRadius: '8px',
+                        backgroundColor: 'rgba(15, 23, 42, 0.96)',
+                        border: '1px solid rgba(148,163,184,0.24)',
+                        borderRadius: '14px',
+                        boxShadow: '0 16px 36px rgba(2,6,23,0.45)',
+                        backdropFilter: 'blur(14px)',
                         color: 'white',
                         fontSize: '12px',
                       }}
                     />
                     <Legend
                       formatter={(value) => (
-                        <span className="text-xs text-slate-600 dark:text-slate-400">{value}</span>
+                        <span className="text-xs text-slate-600 dark:text-slate-300">{value}</span>
                       )}
                     />
                   </PieChart>
@@ -721,7 +754,7 @@ export default function Reports() {
           </div>
 
           {/* Daily sales line chart */}
-          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-indigo-50 p-6 shadow-[0_14px_40px_rgba(15,23,42,0.08)] dark:border-slate-700/80 dark:from-slate-800 dark:via-slate-900 dark:to-slate-950 dark:shadow-[0_22px_55px_rgba(2,6,23,0.35)]">
             <h3 className="font-bold text-slate-900 dark:text-white mb-1">Cobros por fecha de pago</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Incluye pagos registrados en tickets de períodos anteriores</p>
             {chartDaily.length === 0 || chartDaily.every(d => d.total === 0) ? (
@@ -730,53 +763,65 @@ export default function Reports() {
               </div>
             ) : (
               <ResponsiveContainer width="100%" height={280}>
-                <LineChart data={chartDaily} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
+                <AreaChart data={chartDaily} margin={{ top: 16, right: 16, left: 0, bottom: 0 }}>
                   <defs>
-                    <linearGradient id="lineGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#6366f1" stopOpacity={0.4} />
+                    <linearGradient id="report-payment-area" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#818cf8" stopOpacity={0.42} />
+                      <stop offset="60%" stopColor="#6366f1" stopOpacity={0.16} />
                       <stop offset="100%" stopColor="#6366f1" stopOpacity={0} />
                     </linearGradient>
+                    <linearGradient id="report-payment-line" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stopColor="#818cf8" />
+                      <stop offset="55%" stopColor="#a78bfa" />
+                      <stop offset="100%" stopColor="#34d399" />
+                    </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
+                  <CartesianGrid vertical={false} strokeDasharray="4 6" stroke="rgba(148,163,184,0.14)" />
                   <XAxis
                     dataKey="date"
-                    tick={{ fontSize: 10, fill: 'currentColor' }}
+                    axisLine={{ stroke: 'rgba(148,163,184,0.22)' }}
+                    tickLine={false}
+                    tick={{ fontSize: 10, fill: '#94a3b8' }}
                     interval="preserveStartEnd"
-                    className="text-slate-500"
                   />
                   <YAxis
                     tickFormatter={v => formatCurrency(v)}
-                    tick={{ fontSize: 10, fill: 'currentColor' }}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 10, fill: '#94a3b8' }}
                     width={80}
-                    className="text-slate-500"
                   />
                   <Tooltip
+                    cursor={{ stroke: 'rgba(167,139,250,0.35)', strokeWidth: 1 }}
                     formatter={(v: number) => formatCurrency(v)}
                     contentStyle={{
-                      backgroundColor: 'rgba(15, 23, 42, 0.95)',
-                      border: 'none',
-                      borderRadius: '8px',
+                      backgroundColor: 'rgba(15, 23, 42, 0.96)',
+                      border: '1px solid rgba(148,163,184,0.24)',
+                      borderRadius: '14px',
+                      boxShadow: '0 16px 36px rgba(2,6,23,0.45)',
+                      backdropFilter: 'blur(14px)',
                       color: 'white',
                       fontSize: '12px',
                     }}
-                    labelStyle={{ color: '#a5b4fc' }}
+                    labelStyle={{ color: '#c4b5fd', fontWeight: 700 }}
                   />
-                  <Line
+                  <Area
                     type="monotone"
                     dataKey="total"
-                    stroke="#6366f1"
-                    strokeWidth={2.5}
-                    dot={{ r: 3, fill: '#6366f1', strokeWidth: 0 }}
-                    activeDot={{ r: 6, fill: '#6366f1', stroke: '#fff', strokeWidth: 2 }}
+                    stroke="url(#report-payment-line)"
+                    strokeWidth={3}
+                    fill="url(#report-payment-area)"
+                    activeDot={{ r: 6, fill: '#a78bfa', stroke: '#fff', strokeWidth: 2 }}
+                    dot={{ r: 2.5, fill: '#a78bfa', stroke: '#1e1b4b', strokeWidth: 2 }}
                   />
-                </LineChart>
+                </AreaChart>
               </ResponsiveContainer>
             )}
           </div>
 
           {/* Top products chart (bar) */}
           {topProductsChart.length > 0 && (
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-indigo-50 p-6 shadow-[0_14px_40px_rgba(15,23,42,0.08)] dark:border-slate-700/80 dark:from-slate-800 dark:via-slate-900 dark:to-slate-950 dark:shadow-[0_22px_55px_rgba(2,6,23,0.35)]">
               <h3 className="font-bold text-slate-900 dark:text-white mb-1">Productos: unidades, importe y ganancia</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">La ganancia se omite si falta costo histórico</p>
               <ResponsiveContainer width="100%" height={260}>
@@ -784,7 +829,7 @@ export default function Reports() {
                   data={topProductsChart}
                   margin={{ top: 10, right: 16, left: 0, bottom: 0 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
+                  <CartesianGrid vertical={false} strokeDasharray="4 6" stroke="rgba(148,163,184,0.14)" />
                   <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'currentColor' }} className="text-slate-500" />
                   <YAxis yAxisId="left" tick={{ fontSize: 10, fill: 'currentColor' }} className="text-slate-500" />
                   <YAxis
@@ -797,17 +842,19 @@ export default function Reports() {
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: 'rgba(15, 23, 42, 0.95)',
-                      border: 'none',
-                      borderRadius: '8px',
+                      backgroundColor: 'rgba(15, 23, 42, 0.96)',
+                      border: '1px solid rgba(148,163,184,0.24)',
+                      borderRadius: '14px',
+                      boxShadow: '0 16px 36px rgba(2,6,23,0.45)',
+                      backdropFilter: 'blur(14px)',
                       color: 'white',
                       fontSize: '12px',
                     }}
                   />
-                  <Legend />
-                  <Line yAxisId="left"  type="monotone" dataKey="cantidad" stroke="#6366f1" strokeWidth={2.5} dot={{ r: 4, fill: '#6366f1' }} name="Cantidad" />
-                  <Line yAxisId="right" type="monotone" dataKey="ingresos" stroke="#10b981" strokeWidth={2.5} dot={{ r: 4, fill: '#10b981' }} name="Importe vendido" />
-                  <Line yAxisId="right" type="monotone" dataKey="ganancia" stroke="#f59e0b" strokeWidth={2.5} dot={{ r: 4, fill: '#f59e0b' }} connectNulls={false} name="Ganancia bruta" />
+                  <Legend wrapperStyle={{ color: '#cbd5e1', fontSize: 12 }} />
+                  <Line yAxisId="left" type="monotone" dataKey="cantidad" stroke="#818cf8" strokeWidth={3} dot={{ r: 4, fill: '#a5b4fc', stroke: '#1e1b4b', strokeWidth: 2 }} activeDot={{ r: 6, stroke: '#fff', strokeWidth: 2 }} name="Cantidad" />
+                  <Line yAxisId="right" type="monotone" dataKey="ingresos" stroke="#34d399" strokeWidth={3} dot={{ r: 4, fill: '#6ee7b7', stroke: '#064e3b', strokeWidth: 2 }} activeDot={{ r: 6, stroke: '#fff', strokeWidth: 2 }} name="Importe vendido" />
+                  <Line yAxisId="right" type="monotone" dataKey="ganancia" stroke="#fbbf24" strokeWidth={3} dot={{ r: 4, fill: '#fde68a', stroke: '#78350f', strokeWidth: 2 }} activeDot={{ r: 6, stroke: '#fff', strokeWidth: 2 }} connectNulls={false} name="Ganancia bruta" />
                 </LineChart>
               </ResponsiveContainer>
             </div>
