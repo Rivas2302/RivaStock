@@ -660,6 +660,19 @@ export interface ReportFilters {
   to:   string; // YYYY-MM-DD (local), inclusive
 }
 
+export type ReportCollectionStatusFilter = 'all' | 'Pagado' | 'Pendiente';
+
+export interface ReportSelectionFilters {
+  categoryId: string;
+  holderId: string;
+  status: ReportCollectionStatusFilter;
+}
+
+export interface ReportFilterOption {
+  id: string;
+  name: string;
+}
+
 export interface ReportKpis {
   /** Suma de los totales finales de tickets cuya fecha de venta cae en el período. */
   totalSales: number;
