@@ -1,6 +1,6 @@
 import { loadPdfRuntime } from './pdfRuntime';
 import { formatDate, formatCurrency, roundPrice } from './utils';
-import type { ReportSaleRow, ReportKpis } from '../types';
+import type { SalesReportData } from '../types';
 
 export interface ExcelColumn<T> {
   header: string;
@@ -224,6 +224,7 @@ export interface ExportToPdfOptions {
   summaryOnly?: boolean;
   filtersLabel?: string;
   summaryRows?: Array<[string, string]>;
+  orientation?: 'portrait' | 'landscape';
 }
 
 /**
@@ -241,7 +242,7 @@ export async function exportToPDF(
   options: ExportToPdfOptions,
 ): Promise<void> {
   const { jsPDF, autoTable } = await loadPdfRuntime();
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: options.orientation ?? 'portrait' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 14;
   const title = options.title ?? 'Reporte de Ventas';
@@ -418,50 +419,147 @@ export async function exportToPDF(
  * user-supplied prefix; we do NOT bake the symbol into the cell text.
  */
 export async function exportSalesReportToExcel(
-  rows: ReportSaleRow[],
-  kpis: ReportKpis,
+  report: SalesReportData,
   fileName: string,
   currencySymbol: string,
   rangeLabel: string,
+  businessName: string,
 ): Promise<void> {
-  const columns: ExcelColumn<ReportSaleRow>[] = [
-    { header: 'Fecha',            value: r => formatDate(r.date),                       width: 14 },
-    { header: 'Producto',         value: r => r.productName,                            width: 32 },
-    { header: 'Cantidad',         value: r => r.quantity,                               width: 10 },
-    { header: 'Precio Unitario',  value: r => roundPrice(r.unitPrice),                  width: 16 },
-    { header: 'Total',            value: r => roundPrice(r.total),                      width: 16 },
-    { header: 'Método de Pago',   value: r => r.paymentMethod,                          width: 18 },
-    { header: 'Estado',           value: r => r.status,                                 width: 14 },
-    { header: 'Cliente',          value: r => r.client ?? '',                            width: 22 },
+  const excelDate = (value: string) => {
+    const [year, month, day] = value.split('-').map(Number);
+    return new Date(year, (month || 1) - 1, day || 1);
+  };
+  const k = report.kpis;
+  const summaryRows: Array<Array<string | number | Date | null>> = [
+    ['REPORTE DE VENTAS', ''],
+    ['Negocio', businessName],
+    ['Período', rangeLabel],
+    ['Vendido', roundPrice(k.totalSales)],
+    ['Cobrado por fecha de pago', roundPrice(k.collectedAmount)],
+    ['Por cobrar en ventas del período', roundPrice(k.pendingAmount)],
+    ['Costo de lo vendido (costo completo)', roundPrice(k.costOfGoodsSold)],
+    ['Ganancia bruta', roundPrice(k.grossProfit)],
+    ['Gastos pagados registrados', roundPrice(k.expenseTotal)],
+    ['Resultado después de gastos', roundPrice(k.netProfit)],
+    ['Tickets', k.transactionCount],
+    ['Unidades', k.unitsSold],
+    ['Costo histórico completo', `${k.costAvailableCount} de ${k.transactionCount} tickets`],
+    ['Cobros con fecha estimada', report.receipts.filter(receipt => receipt.legacyFallback).length],
   ];
+  const ticketRows = report.sales.map(row => [
+    row.ticketNumber, excelDate(row.date), row.client, row.productName, row.quantity,
+    roundPrice(row.subtotal), roundPrice(row.discount), roundPrice(row.adjustment),
+    roundPrice(row.shipping), roundPrice(row.total), roundPrice(row.collected),
+    roundPrice(row.pending), row.status, row.paymentMethod,
+  ]);
+  const productRows = report.products.map(row => [
+    row.ticketNumber, excelDate(row.date), row.productName, row.quantity,
+    roundPrice(row.unitPrice), roundPrice(row.subtotal), roundPrice(row.discount),
+    roundPrice(row.adjustment), roundPrice(row.total),
+    row.cost === null ? '' : roundPrice(row.cost),
+    row.grossProfit === null ? '' : roundPrice(row.grossProfit),
+    row.costAvailable ? 'Sí' : 'Sin costo histórico',
+  ]);
+  const receiptRows = report.receipts.map(row => [
+    excelDate(row.date), row.ticketNumber ?? 'Sin ticket asociado', row.paymentMethod,
+    roundPrice(row.amount), row.description,
+  ]);
 
-  const summary = [
-    { label: 'Reporte',                  value: 'Ventas' },
-    { label: 'Período',                  value: rangeLabel },
-    { label: 'Moneda',                   value: currencySymbol },
-    { label: 'Ventas totales (Pagado)',  value: formatCurrency(roundPrice(kpis.totalSales)) },
-    { label: 'Transacciones',            value: String(kpis.transactionCount) },
-    { label: 'Ticket promedio',          value: formatCurrency(roundPrice(kpis.averageTicket)) },
-    { label: 'Pendiente de cobro',       value: formatCurrency(roundPrice(kpis.pendingAmount)) },
-  ];
-
-  await exportToExcel(rows, columns, fileName, 'Ventas', { summary });
+  await exportWorkbookToExcel([
+    {
+      name: 'Resumen',
+      rows: summaryRows,
+      widths: [38, 42],
+      headerRows: 0,
+      moneyCells: [[3, 1], [4, 1], [5, 1], [6, 1], [7, 1], [8, 1], [9, 1]],
+    },
+    {
+      name: 'Tickets',
+      rows: [
+        ['Ticket', 'Fecha de venta', 'Cliente', 'Productos', 'Unidades', 'Subtotal', 'Descuentos', 'Ajustes', 'Envío', 'Total final', 'Cobrado a hoy', 'Saldo pendiente', 'Estado', 'Medio registrado'],
+        ...ticketRows,
+      ],
+      widths: [14, 16, 24, 42, 12, 16, 16, 16, 14, 16, 16, 18, 16, 20],
+      moneyColumns: [5, 6, 7, 8, 9, 10, 11],
+      dateColumns: [1],
+    },
+    {
+      name: 'Productos vendidos',
+      rows: [
+        ['Ticket', 'Fecha', 'Producto', 'Cantidad', 'Precio unitario', 'Subtotal', 'Descuento', 'Ajuste aplicado', 'Importe neto producto', 'Costo histórico', 'Ganancia bruta', 'Costo disponible'],
+        ...productRows,
+      ],
+      widths: [14, 16, 36, 12, 18, 16, 16, 18, 22, 18, 18, 20],
+      moneyColumns: [4, 5, 6, 7, 8, 9, 10],
+      dateColumns: [1],
+    },
+    {
+      name: 'Cobros',
+      rows: [
+        ['Fecha de pago', 'Ticket', 'Medio de pago', 'Importe cobrado', 'Detalle'],
+        ...receiptRows,
+      ],
+      widths: [16, 18, 20, 18, 48],
+      moneyColumns: [3],
+      dateColumns: [0],
+    },
+  ], fileName, currencySymbol);
 }
 
 /**
- * PDF export tailored for the Sales report.
- * PDF focuses on a clean data table + KPI summary in text — no chart image
- * (per project decision: html2canvas screenshots look pixelated).
+ * Export either a one-page summary or a ticket-level detail report.
  */
 export async function exportSalesReportToPDF(
-  rows: ReportSaleRow[],
-  kpis: ReportKpis,
+  report: SalesReportData,
   ctx: PdfReportContext,
+  mode: 'summary' | 'detail',
 ): Promise<void> {
+  const k = report.kpis;
+  const summaryRows: Array<[string, string]> = [
+    ['Vendido', formatCurrency(roundPrice(k.totalSales))],
+    ['Cobrado por fecha de pago', formatCurrency(roundPrice(k.collectedAmount))],
+    ['Por cobrar en ventas del período', formatCurrency(roundPrice(k.pendingAmount))],
+    ['Costo de lo vendido', formatCurrency(roundPrice(k.costOfGoodsSold))],
+    ['Ganancia bruta', formatCurrency(roundPrice(k.grossProfit))],
+    ['Gastos pagados registrados', formatCurrency(roundPrice(k.expenseTotal))],
+    ['Resultado después de gastos', formatCurrency(roundPrice(k.netProfit))],
+    ['Tickets y unidades', `${k.transactionCount} tickets · ${k.unitsSold} unidades`],
+    ['Costo histórico completo', `${k.costAvailableCount} de ${k.transactionCount} tickets; ${k.costMissingCount} incompletos`],
+  ];
   await exportToPDF(ctx, {
-    title: 'Reporte de Ventas',
+    title: mode === 'summary' ? 'Resumen de ventas' : 'Detalle de ventas',
+    summaryOnly: mode === 'summary',
+    summaryRows,
+    orientation: mode === 'detail' ? 'landscape' : 'portrait',
     columns: [
-      { header: 'Fecha',         dataKey: 'fecha' },
+      { header: 'Ticket', dataKey: 'ticket' },
+      { header: 'Fecha', dataKey: 'fecha' },
+      { header: 'Cliente', dataKey: 'cliente' },
+      { header: 'Productos', dataKey: 'productos' },
+      { header: 'Subtotal', dataKey: 'subtotal' },
+      { header: 'Descuentos', dataKey: 'descuentos' },
+      { header: 'Ajustes', dataKey: 'ajustes' },
+      { header: 'Envío', dataKey: 'envio' },
+      { header: 'Total final', dataKey: 'total' },
+      { header: 'Cobrado a hoy', dataKey: 'cobrado' },
+      { header: 'Saldo', dataKey: 'saldo' },
+    ],
+    rows: report.sales.map(row => ({
+      ticket: row.ticketNumber,
+      fecha: formatDate(row.date),
+      cliente: row.client ?? 'Sin cliente',
+      productos: row.productName,
+      subtotal: formatCurrency(roundPrice(row.subtotal)),
+      descuentos: formatCurrency(roundPrice(row.discount)),
+      ajustes: formatCurrency(roundPrice(row.adjustment)),
+      envio: formatCurrency(roundPrice(row.shipping)),
+      total: formatCurrency(roundPrice(row.total)),
+      cobrado: formatCurrency(roundPrice(row.collected)),
+      saldo: formatCurrency(roundPrice(row.pending)),
+    })),
+    fileName: `reporte-ventas-${mode}-${new Date().toISOString().slice(0, 10)}.pdf`,
+  });
+}
       { header: 'Producto',      dataKey: 'producto' },
       { header: 'Cantidad',      dataKey: 'cantidad' },
       { header: 'Precio Unit.',  dataKey: 'precio' },
