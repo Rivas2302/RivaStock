@@ -266,6 +266,10 @@ BEGIN
         a.inventory_owner_name_snapshot AS owner_name
       FROM public.sale_item_allocations a
       WHERE a.user_id = v_uid AND a.reversed_at IS NULL
+        AND EXISTS (
+          SELECT 1 FROM line_costs line
+          WHERE line.sale_item_id = a.sale_item_id
+        )
       GROUP BY a.sale_item_id, a.inventory_owner_id_snapshot, a.inventory_owner_name_snapshot
     ) owner_rows
     GROUP BY owner_rows.sale_item_id
