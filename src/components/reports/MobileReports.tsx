@@ -95,7 +95,7 @@ export default function MobileReports({
           </label>
           <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Estado de cobro
             <select value={selection.status} onChange={event => onSelectionChange('status', event.target.value as ReportSelectionFilters['status'])} className="min-h-11 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-              <option value="all">Todos los estados</option><option value="Pagado">Pagado</option><option value="Pendiente">Pendiente</option>
+              <option value="all">Todos los estados</option><option value="Pagado">Pagado</option><option value="Pendiente">Pendiente</option><option value="No Pagado">No pagado</option>
             </select>
           </label>
           <button type="button" onClick={onClearSelection} disabled={selection.categoryId === 'all' && selection.holderId === 'all' && selection.status === 'all'} className="min-h-11 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-700 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200">Limpiar filtros</button>
