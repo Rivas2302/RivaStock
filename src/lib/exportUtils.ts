@@ -1,6 +1,6 @@
 import { loadPdfRuntime } from './pdfRuntime';
 import { formatDate, formatCurrency, roundPrice } from './utils';
-import type { SalesReportData } from '../types';
+import type { SalesReportData, ReportKpis } from '../types';
 
 export interface ExcelColumn<T> {
   header: string;
