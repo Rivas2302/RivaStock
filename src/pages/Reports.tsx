@@ -206,6 +206,7 @@ export default function Reports() {
   const [exporting, setExporting] = useState<'excel' | 'pdf' | null>(null);
   const [logoUrl, setLogoUrl]     = useState<string | undefined>(undefined);
   const [productRanking, setProductRanking] = useState<'quantity' | 'revenue' | 'profit'>('quantity');
+  const [selectedProduct, setSelectedProduct] = useState<ReportTopProduct | null>(null);
   const previousPeriod = useMemo(() => previousRange(filters.from, filters.to), [filters.from, filters.to]);
   const visibleReport = useMemo(() => report ? selectReportData(report, selection) : null, [report, selection]);
   const visiblePreviousReport = useMemo(() => previousReport ? selectReportData(previousReport, selection) : null, [previousReport, selection]);
@@ -339,6 +340,32 @@ export default function Reports() {
         : product.grossProfit ?? Number.NEGATIVE_INFINITY;
     return [...visibleReport.topProducts].sort((a, b) => value(b) - value(a));
   }, [visibleReport, productRanking]);
+
+  const selectedProductTickets = useMemo(() => {
+    if (!visibleReport || !selectedProduct) return [];
+    const matches = visibleReport.products.filter(product => selectedProduct.productId
+      ? product.productId === selectedProduct.productId
+      : product.productName === selectedProduct.productName);
+    const tickets = new Map<string, {
+      saleId: string; ticketNumber: string; date: string; client: string | null;
+      ticketTotal: number; quantity: number; revenue: number; grossProfit: number | null;
+    }>();
+    for (const product of matches) {
+      const sale = visibleReport.sales.find(row => row.id === product.saleId);
+      if (!sale) continue;
+      const ticket = tickets.get(product.saleId) ?? {
+        saleId: sale.id, ticketNumber: sale.ticketNumber, date: sale.date, client: sale.client,
+        ticketTotal: sale.total, quantity: 0, revenue: 0, grossProfit: 0,
+      };
+      ticket.quantity += product.quantity;
+      ticket.revenue += product.total;
+      ticket.grossProfit = ticket.grossProfit === null || product.grossProfit === null
+        ? null
+        : ticket.grossProfit + product.grossProfit;
+      tickets.set(product.saleId, ticket);
+    }
+    return [...tickets.values()].sort((a, b) => b.date.localeCompare(a.date));
+  }, [visibleReport, selectedProduct]);
 
   const topProductsChart = useMemo(() => rankedProducts.slice(0, 10).map(p => ({
     name: p.productName,
@@ -620,14 +647,28 @@ export default function Reports() {
                   const metric = productRanking === 'quantity' ? p.quantity : productRanking === 'revenue' ? p.revenue : p.grossProfit ?? 0;
                   const max = Math.max(1, ...rankedProducts.map(item => productRanking === 'quantity' ? item.quantity : productRanking === 'revenue' ? item.revenue : item.grossProfit ?? 0));
                   const pct = Math.round(Math.max(0, metric) / max * 100);
-                  return <motion.div key={`${p.productId}-${i}`} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }}>
+                  return <motion.button type="button" key={`${p.productId || p.productName}-${i}`} aria-label={`Ver tickets de ${p.productName}`} onClick={() => setSelectedProduct(p)} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }} className="w-full rounded-lg text-left focus:outline-none focus:ring-2 focus:ring-indigo-500">
                     <div className="flex items-center justify-between mb-1">
                       <div className="flex items-center gap-2 min-w-0"><span className="w-6 h-6 rounded-full bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 text-xs font-black flex items-center justify-center shrink-0">{i + 1}</span><p className="font-semibold text-sm text-slate-900 dark:text-white truncate">{p.productName}</p></div>
                       <div className="text-right shrink-0 ml-3"><p className="text-sm font-bold text-slate-900 dark:text-white">{productRanking === 'quantity' ? `${p.quantity} un.` : productRanking === 'revenue' ? formatCurrency(roundPrice(p.revenue)) : p.grossProfit === null ? 'Sin costo histórico' : formatCurrency(roundPrice(p.grossProfit))}</p><p className="text-[10px] text-slate-500 dark:text-slate-400">{formatCurrency(roundPrice(p.revenue))} en productos</p></div>
                     </div>
                     <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><motion.div initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ delay: 0.2 + i * 0.05, duration: 0.5 }} className="h-full bg-gradient-to-r from-indigo-500 to-violet-500" /></div>
-                  </motion.div>;
+                  </motion.button>;
                 })}</div>
+              )}
+              {selectedProduct && (
+                <div className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-800">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <div><h4 className="font-bold text-slate-900 dark:text-white">Tickets de {selectedProduct.productName}</h4><p className="text-xs text-slate-500 dark:text-slate-400">{selectedProductTickets.length} tickets incluidos</p></div>
+                    <button type="button" onClick={() => setSelectedProduct(null)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">Cerrar</button>
+                  </div>
+                  <div className="max-h-72 space-y-2 overflow-y-auto">
+                    {selectedProductTickets.map(ticket => <a key={ticket.saleId} href={`/ventas?sale=${encodeURIComponent(ticket.saleId)}`} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2 hover:border-indigo-400 dark:border-slate-700">
+                      <span className="min-w-0"><strong className="block text-xs text-indigo-600 dark:text-indigo-300">{ticket.ticketNumber} · {formatDate(ticket.date)}</strong><span className="block truncate text-xs text-slate-500 dark:text-slate-400">{ticket.client || 'Sin cliente'} · {ticket.quantity} u. · Producto {formatCurrency(roundPrice(ticket.revenue))}</span></span>
+                      <span className="shrink-0 text-right"><strong className="block text-xs">{ticket.grossProfit === null ? 'Sin costo' : formatCurrency(roundPrice(ticket.grossProfit))}</strong><span className="text-[10px] text-slate-500">Ticket {formatCurrency(roundPrice(ticket.ticketTotal))}</span></span>
+                    </a>)}
+                  </div>
+                </div>
               )}
             </div>
 
