@@ -419,6 +419,7 @@ BEGIN
       'client', t.client,
       'productName', t.product_name,
       'quantity', t.quantity,
+      'unitPrice', CASE WHEN t.quantity > 0 THEN ROUND(t.subtotal / t.quantity, 2) ELSE 0 END,
       'subtotal', t.subtotal,
       'discount', t.discount,
       'adjustment', t.adjustment,
