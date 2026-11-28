@@ -598,8 +598,8 @@ export default function Reports() {
               <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                 <ComparisonMetric label="Vendido" current={visibleReport.kpis.totalSales} previous={visiblePreviousReport.kpis.totalSales} />
                 <ComparisonMetric label="Cobrado" current={visibleReport.kpis.collectedAmount} previous={visiblePreviousReport.kpis.collectedAmount} />
-                <ComparisonMetric label="Ganancia bruta" current={visibleReport.kpis.grossProfit} previous={visiblePreviousReport.kpis.grossProfit} />
-                <ComparisonMetric label="Resultado" current={visibleReport.kpis.netProfit} previous={visiblePreviousReport.kpis.netProfit} />
+                <ComparisonMetric label="Ganancia bruta" current={visibleReport.kpis.costAvailableCount ? visibleReport.kpis.grossProfit : null} previous={visiblePreviousReport.kpis.costAvailableCount ? visiblePreviousReport.kpis.grossProfit : null} />
+                <ComparisonMetric label="Resultado" current={visibleReport.kpis.costAvailableCount ? visibleReport.kpis.netProfit : null} previous={visiblePreviousReport.kpis.costAvailableCount ? visiblePreviousReport.kpis.netProfit : null} />
               </div>
             </section>
           )}
@@ -799,16 +799,17 @@ export default function Reports() {
   );
 }
 
-interface ComparisonMetricProps { label: string; current: number; previous: number; }
+interface ComparisonMetricProps { label: string; current: number | null; previous: number | null; }
 
 function ComparisonMetric({ label, current, previous }: ComparisonMetricProps) {
-  const change = changeLabel(current, previous);
-  const positive = current >= previous;
+  const hasData = current !== null && previous !== null;
+  const change = hasData ? changeLabel(current, previous) : 'Sin datos de costo';
+  const positive = hasData && current >= previous;
   return (
     <div className="rounded-xl border border-indigo-100 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
       <p className="text-xs text-slate-500 dark:text-slate-400">{label}</p>
-      <p className="mt-1 text-sm font-bold text-slate-900 dark:text-white">{formatCurrency(roundPrice(current))}</p>
-      <p className="text-[11px] text-slate-500 dark:text-slate-400">Anterior {formatCurrency(roundPrice(previous))} · <span className={positive ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>{change}</span></p>
+      <p className="mt-1 text-sm font-bold text-slate-900 dark:text-white">{current === null ? 'Sin datos' : formatCurrency(roundPrice(current))}</p>
+      <p className="text-[11px] text-slate-500 dark:text-slate-400">Anterior {previous === null ? 'Sin datos' : formatCurrency(roundPrice(previous))} · <span className={positive ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>{change}</span></p>
     </div>
   );
 }
