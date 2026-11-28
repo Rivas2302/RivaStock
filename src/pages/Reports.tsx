@@ -15,6 +15,7 @@ import type {
   ReportFilters,
   ReportRangePreset,
   SalesReportData,
+  ReportTopProduct,
 } from '../types';
 import {
   TrendingUp,
@@ -199,7 +200,7 @@ export default function Reports() {
 
   const rankedProducts = useMemo(() => {
     if (!report) return [];
-    const value = (product: typeof report.topProducts[number]) => productRanking === 'quantity'
+    const value = (product: ReportTopProduct) => productRanking === 'quantity'
       ? product.quantity
       : productRanking === 'revenue'
         ? product.revenue
@@ -293,16 +294,20 @@ export default function Reports() {
             Excel
           </button>
           <button
-            onClick={handleExportPDF}
+            onClick={() => handleExportPDF('summary')}
             disabled={!report || exporting !== null}
             className="flex items-center gap-2 px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl shadow-lg shadow-rose-500/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {exporting === 'pdf' ? (
-              <Loader2 className="animate-spin" size={18} />
-            ) : (
-              <FileDown size={18} />
-            )}
-            PDF
+            {exporting === 'pdf' ? <Loader2 className="animate-spin" size={18} /> : <FileDown size={18} />}
+            PDF resumen
+          </button>
+          <button
+            onClick={() => handleExportPDF('detail')}
+            disabled={!report || exporting !== null}
+            className="flex items-center gap-2 px-4 py-2.5 bg-rose-700 hover:bg-rose-800 text-white font-semibold rounded-xl shadow-lg shadow-rose-500/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {exporting === 'pdf' ? <Loader2 className="animate-spin" size={18} /> : <FileDown size={18} />}
+            PDF detalle
           </button>
         </div>
       </div>
@@ -391,98 +396,106 @@ export default function Reports() {
       {/* Report content */}
       {report && !loading && (
         <>
-          {/* KPIs */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+          {/* Indicadores conciliados del período */}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             <KpiCard
-              title="Ventas Totales"
+              title="Vendido en el período"
               value={formatCurrency(roundPrice(report.kpis.totalSales))}
-              subtitle={`${report.kpis.paidCount} ventas cobradas`}
+              subtitle={`${report.kpis.transactionCount} tickets · ${report.kpis.unitsSold} unidades`}
               icon={Wallet}
               color="indigo"
               delay={0}
             />
             <KpiCard
-              title="Transacciones"
-              value={String(report.kpis.transactionCount)}
-              subtitle={`${report.kpis.pendingCount} pendientes`}
+              title="Cobrado por fecha de pago"
+              value={formatCurrency(roundPrice(report.kpis.collectedAmount))}
+              subtitle="Incluye señas y pagos parciales registrados"
               icon={Receipt}
-              color="blue"
+              color="emerald"
               delay={0.05}
             />
             <KpiCard
-              title="Ticket Promedio"
-              value={formatCurrency(roundPrice(report.kpis.averageTicket))}
-              subtitle="Por venta cobrada"
-              icon={TrendingUp}
-              color="emerald"
+              title="Por cobrar"
+              value={formatCurrency(roundPrice(report.kpis.pendingAmount))}
+              subtitle={`${report.kpis.pendingCount} tickets con saldo`}
+              icon={Clock}
+              color="amber"
               delay={0.1}
             />
             <KpiCard
-              title="Pendiente de cobro"
-              value={formatCurrency(roundPrice(report.kpis.pendingAmount))}
-              subtitle={`${report.kpis.pendingCount} ventas`}
-              icon={Clock}
-              color="amber"
+              title="Costo de lo vendido"
+              value={report.kpis.costAvailableCount ? formatCurrency(roundPrice(report.kpis.costOfGoodsSold)) : 'Sin datos'}
+              subtitle={`${report.kpis.costAvailableCount} de ${report.kpis.transactionCount} tickets con costo histórico`}
+              icon={TrendingUp}
+              color="blue"
               delay={0.15}
+            />
+            <KpiCard
+              title="Ganancia bruta"
+              value={report.kpis.costAvailableCount ? formatCurrency(roundPrice(report.kpis.grossProfit)) : 'Sin datos'}
+              subtitle={`Envío excluido · ${report.kpis.costMissingCount} costos incompletos`}
+              icon={Award}
+              color="emerald"
+              delay={0.2}
+            />
+            <KpiCard
+              title="Resultado después de gastos"
+              value={report.kpis.costAvailableCount ? formatCurrency(roundPrice(report.kpis.netProfit)) : 'Sin datos'}
+              subtitle={`Gastos pagados: ${formatCurrency(roundPrice(report.kpis.expenseTotal))}`}
+              icon={BarChart3}
+              color="violet"
+              delay={0.25}
             />
             <KpiCard
               title="Envíos cobrados"
               value={formatCurrency(roundPrice(report.shippingCollected))}
-              subtitle="Parte de los cobros del período"
+              subtitle="Prorrateado según los cobros registrados"
               icon={Truck}
               color="blue"
-              delay={0.2}
+              delay={0.3}
             />
           </div>
 
           {/* Top products + Payment distribution */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Top 5 products */}
+            {/* Ranking de productos */}
             <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <h3 className="font-bold text-slate-900 dark:text-white mb-1 flex items-center gap-2">
-                <Award className="text-indigo-600" size={18} />
-                Top 5 Productos Más Vendidos
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Por cantidad en el período</p>
-              {report.topProducts.length === 0 ? (
-                <div className="h-40 flex items-center justify-center text-slate-400 text-sm">
-                  Sin ventas en el período
-                </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
+                <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Award className="text-indigo-600" size={18} />
+                  Productos del período
+                </h3>
+                <select aria-label="Ordenar productos" value={productRanking} onChange={event => setProductRanking(event.target.value as typeof productRanking)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                  <option value="quantity">Unidades vendidas</option>
+                  <option value="revenue">Importe vendido</option>
+                  <option value="profit">Ganancia bruta</option>
+                </select>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">La ganancia se muestra cuando el costo histórico está completo.</p>
+              {rankedProducts.length === 0 ? (
+                <div className="h-40 flex items-center justify-center text-slate-400 text-sm">Sin ventas en el período</div>
               ) : (
                 <div className="space-y-3">
-                  {report.topProducts.map((p, i) => {
-                    const max = report.topProducts[0]?.quantity || 1;
-                    const pct = Math.round((p.quantity / max) * 100);
+                  {rankedProducts.map((p, i) => {
+                    const metric = productRanking === 'quantity' ? p.quantity : productRanking === 'revenue' ? p.revenue : p.grossProfit ?? 0;
+                    const max = Math.max(1, ...rankedProducts.map(item => productRanking === 'quantity' ? item.quantity : productRanking === 'revenue' ? item.revenue : item.grossProfit ?? 0));
+                    const pct = Math.round((Math.max(0, metric) / max) * 100);
                     return (
-                      <motion.div
-                        key={`${p.productId}-${i}`}
-                        initial={{ opacity: 0, x: -10 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: i * 0.05 }}
-                      >
+                      <motion.div key={`${p.productId}-${i}`} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }}>
                         <div className="flex items-center justify-between mb-1">
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="w-6 h-6 rounded-full bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 text-xs font-black flex items-center justify-center shrink-0">
-                              {i + 1}
-                            </span>
-                            <p className="font-semibold text-sm text-slate-900 dark:text-white truncate">
-                              {p.productName}
-                            </p>
+                            <span className="w-6 h-6 rounded-full bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 text-xs font-black flex items-center justify-center shrink-0">{i + 1}</span>
+                            <p className="font-semibold text-sm text-slate-900 dark:text-white truncate">{p.productName}</p>
                           </div>
                           <div className="text-right shrink-0 ml-3">
-                            <p className="text-sm font-bold text-slate-900 dark:text-white">{p.quantity} un.</p>
-                            <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                              {formatCurrency(roundPrice(p.revenue))}
+                            <p className="text-sm font-bold text-slate-900 dark:text-white">
+                              {productRanking === 'quantity' ? `${p.quantity} un.` : productRanking === 'revenue' ? formatCurrency(roundPrice(p.revenue)) : p.grossProfit === null ? 'Sin costo histórico' : formatCurrency(roundPrice(p.grossProfit))}
                             </p>
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400">{formatCurrency(roundPrice(p.revenue))} en productos</p>
                           </div>
                         </div>
                         <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                          <motion.div
-                            initial={{ width: 0 }}
-                            animate={{ width: `${pct}%` }}
-                            transition={{ delay: 0.2 + i * 0.05, duration: 0.5 }}
-                            className="h-full bg-gradient-to-r from-indigo-500 to-violet-500"
-                          />
+                          <motion.div initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ delay: 0.2 + i * 0.05, duration: 0.5 }} className="h-full bg-gradient-to-r from-indigo-500 to-violet-500" />
                         </div>
                       </motion.div>
                     );
@@ -493,8 +506,8 @@ export default function Reports() {
 
             {/* Payment methods donut */}
             <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <h3 className="font-bold text-slate-900 dark:text-white mb-1">Ventas por Método de Pago</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Solo ventas cobradas</p>
+              <h3 className="font-bold text-slate-900 dark:text-white mb-1">Cobros por medio de pago</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Importe recibido durante el período seleccionado</p>
               {chartPayments.length === 0 ? (
                 <div className="h-60 flex items-center justify-center text-slate-400 text-sm">
                   Sin ventas cobradas en el período
@@ -541,8 +554,8 @@ export default function Reports() {
 
           {/* Daily sales line chart */}
           <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-            <h3 className="font-bold text-slate-900 dark:text-white mb-1">Tendencia de Ventas Diarias</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Ingresos cobrados por día</p>
+            <h3 className="font-bold text-slate-900 dark:text-white mb-1">Cobros por fecha de pago</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Incluye pagos registrados en tickets de períodos anteriores</p>
             {chartDaily.length === 0 || chartDaily.every(d => d.total === 0) ? (
               <div className="h-60 flex items-center justify-center text-slate-400 text-sm">
                 Sin datos para graficar
@@ -596,8 +609,8 @@ export default function Reports() {
           {/* Top products chart (bar) */}
           {topProductsChart.length > 0 && (
             <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <h3 className="font-bold text-slate-900 dark:text-white mb-1">Top Productos — Cantidad vs Ingresos</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Comparativa visual</p>
+              <h3 className="font-bold text-slate-900 dark:text-white mb-1">Productos: unidades, importe y ganancia</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">La ganancia se omite si falta costo histórico</p>
               <ResponsiveContainer width="100%" height={260}>
                 <LineChart
                   data={topProductsChart}
@@ -625,73 +638,60 @@ export default function Reports() {
                   />
                   <Legend />
                   <Line yAxisId="left"  type="monotone" dataKey="cantidad" stroke="#6366f1" strokeWidth={2.5} dot={{ r: 4, fill: '#6366f1' }} name="Cantidad" />
-                  <Line yAxisId="right" type="monotone" dataKey="ingresos" stroke="#10b981" strokeWidth={2.5} dot={{ r: 4, fill: '#10b981' }} name="Ingresos" />
+                  <Line yAxisId="right" type="monotone" dataKey="ingresos" stroke="#10b981" strokeWidth={2.5} dot={{ r: 4, fill: '#10b981' }} name="Importe vendido" />
+                  <Line yAxisId="right" type="monotone" dataKey="ganancia" stroke="#f59e0b" strokeWidth={2.5} dot={{ r: 4, fill: '#f59e0b' }} connectNulls={false} name="Ganancia bruta" />
                 </LineChart>
               </ResponsiveContainer>
             </div>
           )}
 
-          {/* Detail table */}
+          {/* Ticket detail table */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
             <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div>
-                <h3 className="font-bold text-slate-900 dark:text-white">Detalle de Ventas</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {report.sales.length} {report.sales.length === 1 ? 'fila' : 'filas'} en el período
-                </p>
+                <h3 className="font-bold text-slate-900 dark:text-white">Detalle de tickets</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{report.sales.length} tickets en el período · el total final aparece una vez por ticket</p>
               </div>
             </div>
             <div className="overflow-x-auto max-h-[480px] overflow-y-auto">
-              <table className="w-full text-left">
+              <table className="w-full min-w-[1240px] text-left">
                 <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 text-xs uppercase font-semibold sticky top-0 z-10">
                   <tr>
-                    <th className="px-6 py-3">Fecha</th>
-                    <th className="px-6 py-3">Producto</th>
-                    <th className="px-6 py-3 text-right">Cant.</th>
-                    <th className="px-6 py-3 text-right">Precio U.</th>
-                    <th className="px-6 py-3 text-right">Total</th>
-                    <th className="px-6 py-3">Método</th>
-                    <th className="px-6 py-3">Estado</th>
+                    <th className="px-4 py-3">Ticket</th>
+                    <th className="px-4 py-3">Fecha</th>
+                    <th className="px-4 py-3">Cliente / productos</th>
+                    <th className="px-4 py-3 text-right">Unidades</th>
+                    <th className="px-4 py-3 text-right">Subtotal</th>
+                    <th className="px-4 py-3 text-right">Descuento</th>
+                    <th className="px-4 py-3 text-right">Ajuste</th>
+                    <th className="px-4 py-3 text-right">Envío</th>
+                    <th className="px-4 py-3 text-right">Total final</th>
+                    <th className="px-4 py-3 text-right">Cobrado</th>
+                    <th className="px-4 py-3 text-right">Saldo</th>
+                    <th className="px-4 py-3">Medio</th>
+                    <th className="px-4 py-3">Estado</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                   {report.sales.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">
-                        No hay ventas en el período seleccionado
-                      </td>
+                    <tr><td colSpan={13} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">No hay ventas en el período seleccionado</td></tr>
+                  ) : pagination.rows.map(s => (
+                    <tr key={s.id} className="text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                      <td className="px-4 py-3 whitespace-nowrap"><a className="font-bold text-indigo-600 hover:underline dark:text-indigo-300" href={`/ventas?sale=${encodeURIComponent(s.id)}`}>{s.ticketNumber}</a></td>
+                      <td className="px-4 py-3 whitespace-nowrap dark:text-slate-300">{formatDate(s.date)}</td>
+                      <td className="px-4 py-3"><span className="block max-w-72 font-medium text-slate-900 dark:text-white">{s.productName}</span><span className="text-xs text-slate-500 dark:text-slate-400">{s.client ?? 'Sin cliente'}</span></td>
+                      <td className="px-4 py-3 text-right dark:text-slate-300">{s.quantity}</td>
+                      <td className="px-4 py-3 text-right dark:text-slate-300">{formatCurrency(roundPrice(s.subtotal))}</td>
+                      <td className="px-4 py-3 text-right dark:text-slate-300">{formatCurrency(roundPrice(s.discount))}</td>
+                      <td className="px-4 py-3 text-right dark:text-slate-300">{formatCurrency(roundPrice(s.adjustment))}</td>
+                      <td className="px-4 py-3 text-right dark:text-slate-300">{formatCurrency(roundPrice(s.shipping))}</td>
+                      <td className="px-4 py-3 text-right font-bold dark:text-white">{formatCurrency(roundPrice(s.total))}</td>
+                      <td className="px-4 py-3 text-right dark:text-slate-300">{formatCurrency(roundPrice(s.collected))}</td>
+                      <td className="px-4 py-3 text-right dark:text-slate-300">{formatCurrency(roundPrice(s.pending))}</td>
+                      <td className="px-4 py-3"><span className="text-xs text-slate-500 dark:text-slate-400">{s.paymentMethod}</span></td>
+                      <td className="px-4 py-3"><span className={cn('px-2 py-1 rounded-full text-[10px] font-bold uppercase', s.status === 'Pagado' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400')}>{s.status}</span></td>
                     </tr>
-                  ) : (
-                    pagination.rows.map((s, idx) => (
-                      <tr
-                        key={`${s.id}-${idx}`}
-                        className="text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
-                      >
-                        <td className="px-6 py-3 dark:text-slate-300 whitespace-nowrap">{formatDate(s.date)}</td>
-                        <td className="px-6 py-3 font-medium text-slate-900 dark:text-white">{s.productName}</td>
-                        <td className="px-6 py-3 text-right dark:text-slate-300">{s.quantity}</td>
-                        <td className="px-6 py-3 text-right dark:text-slate-300">
-                          {formatCurrency(roundPrice(s.unitPrice))}
-                        </td>
-                        <td className="px-6 py-3 text-right font-bold dark:text-white">
-                          {formatCurrency(roundPrice(s.total))}
-                        </td>
-                        <td className="px-6 py-3">
-                          <span className="text-xs text-slate-500 dark:text-slate-400">{s.paymentMethod}</span>
-                        </td>
-                        <td className="px-6 py-3">
-                          <span className={cn(
-                            'px-2 py-1 rounded-full text-[10px] font-bold uppercase',
-                            s.status === 'Pagado'
-                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
-                              : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
-                          )}>
-                            {s.status}
-                          </span>
-                        </td>
-                      </tr>
-                    ))
-                  )}
+                  ))}
                 </tbody>
               </table>
               <Pagination {...pagination} />
