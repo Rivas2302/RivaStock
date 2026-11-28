@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, ChevronDown, FileDown, FileSpreadsheet, MoreHorizontal } from 'lucide-react';
 import { formatCurrency, formatDate, roundPrice } from '../../lib/utils';
-import type { ReportFilterOption, ReportFilters, ReportRangePreset, ReportSelectionFilters, SalesReportData } from '../../types';
+import type { ReportFilterOption, ReportFilters, ReportRangePreset, ReportSelectionFilters, ReportTopProduct, SalesReportData } from '../../types';
 
 interface MobileReportsProps {
   filters: ReportFilters;
@@ -39,7 +39,11 @@ export default function MobileReports({
   const [visibleSales, setVisibleSales] = useState(5);
   const [showExports, setShowExports] = useState(false);
   const [productMetric, setProductMetric] = useState<'quantity' | 'revenue' | 'profit'>('quantity');
-  useEffect(() => setVisibleSales(5), [filters.from, filters.to, selection.categoryId, selection.holderId, selection.status]);
+  const [selectedProduct, setSelectedProduct] = useState<ReportTopProduct | null>(null);
+  useEffect(() => {
+    setVisibleSales(5);
+    setSelectedProduct(null);
+  }, [filters.from, filters.to, selection.categoryId, selection.holderId, selection.status]);
 
   const daily = useMemo(() => report?.daily.slice(-7) ?? [], [report]);
   const maxDaily = Math.max(1, ...daily.map(day => day.total));
@@ -47,6 +51,32 @@ export default function MobileReports({
     const value = (item: typeof a) => productMetric === 'quantity' ? item.quantity : productMetric === 'revenue' ? item.revenue : item.grossProfit ?? Number.NEGATIVE_INFINITY;
     return value(b) - value(a);
   }), [report, productMetric]);
+  const selectedProductTickets = useMemo(() => {
+    if (!report || !selectedProduct) return [];
+    const matches = report.products.filter(product => selectedProduct.productId
+      ? product.productId === selectedProduct.productId
+      : product.productName === selectedProduct.productName);
+    const tickets = new Map<string, {
+      saleId: string; ticketNumber: string; date: string; client: string | null;
+      ticketTotal: number; quantity: number; revenue: number; grossProfit: number | null;
+    }>();
+    for (const product of matches) {
+      const sale = report.sales.find(row => row.id === product.saleId);
+      if (!sale) continue;
+      const ticket = tickets.get(product.saleId) ?? {
+        saleId: sale.id, ticketNumber: sale.ticketNumber, date: sale.date, client: sale.client,
+        ticketTotal: sale.total, quantity: 0, revenue: 0, grossProfit: 0,
+      };
+      ticket.quantity += product.quantity;
+      ticket.revenue += product.total;
+      ticket.grossProfit = ticket.grossProfit === null || product.grossProfit === null
+        ? null
+        : ticket.grossProfit + product.grossProfit;
+      tickets.set(product.saleId, ticket);
+    }
+    return [...tickets.values()].sort((a, b) => b.date.localeCompare(a.date));
+  }, [report, selectedProduct]);
+
   const productValue = (product: typeof rankedProducts[number]) => productMetric === 'quantity' ? product.quantity : productMetric === 'revenue' ? product.revenue : product.grossProfit ?? 0;
   const maxProduct = Math.max(1, ...rankedProducts.map(productValue));
   const maxPayment = Math.max(1, ...(report?.byPayment.map(item => item.total) ?? []));
@@ -159,10 +189,19 @@ export default function MobileReports({
               <option value="quantity">Unidades vendidas</option><option value="revenue">Importe vendido</option><option value="profit">Ganancia bruta</option>
             </select>
           </div>
-          {rankedProducts.length === 0 ? <p className="px-4 py-5 text-sm text-slate-500 dark:text-slate-400">Sin ventas en el período</p> : rankedProducts.slice(0, 5).map((product, index) => <div key={`${product.productId}-${index}`} className="border-t border-slate-100 px-4 py-3 first:border-0 dark:border-slate-800">
+          {rankedProducts.length === 0 ? <p className="px-4 py-5 text-sm text-slate-500 dark:text-slate-400">Sin ventas en el período</p> : rankedProducts.slice(0, 5).map((product, index) => <button type="button" key={`${product.productId || product.productName}-${index}`} aria-label={`Ver tickets de ${product.productName}`} onClick={() => setSelectedProduct(product)} className="block w-full border-t border-slate-100 px-4 py-3 text-left first:border-0 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500 dark:border-slate-800">
             <div className="mb-2 flex items-center gap-2"><span className="w-5 text-xs font-bold text-slate-500">{index + 1}</span><span className="min-w-0 flex-1 truncate text-sm font-semibold">{product.productName}</span><span className="text-sm font-bold">{productMetric === 'quantity' ? `${product.quantity} u.` : productMetric === 'revenue' ? formatCurrency(roundPrice(product.revenue)) : product.grossProfit === null ? 'Sin costo' : formatCurrency(roundPrice(product.grossProfit))}</span></div>
             <div className="ml-7 flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full rounded-full bg-indigo-500" style={{ width: `${Math.max(3, productValue(product) / maxProduct * 100)}%` }} /></div><span className="text-xs text-slate-500 dark:text-slate-400">{product.quantity} u. · {formatCurrency(roundPrice(product.revenue))}</span></div>
-          </div>)}
+          </button>)}
+          {selectedProduct && <div className="border-t border-slate-200 p-4 dark:border-slate-800">
+            <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="text-sm font-bold">Tickets · {selectedProduct.productName}</h3><p className="text-xs text-slate-500 dark:text-slate-400">{selectedProductTickets.length} tickets</p></div><button type="button" onClick={() => setSelectedProduct(null)} className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-semibold dark:border-slate-700">Cerrar</button></div>
+            <div className="max-h-64 space-y-2 overflow-y-auto">
+              {selectedProductTickets.map(ticket => <a key={ticket.saleId} href={`/ventas?sale=${encodeURIComponent(ticket.saleId)}`} className="block rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                <div className="flex items-center justify-between gap-2"><strong className="text-xs text-indigo-600 dark:text-indigo-300">{ticket.ticketNumber} · {formatDate(ticket.date)}</strong><strong className="text-xs">{ticket.grossProfit === null ? 'Sin costo' : formatCurrency(roundPrice(ticket.grossProfit))}</strong></div>
+                <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{ticket.client || 'Sin cliente'} · {ticket.quantity} u. · Producto {formatCurrency(roundPrice(ticket.revenue))} · Ticket {formatCurrency(roundPrice(ticket.ticketTotal))}</p>
+              </a>)}
+            </div>
+          </div>}
         </section>
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
