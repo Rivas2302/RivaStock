@@ -16,10 +16,10 @@ import type {
   ReportRangePreset,
   SalesReportData,
   ReportTopProduct,
+  ReportSelectionFilters,
 } from '../types';
 import {
   TrendingUp,
-  ShoppingCart,
   Receipt,
   Award,
   Calendar,
@@ -103,6 +103,90 @@ function rangeLabel(from: string, to: string): string {
   return `${formatDate(from)} – ${formatDate(to)}`;
 }
 
+function shiftDate(value: string, offsetDays: number): string {
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + offsetDays));
+  return date.getUTCFullYear() + '-' + String(date.getUTCMonth() + 1).padStart(2, '0') + '-' + String(date.getUTCDate()).padStart(2, '0');
+}
+
+function previousRange(from: string, to: string): { from: string; to: string } {
+  const [fromYear, fromMonth, fromDay] = from.split('-').map(Number);
+  const [toYear, toMonth, toDay] = to.split('-').map(Number);
+  const startMs = Date.UTC(fromYear, fromMonth - 1, fromDay);
+  const endMs = Date.UTC(toYear, toMonth - 1, toDay);
+  const days = Math.floor((endMs - startMs) / 86_400_000) + 1;
+  const previousTo = shiftDate(from, -1);
+  return { from: shiftDate(previousTo, -(days - 1)), to: previousTo };
+}
+
+function selectReportData(data: SalesReportData, selection: ReportSelectionFilters): SalesReportData {
+  const hasProductFilter = selection.categoryId !== 'all' || selection.holderId !== 'all';
+  const matchingSaleIds = new Set(data.products.filter(product =>
+    (selection.categoryId === 'all' || product.categoryId === selection.categoryId)
+    && (selection.holderId === 'all' || product.holders.some(holder => holder.id === selection.holderId)),
+  ).map(product => product.saleId));
+  const sales = data.sales.filter(sale =>
+    (selection.status === 'all' || sale.status === selection.status)
+    && (!hasProductFilter || matchingSaleIds.has(sale.id)),
+  );
+  const saleIds = new Set(sales.map(sale => sale.id));
+  const products = data.products.filter(product => saleIds.has(product.saleId));
+  const productsBySale = new Map<string, typeof products>();
+  for (const product of products) {
+    const rows = productsBySale.get(product.saleId) ?? [];
+    rows.push(product);
+    productsBySale.set(product.saleId, rows);
+  }
+  const completeSaleIds = new Set(sales.filter(sale => {
+    const rows = productsBySale.get(sale.id) ?? [];
+    return rows.length > 0 && rows.every(row => row.costAvailable && row.cost !== null);
+  }).map(sale => sale.id));
+  const groupedProducts = new Map<string, {
+    productId: string; productName: string; quantity: number; revenue: number;
+    grossProfit: number; costAvailableCount: number; costMissingCount: number;
+  }>();
+  for (const product of products) {
+    const key = product.productId ?? product.productName;
+    const grouped = groupedProducts.get(key) ?? {
+      productId: product.productId ?? '', productName: product.productName, quantity: 0, revenue: 0,
+      grossProfit: 0, costAvailableCount: 0, costMissingCount: 0,
+    };
+    grouped.quantity += product.quantity;
+    grouped.revenue += product.total;
+    if (product.costAvailable && product.grossProfit !== null) {
+      grouped.grossProfit += product.grossProfit;
+      grouped.costAvailableCount += 1;
+    } else grouped.costMissingCount += 1;
+    groupedProducts.set(key, grouped);
+  }
+  const topProducts: ReportTopProduct[] = [...groupedProducts.values()].map(product => ({
+    ...product, grossProfit: product.costMissingCount === 0 ? product.grossProfit : null,
+  }));
+  const completeProducts = products.filter(product => completeSaleIds.has(product.saleId));
+  const totalSales = sales.reduce((sum, sale) => sum + sale.total, 0);
+  const pendingAmount = sales.reduce((sum, sale) => sum + sale.pending, 0);
+  const grossProfit = completeProducts.reduce((sum, product) => sum + (product.grossProfit ?? 0), 0);
+  const costOfGoodsSold = completeProducts.reduce((sum, product) => sum + (product.cost ?? 0), 0);
+  const kpis = {
+    ...data.kpis, totalSales, transactionCount: sales.length,
+    paidCount: sales.filter(sale => sale.status === 'Pagado').length,
+    pendingCount: sales.filter(sale => sale.pending > 0).length,
+    averageTicket: sales.length ? totalSales / sales.length : 0, pendingAmount,
+    collectedToDate: sales.reduce((sum, sale) => sum + sale.collected, 0),
+    unitsSold: sales.reduce((sum, sale) => sum + sale.quantity, 0),
+    costOfGoodsSold, grossProfit, costAvailableCount: completeSaleIds.size,
+    costMissingCount: sales.length - completeSaleIds.size,
+    netProfit: grossProfit - data.kpis.expenseTotal,
+  };
+  return { ...data, kpis, sales, products, topProducts };
+}
+
+function changeLabel(current: number, previous: number): string {
+  if (previous === 0) return current === 0 ? '0%' : 'Nuevo';
+  const change = ((current - previous) / Math.abs(previous)) * 100;
+  return (change > 0 ? '+' : '') + change.toFixed(1) + '%';
+}
+
 export default function Reports() {
   const { user } = useAuth();
   const canRead = usePermission('ventas', 'read');
@@ -115,12 +199,39 @@ export default function Reports() {
   });
 
   const [report, setReport]       = useState<SalesReportData | null>(null);
+  const [previousReport, setPreviousReport] = useState<SalesReportData | null>(null);
+  const [selection, setSelection] = useState<ReportSelectionFilters>({ categoryId: 'all', holderId: 'all', status: 'all' });
   const [loading, setLoading]     = useState(false);
   const [error, setError]         = useState<string | null>(null);
   const [exporting, setExporting] = useState<'excel' | 'pdf' | null>(null);
   const [logoUrl, setLogoUrl]     = useState<string | undefined>(undefined);
   const [productRanking, setProductRanking] = useState<'quantity' | 'revenue' | 'profit'>('quantity');
-  const pagination = usePagination(report?.sales ?? []);
+  const previousPeriod = useMemo(() => previousRange(filters.from, filters.to), [filters.from, filters.to]);
+  const visibleReport = useMemo(() => report ? selectReportData(report, selection) : null, [report, selection]);
+  const visiblePreviousReport = useMemo(() => previousReport ? selectReportData(previousReport, selection) : null, [previousReport, selection]);
+  const categoryOptions = useMemo(() => {
+    const options = new Map<string, string>();
+    for (const product of [...(report?.products ?? []), ...(previousReport?.products ?? [])]) options.set(product.categoryId, product.categoryName);
+    return [...options].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  }, [report, previousReport]);
+  const holderOptions = useMemo(() => {
+    const options = new Map<string, string>();
+    for (const product of [...(report?.products ?? []), ...(previousReport?.products ?? [])]) {
+      for (const holder of product.holders) options.set(holder.id, holder.name);
+    }
+    return [...options].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  }, [report, previousReport]);
+  const pagination = usePagination(visibleReport?.sales ?? []);
+  const selectionLabels = [
+    selection.categoryId !== 'all' ? categoryOptions.find(option => option.id === selection.categoryId)?.name ?? 'Categoría seleccionada' : null,
+    selection.holderId !== 'all' ? holderOptions.find(option => option.id === selection.holderId)?.name ?? 'Titular seleccionado' : null,
+    selection.status !== 'all' ? selection.status : null,
+  ].filter((label): label is string => Boolean(label));
+  const exportFiltersLabel = selectionLabels.length ? selectionLabels.join(' · ') : 'Sin filtros adicionales';
+  const compareSummary = visiblePreviousReport ? {
+    rangeLabel: rangeLabel(previousPeriod.from, previousPeriod.to),
+    kpis: visiblePreviousReport.kpis,
+  } : undefined;
 
   // Load logo (catalog config) for the PDF header
   useEffect(() => {
@@ -150,20 +261,28 @@ export default function Reports() {
     setLoading(true);
     setError(null);
     (async () => {
-      try {
-        const data = await db.getSalesReport(user.uid, filters.from, filters.to);
-        if (cancelled) return;
-        setReport(data);
-      } catch (err) {
-        if (cancelled) return;
-        console.error('Reports fetch error:', err);
-        setError(err instanceof Error ? err.message : 'Error al generar el reporte');
-      } finally {
-        if (!cancelled) setLoading(false);
+      const [currentResult, previousResult] = await Promise.allSettled([
+        db.getSalesReport(user.uid, filters.from, filters.to),
+        db.getSalesReport(user.uid, previousPeriod.from, previousPeriod.to),
+      ]);
+      if (cancelled) return;
+      if (currentResult.status === 'rejected') {
+        console.error('Reports fetch error:', currentResult.reason);
+        setError(currentResult.reason instanceof Error ? currentResult.reason.message : 'Error al generar el reporte');
+        setReport(null);
+        setPreviousReport(null);
+      } else {
+        setReport(currentResult.value);
+        if (previousResult.status === 'fulfilled') setPreviousReport(previousResult.value);
+        else {
+          console.warn('Previous-period report unavailable:', previousResult.reason);
+          setPreviousReport(null);
+        }
       }
+      if (!cancelled) setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [user, canRead, filters.from, filters.to]);
+  }, [user, canRead, filters.from, filters.to, previousPeriod.from, previousPeriod.to]);
 
   const handlePresetChange = (preset: ReportRangePreset) => {
     if (preset === 'custom') {
@@ -221,11 +340,13 @@ export default function Reports() {
     try {
       const fileName = `reporte-ventas-${filters.from}_a_${filters.to}.xlsx`;
       await exportSalesReportToExcel(
-        report,
+        visibleReport ?? report,
         fileName,
         user.currencySymbol || '$',
         rangeLabel(filters.from, filters.to),
         user.businessName,
+        exportFiltersLabel,
+        compareSummary,
       );
     } catch (err) {
       console.error('Excel export error:', err);
@@ -240,13 +361,13 @@ export default function Reports() {
     if (!report || !user) return;
     setExporting('pdf');
     try {
-      await exportSalesReportToPDF(report, {
+      await exportSalesReportToPDF(visibleReport ?? report, {
         businessName: user.businessName,
         catalogSlug: user.catalogSlug,
         logoUrl,
         rangeLabel: rangeLabel(filters.from, filters.to),
         currencySymbol: user.currencySymbol || '$',
-      }, mode);
+      }, mode, exportFiltersLabel, compareSummary);
     } catch (err) {
       console.error('PDF export error:', err);
       showToast('No se pudo exportar el PDF.', 'error');
@@ -267,7 +388,14 @@ export default function Reports() {
   if (isMobile) {
     return <MobileReports
       filters={filters}
-      report={report}
+      report={visibleReport}
+      previousReport={visiblePreviousReport}
+      previousRangeLabel={rangeLabel(previousPeriod.from, previousPeriod.to)}
+      selection={selection}
+      categoryOptions={categoryOptions}
+      holderOptions={holderOptions}
+      onSelectionChange={(field, value) => setSelection(prev => ({ ...prev, [field]: value }))}
+      onClearSelection={() => setSelection({ categoryId: 'all', holderId: 'all', status: 'all' })}
       loading={loading}
       error={error}
       exporting={exporting}
