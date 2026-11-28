@@ -560,22 +560,3 @@ export async function exportSalesReportToPDF(
     fileName: `reporte-ventas-${mode}-${new Date().toISOString().slice(0, 10)}.pdf`,
   });
 }
-      { header: 'Producto',      dataKey: 'producto' },
-      { header: 'Cantidad',      dataKey: 'cantidad' },
-      { header: 'Precio Unit.',  dataKey: 'precio' },
-      { header: 'Total',         dataKey: 'total' },
-      { header: 'Método',        dataKey: 'metodo' },
-      { header: 'Estado',        dataKey: 'estado' },
-    ],
-    rows: rows.map(r => ({
-      fecha:    formatDate(r.date),
-      producto: r.productName,
-      cantidad: r.quantity,
-      precio:   formatCurrency(roundPrice(r.unitPrice)),
-      total:    formatCurrency(roundPrice(r.total)),
-      metodo:   r.paymentMethod,
-      estado:   r.status,
-    })),
-    fileName: `reporte-ventas-${new Date().toISOString().slice(0, 10)}.pdf`,
-  });
-}
