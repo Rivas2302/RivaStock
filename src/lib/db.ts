@@ -764,16 +764,9 @@ class SupabaseDB {
   async getSalesReport(ownerUid: string, from: string, to: string): Promise<SalesReportData> {
     const key = `${REPORT_CACHE_PREFIX}:${ownerUid}:${from}:${to}`;
     return readWithCache(key, async () => {
-      const [reportResponse, shippingResponse] = await Promise.all([
-        supabase.rpc('get_sales_report', { p_from: from, p_to: to }),
-        supabase.rpc('get_collected_shipping_report', { p_from: from, p_to: to }),
-      ]);
-      if (reportResponse.error) throw new Error(`[db.getSalesReport] ${reportResponse.error.message}`);
-      if (shippingResponse.error) throw new Error(`[db.getCollectedShippingReport] ${shippingResponse.error.message}`);
-      return {
-        ...normalizeSalesReport(reportResponse.data),
-        shippingCollected: reportNumber(shippingResponse.data),
-      };
+      const { data, error } = await supabase.rpc('get_sales_report', { p_from: from, p_to: to });
+      if (error) throw new Error(`[db.getSalesReport] ${error.message}`);
+      return normalizeSalesReport(data);
     });
   }
 
