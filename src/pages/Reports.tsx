@@ -508,6 +508,36 @@ export default function Reports() {
         </div>
       </div>
 
+      {report && (
+        <section aria-label="Filtros del reporte" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Categoría
+              <select value={selection.categoryId} onChange={event => setSelection(prev => ({ ...prev, categoryId: event.target.value }))} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                <option value="all">Todas las categorías</option>
+                {categoryOptions.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Titular
+              <select value={selection.holderId} onChange={event => setSelection(prev => ({ ...prev, holderId: event.target.value }))} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                <option value="all">Todos los titulares</option>
+                {holderOptions.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Estado de cobro
+              <select value={selection.status} onChange={event => setSelection(prev => ({ ...prev, status: event.target.value as ReportSelectionFilters['status'] }))} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                <option value="all">Todos los estados</option><option value="Pagado">Pagado</option><option value="Pendiente">Pendiente</option>
+              </select>
+            </label>
+            <div className="flex items-end">
+              <button type="button" onClick={() => setSelection({ categoryId: 'all', holderId: 'all', status: 'all' })} disabled={selection.categoryId === 'all' && selection.holderId === 'all' && selection.status === 'all'} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200">Limpiar filtros</button>
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+            {visibleReport?.sales.length ?? 0} tickets · Los filtros de categoría y titular seleccionan tickets completos que contienen un producto coincidente. Cobros y gastos siguen el período por fecha real.
+          </p>
+        </section>
+      )}
+
       {/* Error */}
       {error && (
         <div className="p-4 bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-300 rounded-2xl border border-rose-200 dark:border-rose-800 flex items-start gap-3">
@@ -545,6 +575,21 @@ export default function Reports() {
             <KpiCard title="Resultado después de gastos" value={visibleReport.kpis.costAvailableCount ? formatCurrency(roundPrice(visibleReport.kpis.netProfit)) : 'Sin datos'} subtitle={`Gastos pagados: ${formatCurrency(roundPrice(visibleReport.kpis.expenseTotal))}`} icon={BarChart3} color="violet" delay={0.25} />
             <KpiCard title="Envíos cobrados" value={formatCurrency(roundPrice(visibleReport.shippingCollected))} subtitle="Prorrateado según los cobros registrados" icon={Truck} color="blue" delay={0.3} />
           </div>
+
+          {visiblePreviousReport && (
+            <section aria-label="Comparación con el período anterior" className="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-4 dark:border-indigo-900/50 dark:bg-indigo-950/20">
+              <div className="mb-3">
+                <h3 className="font-bold text-slate-900 dark:text-white">Comparación con el período anterior</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Misma duración · {rangeLabel(previousPeriod.from, previousPeriod.to)}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                <ComparisonMetric label="Vendido" current={visibleReport.kpis.totalSales} previous={visiblePreviousReport.kpis.totalSales} />
+                <ComparisonMetric label="Cobrado" current={visibleReport.kpis.collectedAmount} previous={visiblePreviousReport.kpis.collectedAmount} />
+                <ComparisonMetric label="Ganancia bruta" current={visibleReport.kpis.grossProfit} previous={visiblePreviousReport.kpis.grossProfit} />
+                <ComparisonMetric label="Resultado" current={visibleReport.kpis.netProfit} previous={visiblePreviousReport.kpis.netProfit} />
+              </div>
+            </section>
+          )}
 
           {/* Top products + Payment distribution */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -737,6 +782,20 @@ export default function Reports() {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+interface ComparisonMetricProps { label: string; current: number; previous: number; }
+
+function ComparisonMetric({ label, current, previous }: ComparisonMetricProps) {
+  const change = changeLabel(current, previous);
+  const positive = current >= previous;
+  return (
+    <div className="rounded-xl border border-indigo-100 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
+      <p className="text-xs text-slate-500 dark:text-slate-400">{label}</p>
+      <p className="mt-1 text-sm font-bold text-slate-900 dark:text-white">{formatCurrency(roundPrice(current))}</p>
+      <p className="text-[11px] text-slate-500 dark:text-slate-400">Anterior {formatCurrency(roundPrice(previous))} · <span className={positive ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>{change}</span></p>
     </div>
   );
 }
