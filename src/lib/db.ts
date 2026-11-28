@@ -322,6 +322,15 @@ export function normalizeSalesReport(data: unknown): SalesReportData {
       pendingCount: reportNumber(kpis.pendingCount ?? kpis.pending_count),
       averageTicket: reportNumber(kpis.averageTicket ?? kpis.average_ticket),
       pendingAmount: reportNumber(kpis.pendingAmount ?? kpis.pending_amount),
+      collectedAmount: reportNumber(kpis.collectedAmount ?? kpis.collected_amount),
+      collectedToDate: reportNumber(kpis.collectedToDate ?? kpis.collected_to_date),
+      unitsSold: reportNumber(kpis.unitsSold ?? kpis.units_sold),
+      costOfGoodsSold: reportNumber(kpis.costOfGoodsSold ?? kpis.cost_of_goods_sold),
+      grossProfit: reportNumber(kpis.grossProfit ?? kpis.gross_profit),
+      costAvailableCount: reportNumber(kpis.costAvailableCount ?? kpis.cost_available_count),
+      costMissingCount: reportNumber(kpis.costMissingCount ?? kpis.cost_missing_count),
+      expenseTotal: reportNumber(kpis.expenseTotal ?? kpis.expense_total),
+      netProfit: reportNumber(kpis.netProfit ?? kpis.net_profit),
     },
     shippingCollected: reportNumber(raw.shippingCollected ?? raw.shipping_collected),
     daily: (Array.isArray(raw.daily) ? raw.daily : []).map((point) => {
@@ -332,7 +341,7 @@ export function normalizeSalesReport(data: unknown): SalesReportData {
         count: reportNumber(row.count ?? row.cnt),
       };
     }),
-    byPayment: (Array.isArray(raw.byPayment) ? raw.byPayment : []).map((payment) => {
+    byPayment: (Array.isArray(raw.byPayment ?? raw.by_payment) ? (raw.byPayment ?? raw.by_payment) as unknown[] : []).map((payment) => {
       const row = reportRecord(payment);
       return {
         paymentMethod: reportText(row.paymentMethod ?? row.payment_method, 'Sin especificar') as SalesReportData['byPayment'][number]['paymentMethod'],
@@ -340,28 +349,74 @@ export function normalizeSalesReport(data: unknown): SalesReportData {
         count: reportNumber(row.count ?? row.cnt),
       };
     }),
-    topProducts: (Array.isArray(raw.topProducts) ? raw.topProducts : []).map((product) => {
+    topProducts: (Array.isArray(raw.topProducts ?? raw.top_products) ? (raw.topProducts ?? raw.top_products) as unknown[] : []).map((product) => {
       const row = reportRecord(product);
       return {
         productId: reportText(row.productId ?? row.product_id),
         productName: reportText(row.productName ?? row.product_name, 'Producto sin nombre'),
         quantity: reportNumber(row.quantity),
         revenue: reportNumber(row.revenue),
+        grossProfit: row.grossProfit == null && row.gross_profit == null
+          ? null
+          : reportNumber(row.grossProfit ?? row.gross_profit),
+        costAvailableCount: reportNumber(row.costAvailableCount ?? row.cost_available_count),
+        costMissingCount: reportNumber(row.costMissingCount ?? row.cost_missing_count),
       };
     }),
     sales: (Array.isArray(raw.sales) ? raw.sales : []).map((sale) => {
       const row = reportRecord(sale);
+      const id = reportText(row.id);
       return {
-        id: reportText(row.id),
+        id,
+        ticketNumber: reportText(row.ticketNumber ?? row.ticket_number, id.slice(0, 8).toUpperCase()),
         date: reportText(row.date),
         productName: reportText(row.productName ?? row.product_name, 'Producto sin nombre'),
         quantity: reportNumber(row.quantity),
-        unitPrice: reportNumber(row.unitPrice ?? row.unit_price),
+        subtotal: reportNumber(row.subtotal),
+        discount: reportNumber(row.discount),
+        adjustment: reportNumber(row.adjustment),
+        shipping: reportNumber(row.shipping),
         total: reportNumber(row.total),
-        paymentMethod: reportText(row.paymentMethod ?? row.payment_method, 'Sin especificar') as SalesReportData['byPayment'][number]['paymentMethod'],
+        collected: reportNumber(row.collected),
+        pending: reportNumber(row.pending),
+        paymentMethod: reportText(row.paymentMethod ?? row.payment_method, 'Sin especificar') as SalesReportData['sales'][number]['paymentMethod'],
         status: reportText(row.status) as SalesReportData['sales'][number]['status'],
         client: typeof row.client === 'string' ? row.client : null,
         source: typeof row.source === 'string' ? row.source as SalesReportData['sales'][number]['source'] : null,
+      };
+    }),
+    products: (Array.isArray(raw.products) ? raw.products : []).map((product) => {
+      const row = reportRecord(product);
+      return {
+        saleId: reportText(row.saleId ?? row.sale_id),
+        ticketNumber: reportText(row.ticketNumber ?? row.ticket_number),
+        date: reportText(row.date),
+        productId: typeof (row.productId ?? row.product_id) === 'string' ? String(row.productId ?? row.product_id) : null,
+        productName: reportText(row.productName ?? row.product_name, 'Producto sin nombre'),
+        quantity: reportNumber(row.quantity),
+        unitPrice: reportNumber(row.unitPrice ?? row.unit_price),
+        subtotal: reportNumber(row.subtotal),
+        discount: reportNumber(row.discount),
+        adjustment: reportNumber(row.adjustment),
+        total: reportNumber(row.total),
+        cost: row.cost == null ? null : reportNumber(row.cost),
+        grossProfit: row.grossProfit == null && row.gross_profit == null
+          ? null
+          : reportNumber(row.grossProfit ?? row.gross_profit),
+        costAvailable: row.costAvailable === true || row.cost_available === true,
+      };
+    }),
+    receipts: (Array.isArray(raw.receipts) ? raw.receipts : []).map((receipt) => {
+      const row = reportRecord(receipt);
+      return {
+        id: reportText(row.id),
+        date: reportText(row.date),
+        saleId: typeof (row.saleId ?? row.sale_id) === 'string' ? String(row.saleId ?? row.sale_id) : null,
+        ticketNumber: typeof (row.ticketNumber ?? row.ticket_number) === 'string' ? String(row.ticketNumber ?? row.ticket_number) : null,
+        paymentMethod: reportText(row.paymentMethod ?? row.payment_method, 'Sin especificar') as SalesReportData['receipts'][number]['paymentMethod'],
+        amount: reportNumber(row.amount),
+        description: reportText(row.description),
+        legacyFallback: row.legacyFallback === true || row.legacy_fallback === true,
       };
     }),
     range: {
@@ -370,7 +425,6 @@ export function normalizeSalesReport(data: unknown): SalesReportData {
     },
   };
 }
-
 // ─── SupabaseDB — same public interface as old FirebaseDB ─────────────────────
 
 class SupabaseDB {
