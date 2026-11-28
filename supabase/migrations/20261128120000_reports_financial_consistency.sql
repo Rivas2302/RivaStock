@@ -384,16 +384,20 @@ BEGIN
   ),
   daily_values AS (
     SELECT COALESCE(jsonb_agg(jsonb_build_object(
-      'date', to_char(d.d, 'YYYY-MM-DD'),
+      'date', to_char(d.d::date, 'YYYY-MM-DD'),
       'total', COALESCE(r.total, 0),
       'count', COALESCE(r.count, 0)
-    ) ORDER BY d.d), '[]'::jsonb) AS data
-    FROM generate_series(p_from, p_to, '1 day')::date AS d(d)
+    ) ORDER BY d.d::date), '[]'::jsonb) AS data
+    FROM generate_series(
+      p_from::timestamp without time zone,
+      p_to::timestamp without time zone,
+      interval '1 day'
+    ) AS d(d)
     LEFT JOIN (
       SELECT payment_date, SUM(amount) AS total, COUNT(*)::integer AS count
       FROM period_receipts
       GROUP BY payment_date
-    ) r ON r.payment_date = d.d
+    ) r ON r.payment_date = d.d::date
   ),
   payment_values AS (
     SELECT COALESCE(jsonb_agg(jsonb_build_object(
