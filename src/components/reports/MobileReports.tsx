@@ -39,7 +39,7 @@ export default function MobileReports({
   const [visibleSales, setVisibleSales] = useState(5);
   const [showExports, setShowExports] = useState(false);
   const [productMetric, setProductMetric] = useState<'quantity' | 'revenue' | 'profit'>('quantity');
-  useEffect(() => setVisibleSales(5), [filters.from, filters.to]);
+  useEffect(() => setVisibleSales(5), [filters.from, filters.to, selection.categoryId, selection.holderId, selection.status]);
 
   const daily = useMemo(() => report?.daily.slice(-7) ?? [], [report]);
   const maxDaily = Math.max(1, ...daily.map(day => day.total));
