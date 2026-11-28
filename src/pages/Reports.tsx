@@ -229,7 +229,7 @@ export default function Reports() {
   ].filter((label): label is string => Boolean(label));
   const exportFiltersLabel = [
     selectionLabels.length ? selectionLabels.join(' · ') : 'Sin filtros adicionales',
-    selectionLabels.some(label => label !== 'Pagado' && label !== 'Pendiente')
+    selection.categoryId !== 'all' || selection.holderId !== 'all'
       ? 'Categoría/titular selecciona tickets completos'
       : null,
   ].filter(Boolean).join(' · ');
@@ -546,7 +546,7 @@ export default function Reports() {
             </div>
           </div>
           <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-            {visibleReport?.sales.length ?? 0} tickets · Los filtros de categoría y titular seleccionan tickets completos que contienen un producto coincidente. Cobros y gastos siguen el período por fecha real.
+            {visibleReport?.sales.length ?? 0} tickets · Categoría y titular seleccionan tickets completos con un producto coincidente; estado filtra tickets. Cobros y gastos siguen la fecha real del movimiento.
           </p>
         </section>
       )}
