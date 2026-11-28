@@ -1,11 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, ChevronDown, FileDown, FileSpreadsheet, MoreHorizontal } from 'lucide-react';
 import { formatCurrency, formatDate, roundPrice } from '../../lib/utils';
-import type { ReportFilters, ReportRangePreset, SalesReportData } from '../../types';
+import type { ReportFilterOption, ReportFilters, ReportRangePreset, ReportSelectionFilters, SalesReportData } from '../../types';
 
 interface MobileReportsProps {
   filters: ReportFilters;
   report: SalesReportData | null;
+  previousReport: SalesReportData | null;
+  previousRangeLabel: string;
+  selection: ReportSelectionFilters;
+  categoryOptions: ReportFilterOption[];
+  holderOptions: ReportFilterOption[];
+  onSelectionChange: (field: keyof ReportSelectionFilters, value: string) => void;
+  onClearSelection: () => void;
   loading: boolean;
   error: string | null;
   exporting: 'excel' | 'pdf' | null;
@@ -25,7 +32,8 @@ const periods: { id: ReportRangePreset; label: string }[] = [
 const paymentColors = ['bg-indigo-500', 'bg-emerald-500', 'bg-amber-500', 'bg-sky-500', 'bg-pink-500'];
 
 export default function MobileReports({
-  filters, report, loading, error, exporting, onPresetChange, onCustomDate,
+  filters, report, previousReport, previousRangeLabel, selection, categoryOptions, holderOptions,
+  onSelectionChange, onClearSelection, loading, error, exporting, onPresetChange, onCustomDate,
   onExportExcel, onExportPDF,
 }: MobileReportsProps) {
   const [visibleSales, setVisibleSales] = useState(5);
@@ -73,6 +81,28 @@ export default function MobileReports({
         <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Hasta<input aria-label="Hasta" type="date" value={filters.to} max={new Date().toISOString().slice(0, 10)} min={filters.from} onChange={event => onCustomDate('to', event.target.value)} className="min-h-11 rounded-lg border border-slate-200 bg-slate-50 px-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label>
       </section>}
 
+      {report && (
+        <section aria-label="Filtros del reporte" className="grid grid-cols-1 gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Categoría
+            <select value={selection.categoryId} onChange={event => onSelectionChange('categoryId', event.target.value)} className="min-h-11 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+              <option value="all">Todas las categorías</option>{categoryOptions.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Titular
+            <select value={selection.holderId} onChange={event => onSelectionChange('holderId', event.target.value)} className="min-h-11 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+              <option value="all">Todos los titulares</option>{holderOptions.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Estado de cobro
+            <select value={selection.status} onChange={event => onSelectionChange('status', event.target.value as ReportSelectionFilters['status'])} className="min-h-11 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+              <option value="all">Todos los estados</option><option value="Pagado">Pagado</option><option value="Pendiente">Pendiente</option>
+            </select>
+          </label>
+          <button type="button" onClick={onClearSelection} disabled={selection.categoryId === 'all' && selection.holderId === 'all' && selection.status === 'all'} className="min-h-11 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-700 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200">Limpiar filtros</button>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Categoría y titular seleccionan tickets completos con algún producto coincidente. Cobros y gastos siguen la fecha real del movimiento.</p>
+        </section>
+      )}
+
       {error && <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">No se pudo generar el reporte. {error}</div>}
       {loading && !report && <div role="status" className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">Cargando reporte…</div>}
       {report && <>
@@ -85,6 +115,29 @@ export default function MobileReports({
           <Metric label="Resultado tras gastos" value={report.kpis.costAvailableCount ? formatCurrency(roundPrice(report.kpis.netProfit)) : 'Sin datos'} hint={`Gastos: ${formatCurrency(roundPrice(report.kpis.expenseTotal))}`} />
           <Metric label="Envíos cobrados" value={formatCurrency(roundPrice(report.shippingCollected))} hint="Estimado por los cobros registrados" />
         </section>
+
+        {previousReport && (
+          <section aria-label="Comparación con el período anterior" className="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-3 dark:border-indigo-900/50 dark:bg-indigo-950/20">
+            <h2 className="text-sm font-bold">Comparado con {previousRangeLabel}</h2>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {[
+                ['Vendido', report.kpis.totalSales, previousReport.kpis.totalSales],
+                ['Cobrado', report.kpis.collectedAmount, previousReport.kpis.collectedAmount],
+                ['Ganancia bruta', report.kpis.grossProfit, previousReport.kpis.grossProfit],
+                ['Resultado', report.kpis.netProfit, previousReport.kpis.netProfit],
+              ].map(([label, current, previous]) => {
+                const currentValue = Number(current);
+                const previousValue = Number(previous);
+                const change = previousValue === 0 ? (currentValue === 0 ? '0%' : 'Nuevo') : ((currentValue - previousValue) / Math.abs(previousValue) * 100).toFixed(1) + '%';
+                return <div key={String(label)} className="rounded-lg bg-white p-2 dark:bg-slate-900">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">{String(label)}</span>
+                  <strong className="block text-sm">{formatCurrency(roundPrice(currentValue))}</strong>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400">Anterior {formatCurrency(roundPrice(previousValue))} · {change}</span>
+                </div>;
+              })}
+            </div>
+          </section>
+        )}
 
         <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-4 flex items-baseline justify-between gap-2"><h2 className="text-base font-bold">Cobros por fecha de pago</h2><span className="text-xs text-slate-500 dark:text-slate-400">Últimos {daily.length} días</span></div>
