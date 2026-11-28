@@ -595,7 +595,8 @@ export async function exportSalesReportToPDF(
   await exportToPDF(ctx, {
     title: mode === 'summary' ? 'Resumen de ventas' : 'Detalle de ventas',
     summaryOnly: mode === 'summary',
-    summaryRows,
+    // Keep the detailed ticket table near the top of each page.
+    summaryRows: mode === 'summary' ? summaryRows : summaryRows.slice(0, 4),
     summaryChart: report.daily.slice(-14).map(point => ({
       label: formatDate(point.date).slice(0, 5),
       value: point.total,
