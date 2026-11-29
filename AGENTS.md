@@ -84,6 +84,16 @@ Cada negocio debe mantener aislados su vínculo, sus datos y su biblioteca. El o
 4. Word no tiene vista previa en la UI. La selección de Skills desde una respuesta y la Fase 6 opcional para colaboradores no están implementadas.
 5. La recuperación de chats consulta el mensaje actual, no todo el historial; preguntas cortas de seguimiento pueden obtener menos fuentes. Revisar el enfoque al aumentar el uso.
 6. Revisar la búsqueda por negocio al superar aproximadamente 100.000 fragmentos. Codex tiene acceso amplio a la PC; encuadrar contenido como no confiable reduce, pero no elimina, el riesgo de inyección.
+
+## Estado de Flujo de Caja y Reportes
+
+- El 29/11/2026 se desplegaron a producción los commits `d9894a1` y `2d2de3f`. Vercel marcó como exitoso el despliegue del commit final y `/version.json` confirmó el build `2d2de3f6d2c1cd6a7eeb01ce0925cee3aa4b5acd`.
+- `/caja` separa el saldo pagado acumulado, con corte visible y desglose por efectivo, transferencias y otros medios, de los ingresos, gastos y diferencia del período. Incluye hoy, semana, mes, rango personalizado e historial.
+- Los filtros por medio, categoría, estado, origen, importe y búsqueda alimentan la misma lista, subtotal y exportaciones. Ventas por cobrar y movimientos pendientes de Caja se muestran por origen.
+- El efectivo esperado de un cierre parte del efectivo contado en el último cierre y suma los movimientos de efectivo pagados registrados después. Sin cierres previos, parte del saldo neto histórico de efectivo. `/caja` incluye historial de cierres y acceso a las ventas de origen. No requirió migraciones ni cambios de Edge Functions.
+- En `/reportes`, el gráfico de cobros por medio usa un único anillo para evitar el desalineamiento de las dos capas anteriores.
+- `npm run build` pasó. `npm run lint` sigue mostrando dos errores fuera del cambio: `QuoteDocument.tsx` pasa un argumento adicional a `formatCurrency`, y el typecheck no encuentra `@huggingface/transformers` del worker en el worktree raíz.
+
 ## Puntos de entrada útiles
 
 - Pantalla de IA: src/pages/AIHub.tsx
