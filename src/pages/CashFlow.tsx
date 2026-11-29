@@ -1,4 +1,4 @@
-import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import { usePermission } from '../hooks/usePermission';
@@ -88,6 +88,8 @@ function sumEntries(entries: CashFlowEntry[], predicate: (entry: CashFlowEntry) 
 
 export default function CashFlow() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [requestedMovementId] = useState(() => searchParams.get('movement'));
+  const didScrollToRequestedMovement = useRef(false);
   const isMobile = useIsMobile();
   const { user, refetchToken } = useAuth();
   const canWrite = usePermission('caja', 'write');
@@ -184,6 +186,22 @@ export default function CashFlow() {
     next.delete('action');
     setSearchParams(next, { replace: true });
   }, [canWrite, isMobile, searchParams, setSearchParams]);
+
+  useEffect(() => {
+    if (!requestedMovementId || searchParams.get('movement') !== requestedMovementId || loading || !entries.some((entry) => entry.id === requestedMovementId)) return;
+    setTypeFilter('all');
+    setCategoryFilter('');
+    setMethodFilter('');
+    setStatusFilter('all');
+    setOriginFilter('');
+    setMinimumAmount('');
+    setMaximumAmount('');
+    setPeriodPreset('history');
+    setSearch(requestedMovementId);
+    const next = new URLSearchParams(searchParams);
+    next.delete('movement');
+    setSearchParams(next, { replace: true });
+  }, [entries, loading, requestedMovementId, searchParams, setSearchParams]);
 
   const handleCashClosing = async (event: React.FormEvent, expectedCash: number) => {
     event.preventDefault();
@@ -422,6 +440,7 @@ export default function CashFlow() {
     const effectiveStatus = typeFilter === 'pendientes' ? 'Pendiente' : statusFilter;
     const filteredEntries = periodEntries.filter(entry => {
       const matchesSearch =
+        entry.id.toLowerCase().includes(searchValue) ||
         entry.description.toLowerCase().includes(searchValue) ||
         entry.category.toLowerCase().includes(searchValue) ||
         (entry.source || '').toLowerCase().includes(searchValue);
@@ -468,6 +487,14 @@ export default function CashFlow() {
     };
   }, [categoryFilter, closings, deferredSearch, entries, maximumAmount, methodFilter, minimumAmount, originFilter, pendingSales, periodRange, statusFilter, typeFilter]);
   const pagination = usePagination(filteredEntries);
+
+  useEffect(() => {
+    if (!requestedMovementId || didScrollToRequestedMovement.current || loading || !filteredEntries.some((entry) => entry.id === requestedMovementId)) return;
+    didScrollToRequestedMovement.current = true;
+    window.requestAnimationFrame(() => {
+      document.getElementById(`cash-flow-movement-${requestedMovementId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }, [filteredEntries, loading, requestedMovementId]);
 
   const scrollToResults = () => window.requestAnimationFrame(() => {
     document.getElementById('cash-flow-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -798,7 +825,7 @@ export default function CashFlow() {
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {pagination.rows.map((e) => (
-                <tr key={e.id} className="text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                <tr id={`cash-flow-movement-${e.id}`} key={e.id} className={cn('text-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50', requestedMovementId === e.id && 'bg-indigo-50 outline outline-2 outline-indigo-400 dark:bg-indigo-950/30')}>
                   <td className="px-6 py-4 dark:text-slate-300 whitespace-nowrap">{formatDate(e.date)}</td>
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">

@@ -96,6 +96,7 @@ export interface WorkbookSheet {
   moneyColumns?: number[];
   moneyCells?: Array<[number, number]>;
   dateColumns?: number[];
+  dateTimeColumns?: number[];
 }
 
 export async function exportWorkbookToExcel(
@@ -128,6 +129,10 @@ export async function exportWorkbookToExcel(
       for (const columnIndex of sheet.dateColumns ?? []) {
         const cell = worksheet[XLSX.utils.encode_cell({ r: rowIndex, c: columnIndex })];
         if (cell && sheet.rows[rowIndex]?.[columnIndex] instanceof Date) cell.z = 'dd/mm/yyyy';
+      }
+      for (const columnIndex of sheet.dateTimeColumns ?? []) {
+        const cell = worksheet[XLSX.utils.encode_cell({ r: rowIndex, c: columnIndex })];
+        if (cell && sheet.rows[rowIndex]?.[columnIndex] instanceof Date) cell.z = 'dd/mm/yyyy hh:mm';
       }
     }
     XLSX.utils.book_append_sheet(workbook, worksheet, sheet.name.slice(0, 31));
