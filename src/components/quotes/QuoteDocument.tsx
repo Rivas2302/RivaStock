@@ -15,7 +15,7 @@ const availabilityLabels = {
 } as const;
 
 export default function QuoteDocument({ quote, businessName, currencySymbol, logoUrl }: QuoteDocumentProps) {
-  const format = (amount: number) => formatCurrency(amount, currencySymbol);
+  const format = (amount: number) => formatCurrency(amount).replace('$', currencySymbol);
   const date = (value: string) => new Date(value).toLocaleDateString('es-AR');
   const discountAmount = quote.subtotal * quote.discount / 100;
 

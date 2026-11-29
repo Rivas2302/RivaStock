@@ -14,18 +14,18 @@ export function validateDisplayName(value: string): string | null {
   return null;
 }
 
-export async function saveAccountProfile(displayName: string, password?: string): Promise<void> {
+/** Saves a display name; an optional password is reserved for recovery and first-login setup. */
+export async function saveAccountProfile(displayName: string, setupPassword?: string): Promise<void> {
   const normalizedName = normalizeDisplayName(displayName);
   const validationError = validateDisplayName(normalizedName);
   if (validationError) throw new Error(validationError);
 
   const { data, error } = await supabase.auth.updateUser({
-    ...(password ? { password } : {}),
+    ...(setupPassword ? { password: setupPassword } : {}),
     data: {
       display_name: normalizedName,
       full_name: normalizedName,
-      password_set: true,
-      must_change_password: false,
+      ...(setupPassword ? { password_set: true, must_change_password: false } : {}),
     },
   });
   if (error) throw new Error('No se pudo guardar tu perfil. Intentá de nuevo.');
@@ -36,4 +36,20 @@ export async function saveAccountProfile(displayName: string, password?: string)
     .update({ display_name: normalizedName })
     .eq('id', userId);
   if (profileError) throw new Error('Se guardó la cuenta, pero no pudimos actualizar el nombre visible. Intentá guardar el perfil de nuevo.');
+}
+
+export async function changeAccountPassword(currentPassword: string, newPassword: string): Promise<void> {
+  if (!currentPassword) throw new Error('Ingresá tu contraseña actual.');
+  if (newPassword.length < 8) throw new Error('La contraseña debe tener 8 caracteres o más.');
+  if (!/\d/.test(newPassword)) throw new Error('La contraseña debe incluir al menos un número.');
+
+  const { error } = await supabase.auth.updateUser({
+    password: newPassword,
+    current_password: currentPassword,
+  });
+  if (!error) return;
+  if (error.code === 'current_password_mismatch') {
+    throw new Error('La contraseña actual no es correcta.');
+  }
+  throw new Error(error.message || 'No se pudo cambiar la contraseña. Intentá de nuevo.');
 }

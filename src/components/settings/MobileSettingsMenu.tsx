@@ -1,8 +1,8 @@
-import { ChevronRight, ContactRound, Globe, Moon, Palette, Tags, Users, Wrench, DollarSign, AlertTriangle, UserRound, Smartphone } from 'lucide-react';
+import { ChevronRight, ContactRound, Moon, Palette, Tags, Users, Wrench, DollarSign, AlertTriangle, UserRound, Smartphone } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-export type MobileSettingsScreen = 'business' | 'profile' | 'categories' | 'prices' | 'catalog' | 'owners' | 'team' | 'maintenance' | 'appearance' | 'danger';
-type SettingsTab = 'general' | 'categories' | 'owners' | 'prices' | 'catalog' | 'maintenance' | 'equipo';
+export type MobileSettingsScreen = 'business' | 'profile' | 'categories' | 'prices' | 'owners' | 'team' | 'maintenance' | 'appearance' | 'danger';
+type SettingsTab = 'general' | 'categories' | 'owners' | 'prices' | 'maintenance' | 'equipo';
 
 interface MobileSettingsMenuProps {
   businessName: string;
@@ -23,8 +23,7 @@ export default function MobileSettingsMenu({ businessName, planName, darkMode, o
       <span className="min-w-0 flex-1"><strong className="block truncate text-base">{businessName || 'Mi negocio'}</strong><span className="mt-0.5 block text-sm text-slate-500 dark:text-slate-400">Logo, teléfono, email y redes</span>{planName && <span className="mt-1 block text-xs font-semibold text-indigo-700 dark:text-indigo-300">{planName}</span>}</span><ChevronRight size={18} className="shrink-0 text-slate-500" />
     </button>
 
-    <MenuSection title="Ventas y catálogo">
-      <MenuRow label="Catálogo público" icon={<Globe size={18} />} onClick={() => onOpen('catalog', 'catalog')} />
+    <MenuSection title="Ventas">
       <MenuRow label="Categorías" icon={<Tags size={18} />} onClick={() => onOpen('categories', 'categories')} />
       <MenuRow label="Rangos de precio" icon={<DollarSign size={18} />} onClick={() => onOpen('prices', 'prices')} />
     </MenuSection>

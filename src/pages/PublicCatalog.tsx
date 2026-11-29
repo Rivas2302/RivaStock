@@ -1421,6 +1421,7 @@ if (loading) {
                   <Facebook size={18} />
                 </a>
               )}
+              {config.contactEmail && <a href={`mailto:${config.contactEmail}`} aria-label="Email" className="text-slate-400 hover:text-white transition-colors"><Mail size={18}/></a>}
               {config.whatsappNumber && (
                 <a href={`https://wa.me/${config.whatsappNumber}`} target="_blank" rel="noreferrer" aria-label="WhatsApp" className="text-slate-400 hover:text-emerald-400 transition-colors">
                   <MessageCircle size={18} />
@@ -1573,26 +1574,7 @@ if (loading) {
             : "bg-white/90 border-slate-100 shadow-slate-200/50"
         )}>
           <div className="flex flex-col gap-6">
-            <div className="relative group">
-              <Search className={cn(
-                "absolute left-5 top-1/2 -translate-y-1/2 transition-colors",
-                darkMode ? "text-white/20 group-focus-within:text-white" : "text-slate-400 group-focus-within:text-slate-900"
-              )} size={20} />
-            <input
-                type="text"
-                placeholder={isSuperOffersRoute ? 'Buscar en Súper ofertas…' : 'Busca en nuestra colección...'}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className={cn(
-                  "w-full pl-14 pr-6 py-4 rounded-2xl outline-none transition-all font-medium text-lg border-2",
-                  darkMode 
-                    ? "bg-white/5 border-transparent focus:border-white/10 text-white placeholder:text-white/20" 
-                    : "bg-slate-50 border-transparent focus:border-slate-200 text-slate-900 placeholder:text-slate-400"
-                )}
-              />
-            </div>
-            
-            {!isSuperOffersRoute && <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide no-scrollbar">
+              {!isSuperOffersRoute && <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide no-scrollbar">
               <button
                 onClick={selectRetailCatalog}
                 className={cn(
@@ -1722,6 +1704,12 @@ if (loading) {
           {featuredProducts.length > 0 && <a href="#catalog-section-all" className="flex min-h-24 flex-col justify-center rounded-2xl bg-[var(--brand-soft)] p-5 text-[var(--brand-strong)] transition-transform hover:-translate-y-0.5"><span className="text-xs font-bold uppercase tracking-wider">Selección de temporada</span><span className="mt-1 text-lg font-black">Elegidos para vos</span><span className="mt-1 text-sm">Descubrí los productos destacados.</span></a>}
           {offerProducts.length > 0 && <a href="#catalog-section-offers" className="flex min-h-24 flex-col justify-center rounded-2xl bg-[var(--action-bg)] p-5 text-[var(--action-ink)] transition-transform hover:-translate-y-0.5"><span className="text-xs font-bold uppercase tracking-wider">Por tiempo limitado</span><span className="mt-1 text-lg font-black">Ofertas relámpago</span><span className="mt-1 text-sm">Hasta {maxOfferDiscount}% de descuento.</span></a>}
         </section>}
+        <div className="mx-auto mb-5 w-full max-w-7xl" aria-label="Buscar productos del catálogo">
+          <label className={cn('flex min-h-12 items-center gap-3 rounded-xl border px-4', darkMode ? 'border-white/10 bg-white/5 text-white' : 'border-slate-200 bg-white text-slate-900')}>
+            <Search size={18} className={darkMode ? 'text-white/50' : 'text-slate-500'}/>
+            <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder={isSuperOffersRoute ? 'Buscar en Súper ofertas' : 'Buscar productos'} className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none placeholder:text-slate-500"/>
+          </label>
+        </div>
         {!isSuperOffersRoute && ((channel !== 'reseller' && visibleSections.find(section => section.id === 'categories')?.visible)
           || (channel === 'reseller' && config?.resellerCategorySettings?.mode === 'categories')) && <section aria-label={CATALOG_SECTION_LABELS.categories} style={{ order: sectionOrder('categories') }} className="mb-10">
           <h2 className="mb-4 text-xl font-bold sm:text-2xl">{CATALOG_SECTION_LABELS.categories}</h2>
@@ -1934,6 +1922,7 @@ if (loading) {
                 <Facebook size={24} />
               </a>
             )}
+            {config.contactEmail && <a href={`mailto:${config.contactEmail}`} aria-label="Email" className="text-slate-500 hover:text-white transition-colors"><Mail size={24}/></a>}
             {config.whatsappNumber && (
               <a href={`https://wa.me/${config.whatsappNumber}`} target="_blank" rel="noreferrer" className="text-slate-500 hover:text-emerald-400 transition-colors">
                 <MessageCircle size={24} />

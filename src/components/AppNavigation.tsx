@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowDownCircle, BarChart3, Building2, Calculator, ClipboardList, FileText, History, Tag,
+  ArrowDownCircle, BarChart3, Building2, Calculator, ClipboardList, FileText, Globe, History, Tag,
   Images, LayoutDashboard, LogOut, Package, ScanLine, Settings, ShoppingCart, Sparkles,
   Truck, Users, Wallet, Zap, Search, X,
 } from 'lucide-react';
@@ -25,6 +25,7 @@ const NAV_ITEMS: NavItem[] = [
   { name: 'Inicio', path: '/', icon: LayoutDashboard, module: null },
   { name: 'Consulta rápida', path: '/consulta-rapida', icon: ScanLine, module: 'stock', businessModule: 'quickPrice' },
   { name: 'Stock', path: '/stock', icon: Package, module: 'stock', businessModule: 'stock' },
+  { name: 'Catálogo online', path: '/catalogo-online', icon: Globe, module: 'config' },
   { name: 'Buscar y enviar', path: '/fotos', icon: Images, module: 'stock', businessModule: 'sendPhotos' },
   { name: 'Ventas', path: '/ventas', icon: ShoppingCart, module: 'ventas', businessModule: 'sales' },
   { name: 'Reportes', path: '/reportes', icon: BarChart3, module: 'ventas', businessModule: 'reports' },

@@ -1,38 +1,32 @@
-import { lazyWithRetry } from '../lib/lazyWithRetry';
-import { Suspense, useState, useEffect } from 'react';
-import { useNavigate, useLocation, Navigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import { useBusinessPlan } from '../hooks/useBusinessPlan';
-import { showToast } from '../lib/toast';
 import { useTheme } from '../components/ThemeProvider';
 import TeamTab from '../components/team/TeamTab';
 import InventoryOwnersTab from '../components/inventory/InventoryOwnersTab';
 import { db, uploadToStorage, deleteFromStorage } from '../lib/db';
 import { getProductPhotoStorageUrls } from '../lib/productPhotos';
-import { filterOwnInventoryProducts } from '../lib/ownInventory';
-import { optimizeCatalogCover, optimizeUploadImage } from '../lib/imageOptimization';
+import { optimizeUploadImage } from '../lib/imageOptimization';
 import {
   Category,
   PriceRange,
-  CatalogConfig,
   UserProfile,
   Product
 } from '../types';
 import { formatCurrency, cn } from '../lib/utils';
-import { normalizeCatalogSlug } from '../lib/catalogSlug';
-import { saveAccountProfile, validateDisplayName } from '../lib/accountProfile';
-import { Settings as SettingsIcon, Plus, Trash2, Globe, Palette, LayoutGrid, Tags, DollarSign, Moon, Sun, Copy, ExternalLink, Wrench, AlertTriangle, CheckCircle2, Users, ContactRound, Smartphone } from 'lucide-react';
+import { changeAccountPassword, saveAccountProfile, validateDisplayName } from '../lib/accountProfile';
+import { Settings as SettingsIcon, Plus, Trash2, Palette, Tags, DollarSign, Moon, Sun, Copy, ExternalLink, Wrench, AlertTriangle, CheckCircle2, Users, ContactRound, Smartphone } from 'lucide-react';
 import Modal from '../components/Modal';
-const CatalogCustomizer = lazyWithRetry('src/components/settings/CatalogCustomizer.tsx', () => import('../components/settings/CatalogCustomizer'));
-import { diagnoseDuplicates, cleanupDuplicates, DiagnosticReport } from '../lib/cleanupDuplicates';
+import { diagnoseDuplicates, type DiagnosticReport } from '../lib/duplicateDiagnostics';
 import { motion, AnimatePresence } from 'motion/react';
 import { useIsMobile } from '../hooks/useIsMobile';
 import MobileSettingsMenu, { type MobileSettingsScreen } from '../components/settings/MobileSettingsMenu';
 import { usePWAInstall } from '../components/PWAInstallProvider';
 
-type Tab = 'general' | 'categories' | 'owners' | 'prices' | 'catalog' | 'maintenance' | 'equipo' | 'facebook';
+type Tab = 'general' | 'categories' | 'owners' | 'prices' | 'maintenance' | 'equipo';
 
-const TABS: ReadonlyArray<Tab> = ['general', 'categories', 'owners', 'prices', 'catalog', 'maintenance', 'equipo', 'facebook'];
+const TABS: ReadonlyArray<Tab> = ['general', 'categories', 'owners', 'prices', 'maintenance', 'equipo'];
 
 function isTab(value: string): value is Tab {
   return (TABS as ReadonlyArray<string>).includes(value);
@@ -44,7 +38,6 @@ function mobileSettingsScreenTitle(screen: MobileSettingsScreen): string {
     profile: 'Mi perfil',
     categories: 'Categorías',
     prices: 'Rangos de precio',
-    catalog: 'Catálogo público',
     owners: 'Titulares del inventario',
     team: 'Equipo',
     maintenance: 'Mantenimiento',
@@ -55,7 +48,7 @@ function mobileSettingsScreenTitle(screen: MobileSettingsScreen): string {
 }
 
 function isMobileSettingsScreen(value: unknown): value is MobileSettingsScreen {
-  return ['business', 'profile', 'categories', 'prices', 'catalog', 'owners', 'team', 'maintenance', 'appearance', 'danger'].includes(String(value));
+  return ['business', 'profile', 'categories', 'prices', 'owners', 'team', 'maintenance', 'appearance', 'danger'].includes(String(value));
 }
 
 export default function Settings() {
@@ -74,18 +67,6 @@ export default function Settings() {
   });
   const [mobileSubscreen, setMobileSubscreen] = useState<MobileSettingsScreen | null>(null);
   const [deleteConfirmationName, setDeleteConfirmationName] = useState('');
-  const automationAvailable = !businessPlanLoading && !businessPlanError
-    && businessPlan?.limits.modules.automation === true;
-
-  useEffect(() => {
-    if (activeTab !== 'facebook' || businessPlanLoading || automationAvailable) return;
-    showToast(
-      businessPlanError ? 'No se pudo verificar tu plan; el módulo quedó oculto.' : 'Este módulo no está incluido en tu plan.',
-      'error',
-    );
-    navigate('/', { replace: true });
-  }, [activeTab, automationAvailable, businessPlanError, businessPlanLoading, navigate]);
-
   useEffect(() => {
     if (!isMobile) return;
     const screen = (location.state as { mobileSettingsScreen?: unknown } | null)?.mobileSettingsScreen;
@@ -96,18 +77,18 @@ export default function Settings() {
   
   // Data states
   const [categories, setCategories] = useState<Category[]>([]);
-  const [catalogProducts, setCatalogProducts] = useState<Product[]>([]);
   const [priceRanges, setPriceRanges] = useState<PriceRange[]>([]);
-  const [catalogConfig, setCatalogConfig] = useState<CatalogConfig | null>(null);
 
   // Form states
   const [businessName, setBusinessName] = useState(user?.businessName || '');
   const [phone, setPhone] = useState(user?.phone || '');
   const [emailContact, setEmailContact] = useState(user?.email_contact || '');
   const [profileName, setProfileName] = useState(authUser?.displayName ?? '');
+  const [currentAccountPassword, setCurrentAccountPassword] = useState('');
   const [newAccountPassword, setNewAccountPassword] = useState('');
   const [confirmAccountPassword, setConfirmAccountPassword] = useState('');
   const [savingAccountProfile, setSavingAccountProfile] = useState(false);
+  const [savingAccountPassword, setSavingAccountPassword] = useState(false);
   const [newCategory, setNewCategory] = useState('');
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [newPriceRange, setNewPriceRange] = useState<Partial<PriceRange>>({
@@ -131,51 +112,18 @@ export default function Settings() {
 
   // Maintenance: duplicate diagnostic states
   const [diagnosing, setDiagnosing] = useState(false);
-  const [cleaning, setCleaning] = useState(false);
   const [diagReport, setDiagReport] = useState<DiagnosticReport | null>(null);
-  const [cleanupResult, setCleanupResult] = useState<{ salesDeleted: number; cashFlowDeleted: number } | null>(null);
 
   const fetchData = async () => {
     if (!user) return;
     try {
-      const [cat, pr, ccList, catalogItems] = await Promise.all([
+      const [cat, pr] = await Promise.all([
         db.list<Category>('categories', user.uid),
         db.list<PriceRange>('price_ranges', user.uid),
-        db.list<CatalogConfig>('catalog_configs', user.uid),
-        db.list<Product>('products', user.uid),
       ]);
-
-      setCatalogProducts(filterOwnInventoryProducts(catalogItems));
-
-      let cc = ccList[0] || null;
-
-    // Keep settings reads side-effect free for suspended accounts.
-    if (!cc && canWriteBusiness) {
-      const baseSlug = normalizeCatalogSlug(user.businessName || 'tienda') || 'tienda';
-      const uniqueSlug = await db.getUniqueSlug(baseSlug);
-      
-      cc = await db.create<CatalogConfig>('catalog_configs', {
-        id: crypto.randomUUID(),
-        ownerUid: user.uid,
-        businessName: user.businessName || 'Mi Tienda',
-        slug: uniqueSlug,
-        enabled: true,
-        showPrices: true,
-        showStock: true,
-        showStockQuantity: false,
-        showOutOfStock: false,
-        allowOrders: true,
-        welcomeMessage: 'Encontrá lo que buscás.',
-        primaryColor: '#6366f1',
-        accentColor: '#6366f1',
-        layout: 'Grid',
-        fontStyle: 'Modern'
-      });
-    }
 
     setCategories(cat);
     setPriceRanges(pr.sort((a, b) => a.minPrice - b.minPrice));
-    setCatalogConfig(cc);
     setLoading(false);
     } catch (error) {
       console.error('fetchData: Error fetching data', error);
@@ -229,40 +177,41 @@ export default function Settings() {
     });
     updateUser(updated); // Update context
     
-    // Sync with catalog config
-    if (catalogConfig) {
-      await db.update('catalog_configs', catalogConfig.id, { businessName: trimmedName });
-    }
-    
     showMessage('Configuración general guardada');
   };
 
   const handleUpdateAccountProfile = async () => {
     const nameError = validateDisplayName(profileName);
     if (nameError) { showMessage(nameError, 'error'); return; }
-    if (newAccountPassword && newAccountPassword.length < 8) {
-      showMessage('La contraseña debe tener 8 caracteres o más.', 'error');
-      return;
-    }
-    if (newAccountPassword && !/\d/.test(newAccountPassword)) {
-      showMessage('La contraseña debe incluir al menos un número.', 'error');
-      return;
-    }
-    if (newAccountPassword !== confirmAccountPassword) {
-      showMessage('Las contraseñas no coinciden.', 'error');
-      return;
-    }
     setSavingAccountProfile(true);
     try {
-      await saveAccountProfile(profileName, newAccountPassword || undefined);
+      await saveAccountProfile(profileName);
       await refreshAuthProfile();
-      setNewAccountPassword('');
-      setConfirmAccountPassword('');
       showMessage('Mi perfil quedó actualizado');
     } catch (error) {
       showMessage(error instanceof Error ? error.message : 'No se pudo guardar tu perfil.', 'error');
     } finally {
       setSavingAccountProfile(false);
+    }
+  };
+
+  const handleChangeAccountPassword = async () => {
+    if (newAccountPassword !== confirmAccountPassword) {
+      showMessage('Las contraseñas nuevas no coinciden.', 'error');
+      return;
+    }
+    setSavingAccountPassword(true);
+    try {
+      await changeAccountPassword(currentAccountPassword, newAccountPassword);
+      await refreshAuthProfile();
+      setCurrentAccountPassword('');
+      setNewAccountPassword('');
+      setConfirmAccountPassword('');
+      showMessage('La contraseña quedó actualizada');
+    } catch (error) {
+      showMessage(error instanceof Error ? error.message : 'No se pudo cambiar la contraseña.', 'error');
+    } finally {
+      setSavingAccountPassword(false);
     }
   };
 
@@ -296,40 +245,6 @@ export default function Settings() {
     if (!canWriteBusiness) return;
     await db.delete('price_ranges', id);
     fetchData();
-  };
-
-  const handleUpdateCatalog = async (updates: Partial<CatalogConfig>) => {
-    if (!canWriteBusiness || !user || !catalogConfig) return;
-    try {
-      await db.update('catalog_configs', catalogConfig.id, updates);
-      fetchData();
-    } catch (error) {
-      console.error('handleUpdateCatalog failed', error);
-      throw error;
-      throw error;
-    }
-  };
-
-
-  const uploadCatalogLogo = async (file: File) => {
-    if (!user) throw new Error('No se pudo verificar la sesión.');
-    if (file.size > 2 * 1024 * 1024) throw new Error('El logo debe pesar menos de 2 MB.');
-    const optimized = await optimizeUploadImage(file, 1024);
-    return uploadToStorage(`${user.uid}/logo/${crypto.randomUUID()}.webp`, optimized, 'image/webp');
-  };
-
-  const uploadCatalogCover = async (file: File) => {
-    if (!user) throw new Error('No se pudo verificar la sesión.');
-    const optimized = await optimizeCatalogCover(file);
-    if (optimized.size > 300_000) throw new Error('La portada debe pesar menos de 300 KB.');
-    return uploadToStorage(`${user.uid}/catalog-cover/${crypto.randomUUID()}.webp`, optimized, 'image/webp');
-  };
-
-  const uploadCatalogCategoryPhoto = async (file: File) => {
-    if (!user) throw new Error('No se pudo verificar la sesión.');
-    const optimized = await optimizeCatalogCover(file);
-    if (optimized.size > 300_000) throw new Error('La foto debe pesar menos de 300 KB.');
-    return uploadToStorage(`${user.uid}/catalog-category/${crypto.randomUUID()}.webp`, optimized, 'image/webp');
   };
 
   const [selectedModules, setSelectedModules] = useState<Record<string, boolean>>({
@@ -421,9 +336,7 @@ export default function Settings() {
     { id: 'categories', label: 'Categorías', icon: Tags },
     { id: 'owners', label: 'Titulares', icon: ContactRound },
     { id: 'prices', label: 'Rangos de Precio', icon: DollarSign },
-    { id: 'catalog', label: 'Catálogo Público', icon: Globe },
     { id: 'maintenance', label: 'Mantenimiento', icon: Wrench },
-    ...(automationAvailable ? [{ id: 'facebook' as Tab, label: 'Facebook', icon: Globe }] : []),
     ...(isOwner ? [{ id: 'equipo' as Tab, label: 'Equipo', icon: Users }] : []),
   ];
 
@@ -492,7 +405,6 @@ export default function Settings() {
               )}
             </AnimatePresence>
             <AnimatePresence mode="wait">
-              {activeTab === 'facebook' && automationAvailable && <Navigate to="/automatizaciones?view=configuration" replace/>}
               {activeTab === 'general' && (
                 <motion.div
                   key="general"
@@ -509,15 +421,27 @@ export default function Settings() {
                         <label htmlFor="account-display-name" className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">¿Cómo te llamás?</label>
                         <input id="account-display-name" autoComplete="name" maxLength={80} value={profileName} onChange={event => setProfileName(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 font-medium outline-none focus:ring-2 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
                       </div>
-                      <div>
-                        <label htmlFor="account-new-password" className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Nueva contraseña (opcional)</label>
-                        <input id="account-new-password" type="password" autoComplete="new-password" value={newAccountPassword} onChange={event => setNewAccountPassword(event.target.value)} placeholder="8 caracteres y al menos un número" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-                      </div>
-                      {newAccountPassword && <div>
-                        <label htmlFor="account-confirm-password" className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Repetí la contraseña</label>
-                        <input id="account-confirm-password" type="password" autoComplete="new-password" value={confirmAccountPassword} onChange={event => setConfirmAccountPassword(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-                      </div>}
                       <button type="button" disabled={savingAccountProfile} onClick={() => void handleUpdateAccountProfile()} className="rounded-xl bg-indigo-600 px-6 py-2.5 font-bold text-white transition-colors hover:bg-indigo-700 disabled:opacity-60">{savingAccountProfile ? 'Guardando…' : 'Guardar mi perfil'}</button>
+                    </div>
+                  </section>
+
+                  <section className={cn('max-w-xl border-t border-slate-200 pt-6 dark:border-slate-800', isMobile && mobileSubscreen !== 'profile' && 'hidden')}>
+                    <h3 className="mb-2 text-lg font-bold text-slate-900 dark:text-white">Cambiar contraseña</h3>
+                    <p className="mb-5 text-sm text-slate-500 dark:text-slate-400">Confirmamos tu contraseña actual con Supabase antes de guardar la nueva.</p>
+                    <div className="max-w-md space-y-4">
+                      <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Contraseña actual
+                        <input type="password" autoComplete="current-password" value={currentAccountPassword} onChange={event => setCurrentAccountPassword(event.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                      </label>
+                      <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Nueva contraseña
+                        <input type="password" autoComplete="new-password" value={newAccountPassword} onChange={event => setNewAccountPassword(event.target.value)} placeholder="8 caracteres y al menos un número" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                      </label>
+                      <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Confirmar nueva contraseña
+                        <input type="password" autoComplete="new-password" value={confirmAccountPassword} onChange={event => setConfirmAccountPassword(event.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                      </label>
+                      <div className="flex flex-wrap items-center gap-4">
+                        <button type="button" disabled={savingAccountPassword || !currentAccountPassword || !newAccountPassword || !confirmAccountPassword} onClick={() => void handleChangeAccountPassword()} className="rounded-xl bg-indigo-600 px-6 py-2.5 font-bold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">{savingAccountPassword ? 'Actualizando…' : 'Cambiar contraseña'}</button>
+                        <Link to="/forgot-password" className="text-sm font-semibold text-indigo-700 underline underline-offset-4 dark:text-indigo-300">Olvidé mi contraseña</Link>
+                      </div>
                     </div>
                   </section>
 
@@ -532,7 +456,7 @@ export default function Settings() {
                           onChange={(e) => setBusinessName(e.target.value)}
                           className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none dark:text-white font-bold"
                         />
-                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Cambiar el nombre no cambia el link del catálogo. Podés actualizarlo en Catálogo Público → Datos del negocio.</p>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Este nombre identifica al negocio en la app. El nombre visible del catálogo y su enlace se editan en Catálogo online → Datos públicos.</p>
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Teléfono de contacto</label>
@@ -543,7 +467,7 @@ export default function Settings() {
                           placeholder="+54 9 11 1234-5678"
                           className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none dark:text-white"
                         />
-                        <p className="text-xs text-slate-400 mt-1">Se muestra en los presupuestos públicos</p>
+                        <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">Se muestra en los presupuestos públicos. El catálogo usa el número configurado en Catálogo online → Pedidos y WhatsApp.</p>
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Email de contacto</label>
@@ -554,7 +478,7 @@ export default function Settings() {
                           placeholder="ventas@minegocio.com"
                           className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none dark:text-white"
                         />
-                        <p className="text-xs text-slate-400 mt-1">Email público (distinto al de tu cuenta)</p>
+                        <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">Se muestra en los presupuestos públicos. Catálogo online → Datos públicos tiene un email separado para el catálogo.</p>
                       </div>
                       <button
                         onClick={handleUpdateProfile}
@@ -751,22 +675,6 @@ export default function Settings() {
                 </motion.div>
               )}
 
-              {activeTab === 'catalog' && catalogConfig && (
-                <motion.div key="catalog" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }}>
-                  <Suspense fallback={<div role="status" className="min-h-72 animate-pulse rounded-2xl bg-[var(--surface-muted)]" />}>
-                    <CatalogCustomizer
-                      config={catalogConfig}
-                      categories={categories}
-                      products={catalogProducts}
-                      canEdit={canWriteBusiness}
-                      onSave={handleUpdateCatalog}
-                      onUploadCover={uploadCatalogCover}
-                      onUploadLogo={uploadCatalogLogo}
-                      onUploadCategoryPhoto={uploadCatalogCategoryPhoto}
-                    />
-                  </Suspense>
-                </motion.div>
-              )}
               {activeTab === 'equipo' && isOwner && (
                 <motion.div
                   key="equipo"
@@ -784,202 +692,108 @@ export default function Settings() {
                   initial={{ opacity: 0, x: 10 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -10 }}
-                  className="space-y-8"
+                  className="space-y-6"
                 >
                   <div>
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">Detección de Duplicados</h3>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                      Analiza ventas y movimientos de flujo de caja para detectar registros duplicados.
-                      El diagnóstico es solo lectura — no se elimina nada hasta que confirmes.
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">Revisión de duplicados</h3>
+                    <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-300">
+                      Este análisis es de solo lectura. Muestra coincidencias exactas creadas con pocos segundos de diferencia para que compares sus datos y cobros asociados.
+                      Compartir el identificador de una venta no alcanza para marcar cobros como duplicados: puede haber varios abonos válidos.
                     </p>
                   </div>
 
-                  {/* Step 1 — Run diagnosis */}
-                  <div className="p-6 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-4">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl">
-                        <AlertTriangle size={20} />
-                      </div>
-                      <div>
-                        <p className="font-bold text-slate-900 dark:text-white text-sm">Paso 1 — Diagnóstico</p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">Detecta duplicados en ventas y flujo de caja sin modificar nada</p>
-                      </div>
-                    </div>
+                  <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/50">
                     <button
+                      type="button"
                       onClick={async () => {
                         if (!user) return;
                         setDiagnosing(true);
-                        setCleanupResult(null);
+                        setDiagReport(null);
                         try {
-                          const report = await diagnoseDuplicates(user.uid);
-                          setDiagReport(report);
-                          // Also log to console for developer inspection
-                          console.group('[RivaStock] Diagnóstico de duplicados');
-                          console.log('Grupos de ventas duplicadas:', report.salesGroups.length, '→', report.totalSalesToDelete, 'a eliminar');
-                          console.log('Grupos de cash_flow por campos:', report.cashFlowFieldGroups.length, '→', report.cashFlowFieldGroups.reduce((n, g) => n + g.toDelete.length, 0), 'a eliminar');
-                          console.log('Grupos de cash_flow por saleId:', report.cashFlowSaleIdGroups.length, '→', report.cashFlowSaleIdGroups.reduce((n, g) => n + g.toDelete.length, 0), 'a eliminar');
-                          console.log('TOTAL a eliminar — ventas:', report.totalSalesToDelete, '| cash_flow:', report.totalCashFlowToDelete);
-                          console.groupEnd();
+                          setDiagReport(await diagnoseDuplicates(user.uid));
+                        } catch (error) {
+                          showMessage(error instanceof Error ? error.message : 'No se pudo analizar los registros.', 'error');
                         } finally {
                           setDiagnosing(false);
                         }
                       }}
-                      disabled={diagnosing}
-                      className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl transition-all disabled:opacity-60 disabled:cursor-not-allowed text-sm"
+                      disabled={diagnosing || !user}
+                      className="min-h-11 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      {diagnosing ? 'Analizando...' : 'Analizar duplicados'}
+                      {diagnosing ? 'Analizando…' : 'Analizar duplicados'}
                     </button>
+                    <p className="text-sm text-slate-600 dark:text-slate-300">No se elimina ni modifica ningún registro desde Mantenimiento.</p>
                   </div>
 
-                  {/* Diagnostic results */}
-                  {diagReport && (
-                    <div className="space-y-4">
-                      <h4 className="font-bold text-slate-900 dark:text-white text-sm uppercase tracking-wider">Resultados del diagnóstico</h4>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {/* Sales */}
-                        <div className={cn(
-                          "p-5 rounded-2xl border",
-                          diagReport.totalSalesToDelete > 0
-                            ? "bg-rose-50 dark:bg-rose-900/10 border-rose-200 dark:border-rose-800"
-                            : "bg-emerald-50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800"
-                        )}>
-                          <div className="flex items-center gap-2 mb-2">
-                            {diagReport.totalSalesToDelete > 0
-                              ? <AlertTriangle size={16} className="text-rose-500" />
-                              : <CheckCircle2 size={16} className="text-emerald-500" />}
-                            <p className="font-bold text-sm text-slate-900 dark:text-white">Ventas</p>
-                          </div>
-                          {diagReport.totalSalesToDelete > 0 ? (
-                            <>
-                              <p className="text-2xl font-black text-rose-600 dark:text-rose-400">{diagReport.totalSalesToDelete}</p>
-                              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                                registros duplicados en {diagReport.salesGroups.length} grupo(s)
-                              </p>
-                              <div className="mt-3 space-y-1">
-                                {diagReport.salesGroups.slice(0, 3).map((g, i) => (
-                                  <p key={i} className="text-xs text-slate-600 dark:text-slate-400 font-mono">
-                                    {g.keep.productName} × {g.keep.quantity} — {g.keep.date} (+{g.toDelete.length} dupl.)
-                                  </p>
-                                ))}
-                                {diagReport.salesGroups.length > 3 && (
-                                  <p className="text-xs text-slate-400">... y {diagReport.salesGroups.length - 3} grupos más</p>
-                                )}
-                              </div>
-                            </>
-                          ) : (
-                            <p className="text-sm text-emerald-600 dark:text-emerald-400 font-semibold mt-1">Sin duplicados</p>
-                          )}
-                        </div>
-
-                        {/* CashFlow */}
-                        <div className={cn(
-                          "p-5 rounded-2xl border",
-                          diagReport.totalCashFlowToDelete > 0
-                            ? "bg-rose-50 dark:bg-rose-900/10 border-rose-200 dark:border-rose-800"
-                            : "bg-emerald-50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800"
-                        )}>
-                          <div className="flex items-center gap-2 mb-2">
-                            {diagReport.totalCashFlowToDelete > 0
-                              ? <AlertTriangle size={16} className="text-rose-500" />
-                              : <CheckCircle2 size={16} className="text-emerald-500" />}
-                            <p className="font-bold text-sm text-slate-900 dark:text-white">Flujo de Caja</p>
-                          </div>
-                          {diagReport.totalCashFlowToDelete > 0 ? (
-                            <>
-                              <p className="text-2xl font-black text-rose-600 dark:text-rose-400">{diagReport.totalCashFlowToDelete}</p>
-                              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                                registros duplicados
-                                {diagReport.cashFlowFieldGroups.length > 0 && ` — ${diagReport.cashFlowFieldGroups.length} por campos`}
-                                {diagReport.cashFlowSaleIdGroups.length > 0 && ` — ${diagReport.cashFlowSaleIdGroups.length} por saleId`}
-                              </p>
-                              <div className="mt-3 space-y-1">
-                                {diagReport.cashFlowSaleIdGroups.slice(0, 3).map((g, i) => (
-                                  <p key={i} className="text-xs text-slate-600 dark:text-slate-400 font-mono">
-                                    saleId: {g.keep.saleId?.slice(0, 8)}… (+{g.toDelete.length} dupl.)
-                                  </p>
-                                ))}
-                                {diagReport.cashFlowSaleIdGroups.length > 3 && (
-                                  <p className="text-xs text-slate-400">... y {diagReport.cashFlowSaleIdGroups.length - 3} grupos más</p>
-                                )}
-                              </div>
-                            </>
-                          ) : (
-                            <p className="text-sm text-emerald-600 dark:text-emerald-400 font-semibold mt-1">Sin duplicados</p>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Step 2 — Cleanup (only if there are duplicates) */}
-                      {(diagReport.totalSalesToDelete > 0 || diagReport.totalCashFlowToDelete > 0) && !cleanupResult && (
-                        <div className="p-6 bg-rose-50 dark:bg-rose-900/10 rounded-2xl border border-rose-200 dark:border-rose-800 space-y-4">
-                          <div className="flex items-center gap-3">
-                            <div className="p-2 bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 rounded-xl">
-                              <Trash2 size={20} />
-                            </div>
-                            <div>
-                              <p className="font-bold text-slate-900 dark:text-white text-sm">Paso 2 — Limpieza</p>
-                              <p className="text-xs text-slate-500 dark:text-slate-400">
-                                Se conservará el registro MÁS ANTIGUO de cada grupo. Esta acción no se puede deshacer.
-                              </p>
-                            </div>
-                          </div>
-                          <button
-                            onClick={async () => {
-                              if (!user || !diagReport) return;
-                              if (!confirm(`¿Confirmar eliminación de ${diagReport.totalSalesToDelete} venta(s) y ${diagReport.totalCashFlowToDelete} movimiento(s) duplicados? Esta acción es irreversible.`)) return;
-                              setCleaning(true);
-                              try {
-                                const result = await cleanupDuplicates(user.uid, diagReport);
-                                setCleanupResult(result);
-                                setDiagReport(null);
-                              } finally {
-                                setCleaning(false);
-                              }
-                            }}
-                            disabled={cleaning}
-                            className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl transition-all disabled:opacity-60 disabled:cursor-not-allowed text-sm"
-                          >
-                            {cleaning ? 'Eliminando...' : `Eliminar ${diagReport.totalSalesToDelete + diagReport.totalCashFlowToDelete} duplicados`}
-                          </button>
-                        </div>
-                      )}
-
-                      {/* All clean */}
-                      {diagReport.totalSalesToDelete === 0 && diagReport.totalCashFlowToDelete === 0 && (
-                        <div className="p-5 bg-emerald-50 dark:bg-emerald-900/10 rounded-2xl border border-emerald-200 dark:border-emerald-800 flex items-center gap-3">
-                          <CheckCircle2 size={20} className="text-emerald-500" />
-                          <p className="font-semibold text-emerald-700 dark:text-emerald-400 text-sm">No se encontraron duplicados. Los datos están limpios.</p>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Cleanup success */}
-                  {cleanupResult && (
-                    <div className="p-6 bg-emerald-50 dark:bg-emerald-900/10 rounded-2xl border border-emerald-200 dark:border-emerald-800 space-y-3">
-                      <div className="flex items-center gap-3">
-                        <CheckCircle2 size={20} className="text-emerald-500" />
-                        <p className="font-bold text-emerald-700 dark:text-emerald-400">Limpieza completada</p>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4 text-sm">
+                  {diagnosing && <p role="status" className="text-sm text-slate-500 dark:text-slate-400">Comparando ventas y movimientos de Caja…</p>}
+                  {diagReport && (() => {
+                    const salesCandidateCount = diagReport.salesGroups.reduce((count, group) => count + group.records.length, 0);
+                    const cashCandidateCount = diagReport.cashFlowGroups.reduce((count, group) => count + group.records.length, 0);
+                    return <div className="space-y-6">
+                      <div className="flex flex-wrap items-end justify-between gap-3">
                         <div>
-                          <p className="text-slate-500 dark:text-slate-400">Ventas eliminadas</p>
-                          <p className="text-2xl font-black text-slate-900 dark:text-white">{cleanupResult.salesDeleted}</p>
+                          <h4 className="text-base font-bold text-slate-900 dark:text-white">Coincidencias para revisar</h4>
+                          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                            Revisados: {diagReport.checkedSales.toLocaleString('es-AR')} ventas y {diagReport.checkedCashFlow.toLocaleString('es-AR')} movimientos.
+                          </p>
                         </div>
-                        <div>
-                          <p className="text-slate-500 dark:text-slate-400">Movimientos eliminados</p>
-                          <p className="text-2xl font-black text-slate-900 dark:text-white">{cleanupResult.cashFlowDeleted}</p>
-                        </div>
+                        <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{diagReport.salesGroups.length + diagReport.cashFlowGroups.length} grupos · {salesCandidateCount + cashCandidateCount} registros candidatos</p>
                       </div>
-                      <button
-                        onClick={() => { setCleanupResult(null); setDiagReport(null); }}
-                        className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 underline"
-                      >
-                        Volver a analizar
-                      </button>
-                    </div>
-                  )}
+
+                      {diagReport.salesGroups.length + diagReport.cashFlowGroups.length === 0 ? (
+                        <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-sm font-semibold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+                          No se encontraron coincidencias exactas que necesiten revisión.
+                        </div>
+                      ) : <>
+                        <section aria-labelledby="duplicate-sales-heading" className="space-y-3">
+                          <h5 id="duplicate-sales-heading" className="font-bold text-slate-900 dark:text-white">Ventas · {diagReport.salesGroups.length} grupos</h5>
+                          {diagReport.salesGroups.map((group, index) => <details key={group.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+                            <summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-slate-900 dark:text-white">Grupo {index + 1} · {group.records.length} tickets candidatos · {group.records[0]?.productName || 'Venta'}</summary>
+                            <div className="overflow-x-auto border-t border-slate-200 dark:border-slate-700">
+                              <table className="w-full min-w-[760px] text-left text-sm">
+                                <thead className="bg-slate-50 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300"><tr><th className="px-3 py-2">Fecha</th><th className="px-3 py-2">Ticket</th><th className="px-3 py-2">Cliente</th><th className="px-3 py-2">Producto y cantidad</th><th className="px-3 py-2">Total / estado</th><th className="px-3 py-2">Cobros asociados</th></tr></thead>
+                                <tbody>{group.records.map(sale => {
+                                  const payments = diagReport.cashFlowEntries.filter(entry => entry.saleId === sale.id);
+                                  return <tr key={sale.id} className="border-t border-slate-100 align-top dark:border-slate-800">
+                                    <td className="whitespace-nowrap px-3 py-3">{sale.date}</td>
+                                    <td className="px-3 py-3 font-mono text-xs">{sale.id}</td>
+                                    <td className="px-3 py-3">{sale.client || 'Sin cliente'}</td>
+                                    <td className="px-3 py-3">{sale.items?.length ? sale.items.map(item => `${item.productName} × ${item.quantity}`).join(', ') : `${sale.productName} × ${sale.quantity}`}</td>
+                                    <td className="whitespace-nowrap px-3 py-3">{formatCurrency(sale.total)} · {sale.status}</td>
+                                    <td className="px-3 py-3">{payments.length ? payments.map(payment => <span key={payment.id} className="block">{payment.date} · {formatCurrency(payment.amount)} · {payment.paymentMethod} · {payment.status}</span>) : 'Sin movimientos vinculados'}</td>
+                                  </tr>;
+                                })}</tbody>
+                              </table>
+                            </div>
+                          </details>)}
+                        </section>
+
+                        <section aria-labelledby="duplicate-cash-heading" className="space-y-3">
+                          <h5 id="duplicate-cash-heading" className="font-bold text-slate-900 dark:text-white">Flujo de Caja · {diagReport.cashFlowGroups.length} grupos</h5>
+                          {diagReport.cashFlowGroups.map((group, index) => <details key={group.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+                            <summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-slate-900 dark:text-white">Grupo {index + 1} · {group.records.length} movimientos candidatos · {group.records[0]?.description || 'Movimiento'}</summary>
+                            <div className="overflow-x-auto border-t border-slate-200 dark:border-slate-700">
+                              <table className="w-full min-w-[760px] text-left text-sm">
+                                <thead className="bg-slate-50 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300"><tr><th className="px-3 py-2">Fecha</th><th className="px-3 py-2">Descripción / categoría</th><th className="px-3 py-2">Importe</th><th className="px-3 py-2">Medio / estado</th><th className="px-3 py-2">Origen</th><th className="px-3 py-2">Venta relacionada</th></tr></thead>
+                                <tbody>{group.records.map(entry => {
+                                  const sale = diagReport.salesEntries.find(item => item.id === entry.saleId);
+                                  return <tr key={entry.id} className="border-t border-slate-100 align-top dark:border-slate-800">
+                                    <td className="whitespace-nowrap px-3 py-3">{entry.date}</td>
+                                    <td className="px-3 py-3">{entry.description}<span className="block text-xs text-slate-500">{entry.category}</span></td>
+                                    <td className="whitespace-nowrap px-3 py-3">{formatCurrency(entry.amount)} · {entry.type}</td>
+                                    <td className="px-3 py-3">{entry.paymentMethod}<span className="block text-xs text-slate-500">{entry.status}</span></td>
+                                    <td className="px-3 py-3">{entry.source}</td>
+                                    <td className="px-3 py-3">{sale ? `${sale.id} · ${sale.client || 'Sin cliente'} · ${sale.productName}` : entry.saleId || 'Sin venta vinculada'}</td>
+                                  </tr>;
+                                })}</tbody>
+                              </table>
+                            </div>
+                          </details>)}
+                        </section>
+                        <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">Una coincidencia es solo una señal. Confirmá la operación en su origen antes de corregirla; las ventas se revisan en <Link to="/ventas" className="font-semibold underline">Ventas</Link> y los movimientos en <Link to="/caja" className="font-semibold underline">Flujo de Caja</Link>. Las correcciones deben conservar los vínculos de stock, Caja y cuenta corriente, y dejar registro en Trazabilidad.</p>
+                      </>}
+                    </div>;
+                  })()}
                 </motion.div>
               )}
             </AnimatePresence>
