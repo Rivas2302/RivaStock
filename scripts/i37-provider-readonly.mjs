@@ -132,7 +132,7 @@ try {
 
     const started = await capturePage(worker, extensionPage, tabId, origin);
     if (started?.error) throw new Error(`${provider.name}: ${started.error}`);
-    const timeoutAt = Date.now() + 180_000;
+    const timeoutAt = Date.now() + 360_000;
     let state = null;
     while (Date.now() < timeoutAt) {
       state = await readLiveState(worker);
@@ -150,7 +150,7 @@ try {
         chrome.runtime.sendMessage({ type: 'supplier-capture-read-categories', tabId: targetTabId }, resolvePromise);
       }), tabId);
       if (readAll?.error) throw new Error(`${provider.name}: ${readAll.error}`);
-      const categoriesDeadline = Date.now() + 180_000;
+      const categoriesDeadline = Date.now() + 360_000;
       while (Date.now() < categoriesDeadline) {
         state = await readLiveState(worker);
         if (state?.tabId === tabId && state.status === 'complete') break;
