@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261129183804_audit_trail_search_pagination.sql'), 'utf8');
 const optimizationMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261129184340_audit_trail_page_query_optimization.sql'), 'utf8');
+const rlsPerformanceMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261129193430_audit_trail_rls_guard_performance.sql'), 'utf8');
 const owner = '20000000-0000-4000-8000-000000000001';
 const otherOwner = '20000000-0000-4000-8000-000000000002';
 
@@ -18,6 +19,11 @@ describe('audit trail search and pagination migration', () => {
         CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
           SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
         $$;
+        CREATE FUNCTION public.suspension_business_read_allowed(p_identifier text) RETURNS boolean
+          LANGUAGE sql STABLE AS $$
+            SELECT auth.uid() = p_identifier::uuid
+              AND current_setting('app.business_suspended', true) IS DISTINCT FROM 'true'
+          $$;
         GRANT USAGE ON SCHEMA auth TO authenticated;
         GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
         CREATE TABLE public.audit_events (
@@ -26,7 +32,9 @@ describe('audit trail search and pagination migration', () => {
           metadata jsonb NOT NULL DEFAULT '{}'::jsonb, created_at timestamptz NOT NULL
         );
         ALTER TABLE public.audit_events ENABLE ROW LEVEL SECURITY;
-        CREATE POLICY audit_events_owner_select ON public.audit_events FOR SELECT USING (user_id = auth.uid());
+        CREATE POLICY audit_events_select ON public.audit_events FOR SELECT USING (user_id = auth.uid());
+        CREATE POLICY suspension_read_guard ON public.audit_events AS RESTRICTIVE FOR SELECT TO authenticated
+          USING (public.suspension_business_read_allowed(user_id::text));
         GRANT SELECT ON public.audit_events TO authenticated;
         INSERT INTO public.audit_events (id, user_id, actor_uid, action, entity_type, entity_id, metadata, created_at)
         SELECT
@@ -41,8 +49,10 @@ describe('audit trail search and pagination migration', () => {
       `);
       await db.exec(migration);
       await db.exec(optimizationMigration);
+      await db.exec(rlsPerformanceMigration);
       await db.query(`SET ROLE authenticated`);
       await db.query(`SELECT set_config('request.jwt.claim.sub', '${owner}', false)`);
+      await db.query(`SELECT set_config('app.business_suspended', 'false', false)`);
 
       const firstPage = await db.query<{
         id: string; total_count: string; metadata: unknown; range_from: string; range_to: string;
@@ -69,6 +79,10 @@ describe('audit trail search and pagination migration', () => {
       const facets = await db.query<{ facet_type: string; facet_value: string }>(`SELECT facet_type, facet_value FROM public.get_audit_event_facets()`);
       expect(facets.rows.some((facet) => facet.facet_type === 'actor' && facet.facet_value === owner)).toBe(true);
       expect(facets.rows.some((facet) => facet.facet_value === otherOwner)).toBe(false);
+
+      await db.query(`SELECT set_config('app.business_suspended', 'true', false)`);
+      const suspendedPage = await db.query(`SELECT id FROM public.search_audit_events(p_limit => 50)`);
+      expect(suspendedPage.rows).toHaveLength(0);
     } finally {
       await db.close();
     }
