@@ -169,7 +169,7 @@ export default function Calculator() {
             <button 
               disabled={!suggestedPrice}
               onClick={() => setIsApplyModalOpen(true)}
-              className="w-full bg-slate-900 dark:bg-white dark:text-slate-900 text-white py-3 rounded-xl font-bold hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--action-bg)] px-4 py-3 font-bold text-[var(--action-ink)] transition-colors hover:bg-[var(--action-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)] disabled:cursor-not-allowed disabled:bg-[var(--surface-muted)] disabled:text-[var(--ink-subtle)]"
             >
               <Save size={20} />
               Aplicar a Producto
