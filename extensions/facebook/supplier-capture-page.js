@@ -8,7 +8,7 @@
   const PAGINATION = /^(?:siguiente(?:\s+p[aá]gina)?|p[aá]gina\s+siguiente|next|cargar\s+m[aá]s|ver\s+m[aá]s|mostrar\s+m[aá]s|(?:cargar|ver|mostrar)\s+m[aá]s\s+productos?(?:\s*\(\d+\))?|load\s+more)$/i;
   const ALL_CATEGORIES = /^(?:todos?|all)(?:\s*[([]?\s*\d+\s*[)\]]?)?$/i;
   const MAX_LOCAL_ACTIONS = 180;
-  const MAX_LOCAL_READ_MS = 160_000;
+  const MAX_LOCAL_READ_MS = 340_000;
   const SAFE_IMAGE_QUERY_KEYS = new Set(['auto', 'bg', 'c', 'crop', 'dpr', 'fit', 'fm', 'format', 'h', 'height', 'ixlib', 'q', 'quality', 's', 'scale', 'size', 'v', 'w', 'width']);
   const CARDS = '.caja_producto,div[data-id],article[data-sku],[data-sku],[data-product],[data-product-id],article.product,article.product-card,article.card,li.product,.product-card,.product-item,.wd-product,.product-grid-item,.js-item-product,.item-product,[class*="product-card"]';
   let timer = null;
@@ -34,13 +34,37 @@
   function candidateLabel(element) {
     return String(element.getAttribute('aria-label') || element.getAttribute('title') || element.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   }
+  function archivePagePosition(value) {
+    try {
+      const url = new URL(value, location.href);
+      const match = url.pathname.match(/^(.*)\/page\/(\d+)\/?$/i);
+      const queryPage = Number(url.searchParams.get('page') || url.searchParams.get('pagina'));
+      const page = match ? Number(match[2]) : Number.isSafeInteger(queryPage) && queryPage > 0 ? queryPage : 1;
+      const base = (match ? match[1] : url.pathname).replace(/\/+$/, '') || '/';
+      return { origin: url.origin, base, page };
+    } catch { return null; }
+  }
   function isNextNumberedPage(element) {
-    if (!element.closest('.pagination,[class*="pagination"],nav[aria-label*="pagin" i]')) return false;
-    const current = document.querySelector('[aria-current="page"],.catalog-pagination-numero.actual,.pagination .current,[class*="pagination"] .current');
+    const label = candidateLabel(element);
+    const candidateNumber = Number(label.match(/^p[aá]gina\s+(\d{1,4})$/i)?.[1] ?? label.match(/^(\d{1,4})$/)?.[1]);
+    const currentPosition = archivePagePosition(location.href);
+    const targetUrl = element.tagName === 'A' ? safePageUrl(element.href) : null;
+    const targetPosition = targetUrl ? archivePagePosition(targetUrl) : null;
+    const relNext = element.rel?.toLowerCase().split(/\s+/).includes('next');
+    const spokenNext = /^(?:next|siguiente(?:\s+p[aá]gina)?)$/i.test(label);
+
+    // Several WooCommerce stores paginate archives with /page/2/ links but
+    // omit a recognizable pagination wrapper or current-page marker.
+    if (targetPosition && currentPosition && targetPosition.origin === currentPosition.origin
+      && targetPosition.base === currentPosition.base && targetPosition.page === currentPosition.page + 1
+      && (candidateNumber === targetPosition.page || relNext || spokenNext)) return true;
+
+    if (!element.closest('.pagination,[class*="pagination"],nav[aria-label*="pagin" i],.page-numbers')) return false;
+    const current = document.querySelector('[aria-current="page"],.catalog-pagination-numero.actual,.pagination .current,[class*="pagination"] .current,.page-numbers.current');
     const currentLabel = String(current?.getAttribute('aria-label') || current?.textContent || '').trim();
-    const currentNumber = Number(currentLabel.match(/(?:p[aá]gina\s+)?(\d{1,4})/i)?.[1]);
-    const candidateNumber = Number(candidateLabel(element).match(/^p[aá]gina\s+(\d{1,4})$/i)?.[1]
-      ?? candidateLabel(element).match(/^(\d{1,4})$/)?.[1]);
+    const domCurrentNumber = Number(currentLabel.match(/(?:p[aá]gina\s+)?(\d{1,4})/i)?.[1]);
+    const currentNumber = Number.isSafeInteger(domCurrentNumber) && domCurrentNumber > 0
+      ? domCurrentNumber : currentPosition?.page ?? 0;
     return Number.isSafeInteger(currentNumber) && currentNumber > 0 && candidateNumber === currentNumber + 1;
   }
   function currentHashPage() {
