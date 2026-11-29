@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261129183804_audit_trail_search_pagination.sql'), 'utf8');
 const optimizationMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261129184340_audit_trail_page_query_optimization.sql'), 'utf8');
 const rlsPerformanceMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261129193430_audit_trail_rls_guard_performance.sql'), 'utf8');
+const emptySearchGuardMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261129194741_audit_trail_empty_search_guard.sql'), 'utf8');
 const owner = '20000000-0000-4000-8000-000000000001';
 const otherOwner = '20000000-0000-4000-8000-000000000002';
 
@@ -50,6 +51,7 @@ describe('audit trail search and pagination migration', () => {
       await db.exec(migration);
       await db.exec(optimizationMigration);
       await db.exec(rlsPerformanceMigration);
+      await db.exec(emptySearchGuardMigration);
       await db.query(`SET ROLE authenticated`);
       await db.query(`SELECT set_config('request.jwt.claim.sub', '${owner}', false)`);
       await db.query(`SELECT set_config('app.business_suspended', 'false', false)`);
@@ -61,6 +63,11 @@ describe('audit trail search and pagination migration', () => {
       expect(Number(firstPage.rows[0].total_count)).toBe(60);
       expect(firstPage.rows[0].metadata).toBeNull();
       expect(new Date(firstPage.rows[0].range_from).getTime()).toBeLessThan(new Date(firstPage.rows[0].range_to).getTime());
+      const emptySearch = await db.query<{ id: string; total_count: string }>(
+        `SELECT id, total_count FROM public.search_audit_events(p_search => '', p_limit => 50, p_offset => 0)`,
+      );
+      expect(emptySearch.rows).toHaveLength(50);
+      expect(Number(emptySearch.rows[0].total_count)).toBe(60);
 
       const oldEvent = await db.query<{
         subject: string; detail_state: string; changes: Array<{ field: string; before: number; after: number }>;
