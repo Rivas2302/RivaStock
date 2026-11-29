@@ -92,7 +92,16 @@ Cada negocio debe mantener aislados su vínculo, sus datos y su biblioteca. El o
 - Los filtros por medio, categoría, estado, origen, importe y búsqueda alimentan la misma lista, subtotal y exportaciones. Ventas por cobrar y movimientos pendientes de Caja se muestran por origen.
 - El efectivo esperado de un cierre parte del efectivo contado en el último cierre y suma los movimientos de efectivo pagados registrados después. Sin cierres previos, parte del saldo neto histórico de efectivo. `/caja` incluye historial de cierres y acceso a las ventas de origen. No requirió migraciones ni cambios de Edge Functions.
 - En `/reportes`, el gráfico de cobros por medio usa un único anillo para evitar el desalineamiento de las dos capas anteriores.
-- `npm run build` pasó. `npm run lint` sigue mostrando dos errores fuera del cambio: `QuoteDocument.tsx` pasa un argumento adicional a `formatCurrency`, y el typecheck no encuentra `@huggingface/transformers` del worker en el worktree raíz.
+- La auditoría de Configuración corrigió el formato de moneda de `QuoteDocument.tsx`; `npm run lint` y `npm run build` pasaron en el worktree aislado usado para el despliegue.
+
+## Estado de Configuración
+
+- El 29/11/2026 se desplegó a producción el commit `0cd8589` (`feat(settings): implement configuration audit improvements`). Vercel lo marcó como exitoso y `/version.json` confirmó el build `0cd85893104c74e6ba1006137aee1f7ff12c0298`.
+- Mantenimiento ahora es una revisión de solo lectura. Busca coincidencias exactas de campos de negocio creadas dentro de una ventana breve, no agrupa cobros solo por `saleId`, muestra ventas y cobros asociados para comparar y no elimina datos. Las correcciones se hacen desde Ventas o Caja para preservar stock, cuenta corriente y trazabilidad.
+- El nombre del perfil se guarda por separado. Cambiar contraseña pide la actual, nueva y confirmación; Supabase Auth valida la actual y Configuración ofrece recuperación por correo.
+- Catálogo online tiene ruta propia (`/catalogo-online`) y cuatro áreas: Diseño, Productos y categorías, Pedidos y WhatsApp, y Datos públicos. Integra vista previa del borrador en escritorio/celular, controles para ver/descargar/cambiar portada, fotos circulares y fuente de imagen por categoría, más búsqueda y categorías junto a los productos públicos.
+- Se quitó el acceso duplicado a Revendedores y el enlace de Facebook de Configuración. El enlace público de Facebook se administra junto con Instagram en Datos públicos; se aclaró que el teléfono y email del negocio aparecen en presupuestos, mientras WhatsApp y email del catálogo pertenecen al catálogo.
+- No requirió migraciones ni se borraron o modificaron registros de producción.
 
 ## Puntos de entrada útiles
 
