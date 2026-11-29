@@ -11,11 +11,12 @@ interface Props {
   presentation: CatalogPresentation;
   categories: Category[];
   products: Product[];
+  fullScreenOpen: boolean;
+  onFullScreenOpenChange: (open: boolean) => void;
 }
 
-export default function CatalogLivePreview({ config, presentation, categories, products }: Props) {
-  const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
-  const [fullScreen, setFullScreen] = useState(false);
+export default function CatalogLivePreview({ config, presentation, categories, products, fullScreenOpen, onFullScreenOpenChange }: Props) {
+  const [device, setDevice] = useState<'desktop' | 'mobile'>(() => typeof window !== 'undefined' && window.innerWidth >= 1280 ? 'desktop' : 'mobile');
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState('all');
   const theme = CATALOG_THEME_OPTIONS.find(item => item.id === getActiveCatalogTheme(presentation));
@@ -47,16 +48,16 @@ export default function CatalogLivePreview({ config, presentation, categories, p
   });
 
   useEffect(() => {
-    if (!fullScreen) return;
+    if (!fullScreenOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setFullScreen(false); };
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') onFullScreenOpenChange(false); };
     window.addEventListener('keydown', closeOnEscape);
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', closeOnEscape);
     };
-  }, [fullScreen]);
+  }, [fullScreenOpen, onFullScreenOpenChange]);
 
   const preview = (compact: boolean) => <div className="min-h-full bg-[#fbfaf7] text-[#25262b]">
     <div className="border-b border-[#e8e4dc] px-4 py-3">
@@ -127,21 +128,32 @@ export default function CatalogLivePreview({ config, presentation, categories, p
     </footer>
   </div>;
 
-  const previewSurface = <div className={`overflow-y-auto rounded-xl border border-slate-300 bg-[#fbfaf7] shadow-sm ${device === 'mobile' ? 'mx-auto h-[620px] w-full max-w-[390px]' : 'h-[620px] w-full'}`}>
+  const previewSurface = <div className={`overflow-y-auto rounded-xl border border-[var(--line)] bg-[#fbfaf7] shadow-sm ${device === 'mobile' ? 'mx-auto h-[min(72dvh,620px)] w-full max-w-[390px]' : 'h-[min(72dvh,620px)] w-full'}`}>
     {preview(device === 'mobile')}
   </div>;
 
-  return <section aria-label="Vista previa en vivo del catálogo" aria-description="Vista previa completa e interactiva del catálogo en escritorio o celular" className="order-first min-w-0 space-y-3 lg:sticky lg:top-4 xl:order-none">
-    <div className="flex flex-wrap items-center gap-2">
-      <h3 className="mr-auto font-bold text-[var(--ink)]">Vista previa</h3>
-      <button type="button" aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')} className={`flex min-h-10 items-center gap-2 rounded-lg border px-3 text-xs font-semibold ${device === 'desktop' ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand-strong)]' : 'border-[var(--line)]'}`}><Monitor size={15}/>Escritorio</button>
-      <button type="button" aria-pressed={device === 'mobile'} onClick={() => setDevice('mobile')} className={`flex min-h-10 items-center gap-2 rounded-lg border px-3 text-xs font-semibold ${device === 'mobile' ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand-strong)]' : 'border-[var(--line)]'}`}><Smartphone size={15}/>Celular</button>
-      <button type="button" onClick={() => setFullScreen(true)} className="grid size-10 place-items-center rounded-lg border border-[var(--line)] lg:hidden" aria-label="Abrir vista previa a pantalla completa"><Maximize2 size={16}/></button>
-    </div>
-    {previewSurface}
-    {fullScreen && <div role="dialog" aria-modal="true" aria-label="Vista previa del catálogo en celular" className="fixed inset-0 z-[80] flex flex-col bg-[#fbfaf7] p-3 text-slate-900">
-      <header className="flex min-h-12 items-center gap-3 border-b border-[#e8e4dc] pb-2"><h2 className="flex-1 font-bold">Vista previa · celular</h2><button type="button" onClick={() => setFullScreen(false)} className="grid size-10 place-items-center rounded-xl border border-[#e8e4dc]" aria-label="Cerrar vista previa"><X size={18}/></button></header>
-      <div className="min-h-0 flex-1 overflow-y-auto pt-3"><div className="mx-auto min-h-full max-w-[430px] overflow-hidden rounded-xl border border-[#e8e4dc]">{preview(true)}</div></div>
+  return <>
+    <section aria-label="Vista previa en vivo del catálogo" aria-description="Vista previa completa e interactiva del catálogo en escritorio o celular" className="hidden min-w-0 space-y-3 xl:sticky xl:top-4 xl:block">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="mr-auto font-semibold text-[var(--ink)]">Vista previa</h3>
+        <button type="button" aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')} className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm font-semibold ${device === 'desktop' ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand-strong)]' : 'border-[var(--line)]'}`}><Monitor size={16}/>Escritorio</button>
+        <button type="button" aria-pressed={device === 'mobile'} onClick={() => setDevice('mobile')} className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm font-semibold ${device === 'mobile' ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand-strong)]' : 'border-[var(--line)]'}`}><Smartphone size={16}/>Celular</button>
+        <button type="button" onClick={() => onFullScreenOpenChange(true)} className="grid size-11 place-items-center rounded-lg border border-[var(--line)]" aria-label="Abrir vista previa a pantalla completa"><Maximize2 size={16}/></button>
+      </div>
+      {previewSurface}
+    </section>
+    {fullScreenOpen && <div role="dialog" aria-modal="true" aria-label="Vista previa del catálogo" className="fixed inset-0 z-[80] flex flex-col bg-[#fbfaf7] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] text-slate-900">
+      <header className="flex min-h-12 items-center gap-2 border-b border-[#e8e4dc] pb-2">
+        <h2 className="min-w-0 flex-1 truncate text-sm font-bold sm:text-base">Vista previa del catálogo</h2>
+        <div className="flex shrink-0 gap-1 rounded-lg border border-[#e8e4dc] p-0.5">
+          <button type="button" aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')} className={`flex min-h-11 items-center gap-1 rounded-md px-2 text-xs font-semibold ${device === 'desktop' ? 'bg-[#e8eaf2] text-[#28334d]' : ''}`}><Monitor size={15}/><span>Escritorio</span></button>
+          <button type="button" aria-pressed={device === 'mobile'} onClick={() => setDevice('mobile')} className={`flex min-h-11 items-center gap-1 rounded-md px-2 text-xs font-semibold ${device === 'mobile' ? 'bg-[#e8eaf2] text-[#28334d]' : ''}`}><Smartphone size={15}/><span>Celular</span></button>
+        </div>
+        <button type="button" onClick={() => onFullScreenOpenChange(false)} className="grid size-11 shrink-0 place-items-center rounded-xl border border-[#e8e4dc]" aria-label="Cerrar vista previa"><X size={18}/></button>
+      </header>
+      <div className="min-h-0 flex-1 overflow-auto pt-3">
+        <div className={`mx-auto min-h-full overflow-hidden rounded-xl border border-[#e8e4dc] ${device === 'mobile' ? 'max-w-[430px]' : 'min-w-[760px] max-w-[1100px]'}`}>{preview(device === 'mobile')}</div>
+      </div>
     </div>}
-  </section>;
+  </>;
 }
