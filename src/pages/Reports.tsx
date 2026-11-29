@@ -63,7 +63,6 @@ const PRESETS: { id: ReportRangePreset; label: string }[] = [
 ];
 
 const PIE_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#3b82f6', '#ec4899', '#8b5cf6', '#14b8a6'];
-const PIE_DEPTH_COLORS = ['#3730a3', '#047857', '#b45309', '#1d4ed8', '#be185d', '#6d28d9', '#0f766e'];
 
 function ymd(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -698,23 +697,9 @@ export default function Reports() {
                     <Pie
                       data={chartPayments}
                       cx="50%"
-                      cy="53%"
-                      innerRadius={55}
-                      outerRadius={95}
-                      paddingAngle={2}
-                      dataKey="value"
-                      legendType="none"
-                    >
-                      {chartPayments.map((_, idx) => (
-                        <Cell key={`depth-${idx}`} fill={PIE_DEPTH_COLORS[idx % PIE_DEPTH_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Pie
-                      data={chartPayments}
-                      cx="50%"
-                      cy="47%"
-                      innerRadius={55}
-                      outerRadius={95}
+                      cy="50%"
+                      innerRadius={56}
+                      outerRadius={100}
                       paddingAngle={2}
                       dataKey="value"
                     >
@@ -722,8 +707,8 @@ export default function Reports() {
                         <Cell
                           key={`segment-${idx}`}
                           fill={`url(#report-payment-gradient-${idx % PIE_COLORS.length})`}
-                          stroke="rgba(255,255,255,0.75)"
-                          strokeWidth={1.25}
+                          stroke="rgba(255,255,255,0.85)"
+                          strokeWidth={1.5}
                         />
                       ))}
                     </Pie>
