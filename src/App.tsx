@@ -37,6 +37,7 @@ const ResetPassword = lazyWithRetry('src/pages/ResetPassword.tsx', () => import(
 const AuthConfirm = lazyWithRetry('src/pages/AuthConfirm.tsx', () => import('./pages/AuthConfirm'));
 const POS = lazyWithRetry('src/pages/POS.tsx', () => import('./pages/POS'));
 const Reports = lazyWithRetry('src/pages/Reports.tsx', () => import('./pages/Reports'));
+const CatalogAnalytics = lazyWithRetry('src/pages/CatalogAnalytics.tsx', () => import('./pages/CatalogAnalytics'));
 const AuditTrail = lazyWithRetry('src/pages/AuditTrail.tsx', () => import('./pages/AuditTrail'));
 const QuickPrice = lazyWithRetry('src/pages/QuickPrice.tsx', () => import('./pages/QuickPrice'));
 const ProductPhotos = lazyWithRetry('src/pages/ProductPhotosRoute.tsx', () => import('./pages/ProductPhotosRoute'));
@@ -135,6 +136,7 @@ function AppRoutes() {
           <Route path="revendedores/ofertas" element={withSuspense(<RequireBusinessModule module="resellers"><RequirePermission module="stock"><Stock /></RequirePermission></RequireBusinessModule>)} />
           <Route path="ventas" element={withSuspense(<RequireBusinessModule module="sales"><RequirePermission module="ventas"><Sales /></RequirePermission></RequireBusinessModule>)} />
           <Route path="reportes" element={withSuspense(<RequireBusinessModule module="reports"><RequirePermission module="ventas" action="read"><Reports /></RequirePermission></RequireBusinessModule>)} />
+          <Route path="reportes/catalogo" element={withSuspense(<RequireBusinessModule module="reports"><RequirePermission module="ventas" action="read"><CatalogAnalytics /></RequirePermission></RequireBusinessModule>)} />
           <Route path="pos" element={withSuspense(<RequireBusinessModule module="sales"><RequirePermission module="ventas" action="write"><POS /></RequirePermission></RequireBusinessModule>)} />
           <Route path="presupuestos" element={withSuspense(<RequireBusinessModule module="quotes"><RequirePermission module="presupuestos"><Quotes /></RequirePermission></RequireBusinessModule>)} />
           <Route path="clientes" element={withSuspense(<RequireBusinessModule module="customers"><RequirePermission module="clientes"><Customers /></RequirePermission></RequireBusinessModule>)} />

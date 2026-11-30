@@ -60,6 +60,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
+import { CATALOG_ANALYTICS_EVENTS, trackCatalogEvent } from '../lib/catalogAnalytics';
 
 const ON_ORDER_EXPLANATION = 'Estos productos no tienen stock inmediato: se encargan especialmente y requieren un plazo adicional. Antes de confirmar la compra te informaremos la disponibilidad y la demora estimada.';
 
@@ -368,6 +369,7 @@ export default function PublicCatalog() {
   }, []);
   const openProduct = (product: PublicCatalogProduct, replaceCurrent = Boolean(productId)) => {
     if (!slug) return;
+    void trackCatalogEvent({ slug, event: CATALOG_ANALYTICS_EVENTS.productOpen, channel, productId: product.id });
     if (!productId) catalogScrollPosition.current = window.scrollY;
     const background = (location.state as { catalogModalBackground?: string | null } | null)?.catalogModalBackground ?? location.pathname;
     setSelectedProductForLightbox(product);
@@ -412,6 +414,12 @@ export default function PublicCatalog() {
   };
 
   const handleShareProduct = async (product: PublicCatalogProduct, action: 'copy' | 'whatsapp') => {
+    void trackCatalogEvent({
+      slug: slug ?? '',
+      event: action === 'whatsapp' ? CATALOG_ANALYTICS_EVENTS.whatsappClick : CATALOG_ANALYTICS_EVENTS.shareClick,
+      channel,
+      productId: product.id,
+    });
     const url = isSuperOffersRoute
       ? `${window.location.origin}/ofertas/${encodeURIComponent(slug ?? '')}/${encodeURIComponent(product.id)}`
       : getCatalogShareUrl(window.location.origin, slug ?? '', product.id);
@@ -648,6 +656,19 @@ useEffect(() => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSuperOffersRoute, slug]);
 
+  useEffect(() => {
+    if (loading || !slug || !config?.enabled) return;
+    void trackCatalogEvent({ slug, event: CATALOG_ANALYTICS_EVENTS.catalogView, channel });
+  }, [channel, config?.enabled, loading, slug]);
+
+  useEffect(() => {
+    if (!slug || deferredSearch.trim().length < 2) return;
+    const timeout = window.setTimeout(() => {
+      void trackCatalogEvent({ slug, event: CATALOG_ANALYTICS_EVENTS.search, channel });
+    }, 450);
+    return () => window.clearTimeout(timeout);
+  }, [channel, deferredSearch, slug]);
+
   const isProductOrderable = (product: PublicCatalogProduct): boolean => (
     isSuperOffersRoute ? Boolean(superOffer?.active && superOffer.batch && Date.parse(superOffer.batch.endsAt) > Date.now())
       : channel === 'reseller'
@@ -684,6 +705,7 @@ useEffect(() => {
 
   const addToCart = (product: PublicCatalogProduct, effectivePrice?: number, source?: HTMLElement) => {
     if (!isProductOrderable(product)) return;
+    void trackCatalogEvent({ slug: slug ?? '', event: CATALOG_ANALYTICS_EVENTS.addToCart, channel, productId: product.id });
     const cartProduct = effectivePrice === undefined ? product : { ...product, salePrice: effectivePrice };
 
     setCart(prev => {
@@ -850,6 +872,7 @@ useEffect(() => {
       if (!background) {
         if (directProductSetupRef.current !== productId) {
           directProductSetupRef.current = productId;
+          void trackCatalogEvent({ slug: slug ?? '', event: CATALOG_ANALYTICS_EVENTS.productView, channel, productId });
           setSelectedProductForLightbox(product);
           setLightboxImageIndex(0);
           setDetailQuantity(1);
@@ -865,7 +888,7 @@ useEffect(() => {
       directProductSetupRef.current = null;
       navigate(basePath, { replace: true });
     }
-  }, [catalogProducts, config, loading, location.hash, location.pathname, location.search, location.state, navigate, productId, publicBasePath, slug]);
+  }, [catalogProducts, channel, config, loading, location.hash, location.pathname, location.search, location.state, navigate, productId, publicBasePath, slug]);
   useEffect(() => {
     if (!selectedProductForLightbox) return;
     const lockedScrollY = window.scrollY;
@@ -1619,7 +1642,7 @@ if (loading) {
               )}
               {config.contactEmail && <a href={`mailto:${config.contactEmail}`} aria-label="Email" className="text-slate-400 hover:text-white transition-colors"><Mail size={18}/></a>}
               {config.whatsappNumber && (
-                <a href={`https://wa.me/${config.whatsappNumber}`} target="_blank" rel="noreferrer" aria-label="WhatsApp" className="text-slate-400 hover:text-emerald-400 transition-colors">
+                <a href={`https://wa.me/${config.whatsappNumber}`} target="_blank" rel="noreferrer" aria-label="WhatsApp" onClick={() => void trackCatalogEvent({ slug: slug ?? '', event: CATALOG_ANALYTICS_EVENTS.whatsappClick, channel })} className="text-slate-400 hover:text-emerald-400 transition-colors">
                   <MessageCircle size={18} />
                 </a>
               )}
@@ -1938,7 +1961,7 @@ if (loading) {
                   ? getAllCategoryPhotoUrls(catalogProducts, 4, config.categoryPhotoOverrides?.all, config.categoryPhotosEnabled !== false)
                   : category.photoUrl ? [category.photoUrl] : [];
                 const selectedId = category.id;
-                return <button key={category.id} type="button" aria-pressed={activeCategory === selectedId} onClick={event => { setActiveCategory(selectedId); event.currentTarget.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'nearest', inline: 'center' }); }} style={{ WebkitTapHighlightColor: 'transparent' }} className={cn('catalog-category-button group flex w-[88px] shrink-0 flex-col items-center gap-2 px-1 py-1 text-center font-semibold transition-colors focus-visible:outline-none sm:w-[112px]', activeCategory === selectedId ? (darkMode ? 'text-white' : 'text-slate-900') : darkMode ? 'text-white/80' : 'text-slate-800')}>
+                return <button key={category.id} type="button" aria-pressed={activeCategory === selectedId} onClick={event => { if (activeCategory !== selectedId) void trackCatalogEvent({ slug: slug ?? '', event: CATALOG_ANALYTICS_EVENTS.categoryFilter, channel }); setActiveCategory(selectedId); event.currentTarget.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'nearest', inline: 'center' }); }} style={{ WebkitTapHighlightColor: 'transparent' }} className={cn('catalog-category-button group flex w-[88px] shrink-0 flex-col items-center gap-2 px-1 py-1 text-center font-semibold transition-colors focus-visible:outline-none sm:w-[112px]', activeCategory === selectedId ? (darkMode ? 'text-white' : 'text-slate-900') : darkMode ? 'text-white/80' : 'text-slate-800')}>
                   <span data-testid="catalog-category-avatar" className={cn('catalog-category-avatar relative grid size-[76px] place-items-center overflow-hidden rounded-full bg-gradient-to-br text-white shadow-sm transition-shadow sm:size-24', activeCategory === selectedId && 'ring-2 ring-offset-2 ring-[var(--brand)] ring-offset-[var(--surface)]', 'group-focus-visible:ring-2 group-focus-visible:ring-offset-2 group-focus-visible:ring-[var(--brand-strong)] group-focus-visible:ring-offset-[var(--surface)]')} style={{ backgroundImage: `linear-gradient(135deg, ${accentColor}, hsl(${(index * 57 + 208) % 360} 52% 44%))` }} aria-hidden="true">
                     {photos.length === 1 ? <img src={photos[0]} alt="" loading="lazy" className="absolute inset-0 size-full scale-[1.06] object-cover object-center"/> : photos.length > 1 ? <span className="absolute inset-0 z-10 grid grid-cols-2 grid-rows-2">{photos.map((url, photoIndex)=><img key={`${url}-${photoIndex}`} src={url} alt="" loading="lazy" className="size-full scale-[1.04] object-cover object-center"/>)}</span> : <span className="relative z-0 text-3xl font-black sm:text-4xl">{category.name.slice(0, 1).toLocaleUpperCase('es-AR')}</span>}
                   </span>
@@ -2143,7 +2166,7 @@ if (loading) {
             )}
             {config.contactEmail && <a href={`mailto:${config.contactEmail}`} aria-label="Email" className="text-slate-500 hover:text-white transition-colors"><Mail size={24}/></a>}
             {config.whatsappNumber && (
-              <a href={`https://wa.me/${config.whatsappNumber}`} target="_blank" rel="noreferrer" className="text-slate-500 hover:text-emerald-400 transition-colors">
+              <a href={`https://wa.me/${config.whatsappNumber}`} target="_blank" rel="noreferrer" onClick={() => void trackCatalogEvent({ slug: slug ?? '', event: CATALOG_ANALYTICS_EVENTS.whatsappClick, channel })} className="text-slate-500 hover:text-emerald-400 transition-colors">
                 <MessageCircle size={24} />
               </a>
             )}
@@ -2166,7 +2189,7 @@ if (loading) {
       </footer>
 
       {/* Floating Cart Button (Mobile) */}
-      {presentation.showWhatsAppButton && config.whatsappNumber && <a href={`https://wa.me/${config.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent(formatCatalogWhatsAppMessage(presentation.whatsappCatalogMessageTemplate, { product: '', price: '', businessName, link: getCatalogShareUrl(window.location.origin, slug ?? '') }))}`} aria-label="Escribir por WhatsApp" target="_blank" rel="noreferrer" data-testid="catalog-floating-whatsapp" className="catalog-floating-whatsapp fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-40 flex min-h-14 items-center gap-2 rounded-full bg-emerald-600 px-4 font-bold text-white shadow-xl"><MessageCircle size={21}/><span className="hidden sm:inline">WhatsApp</span></a>}
+      {presentation.showWhatsAppButton && config.whatsappNumber && <a href={`https://wa.me/${config.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent(formatCatalogWhatsAppMessage(presentation.whatsappCatalogMessageTemplate, { product: '', price: '', businessName, link: getCatalogShareUrl(window.location.origin, slug ?? '') }))}`} aria-label="Escribir por WhatsApp" onClick={() => void trackCatalogEvent({ slug: slug ?? '', event: CATALOG_ANALYTICS_EVENTS.whatsappClick, channel })} target="_blank" rel="noreferrer" data-testid="catalog-floating-whatsapp" className="catalog-floating-whatsapp fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-40 flex min-h-14 items-center gap-2 rounded-full bg-emerald-600 px-4 font-bold text-white shadow-xl"><MessageCircle size={21}/><span className="hidden sm:inline">WhatsApp</span></a>}
       <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 md:hidden">
         <button 
           data-catalog-cart-button="floating"
@@ -2416,6 +2439,7 @@ if (loading) {
                       }
                       setIsCartOpen(false);
                       setIsCheckoutOpen(true);
+                      void trackCatalogEvent({ slug: slug ?? '', event: CATALOG_ANALYTICS_EVENTS.checkoutStart, channel });
                     }}
                     disabled={!commercialRuleSatisfied || (isSuperOffersRoute && !superOfferActive)}
                     className="w-full text-white py-5 rounded-full font-black text-lg shadow-2xl transition-all hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-3 disabled:cursor-not-allowed disabled:opacity-50"
