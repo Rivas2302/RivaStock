@@ -26,6 +26,12 @@ export interface CatalogThemeSchedule {
   endDate: string;
 }
 
+export interface CatalogShareCard {
+  title?: string;
+  description?: string;
+  imageUrl?: string | null;
+}
+
 export interface CatalogPresentation {
   theme: CatalogThemeId;
   featuredMode: 'manual' | 'best_selling' | 'category';
@@ -48,6 +54,7 @@ export interface CatalogPresentation {
   whatsappMessageTemplate: string;
   whatsappCatalogMessageTemplate: string;
   whatsappSuperOfferOrderMessageTemplate: string;
+  shareCard?: CatalogShareCard;
 }
 
 export const CATALOG_THEME_OPTIONS: Array<{ id: CatalogThemeId; label: string; heroColor: string; accentColor: string; title: string; description: string }> = [

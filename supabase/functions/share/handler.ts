@@ -67,11 +67,16 @@ function publicSiteOrigin(request: Request, fallbackSiteHost: string): string | 
   return isAllowedHost(fallback) ? `https://${fallback}` : null;
 }
 
-function catalogImageCandidates(config: PublicConfigRow, projectHost: string, supabaseUrl: string, slug: string, siteHost: string): ShareImageCandidate[] {
+function catalogImageCandidates(config: PublicConfigRow, projectHost: string, supabaseUrl: string, slug: string, siteHost: string, includeShareCard = false): ShareImageCandidate[] {
   const presentation = config.presentation && typeof config.presentation === 'object'
-    ? config.presentation as { heroImageUrl?: unknown }
+    ? config.presentation as { heroImageUrl?: unknown; shareCard?: { imageUrl?: unknown } }
     : {};
-  const candidates = [presentation.heroImageUrl, config.banner_url, config.logo_url];
+  const candidates = [
+    ...(includeShareCard ? [presentation.shareCard?.imageUrl] : []),
+    presentation.heroImageUrl,
+    config.banner_url,
+    config.logo_url,
+  ];
   const result: ShareImageCandidate[] = [];
   const seen = new Set<string>();
   for (const value of candidates) {
@@ -208,6 +213,18 @@ export function createShareHandler(options: ShareHandlerOptions): (request: Requ
 
       const canonicalRequested = requestUrl.searchParams.get('canonical');
       const isSuperOffersRoute = canonicalRequested === 'ofertas';
+      if (!isSuperOffersRoute && !productId) {
+        const presentation = config.presentation && typeof config.presentation === 'object'
+          ? config.presentation as { shareCard?: { title?: unknown; description?: unknown } }
+          : {};
+        const shareCard = presentation.shareCard && typeof presentation.shareCard === 'object' ? presentation.shareCard : {};
+        const customTitle = typeof shareCard.title === 'string' ? shareCard.title.trim().slice(0, 120) : '';
+        const customDescription = typeof shareCard.description === 'string' ? shareCard.description.trim().slice(0, 240) : '';
+        title = customTitle || `${config.business_name || 'RivaStock'} | Catálogo online`;
+        description = customDescription || 'Tecnología, perfumes y más. Mirá los productos, consultá precios y hacé tu pedido por WhatsApp.';
+        imageCandidates = catalogImageCandidates(config, projectHost, supabaseUrl, slug, new URL(origin).host, true);
+        imageAlt = `Tarjeta para compartir el catálogo de ${config.business_name || 'RivaStock'}`;
+      }
       if (isSuperOffersRoute) {
         const offerResponse = await fetcher(`${supabaseUrl}/rest/v1/rpc/get_public_super_offer`, {
           method: 'POST',

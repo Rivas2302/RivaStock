@@ -4,6 +4,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, BadgePercent, Building2, Check, ChevronR
 import type { CatalogConfig, Category, Product } from '../../types';
 import { formatCurrency, roundPrice } from '../../lib/utils';
 import { getCatalogShareUrl } from '../../lib/catalogShare';
+import { createCatalogShareCardImage } from '../../lib/catalogShareCardImage';
 import { getAllCategoryPhotoUrls, getCategoryPhotoUrls } from '../../lib/catalogCategoryPhotos';
 import CatalogLivePreview from './CatalogLivePreview';
 import { isCatalogSlugAvailable, isCatalogSlugConflict, normalizeCatalogSlug, suggestCatalogSlug, validateCatalogSlug } from '../../lib/catalogSlug';
@@ -13,7 +14,7 @@ import {
   normalizeCatalogSections, type CatalogPresentation, type CatalogThemeId,
 } from '../../lib/catalogPresentation';
 
-type SectionId = 'theme' | 'cover' | 'sections' | 'offers' | 'display' | 'whatsapp' | 'business';
+type SectionId = 'theme' | 'cover' | 'sections' | 'offers' | 'display' | 'whatsapp' | 'business' | 'share';
 interface Props {
   config: CatalogConfig;
   categories: Category[];
@@ -23,6 +24,7 @@ interface Props {
   onUploadCover: (file: File) => Promise<string>;
   onUploadLogo: (file: File) => Promise<string>;
   onUploadCategoryPhoto: (file: File) => Promise<string>;
+  onUploadShareImage: (file: File) => Promise<string>;
 }
 
 const GROUPS: Array<{ id: string; title: string; items: Array<{ id: SectionId; title: string; subtitle: string }> }> = [
@@ -40,6 +42,7 @@ const GROUPS: Array<{ id: string; title: string; items: Array<{ id: SectionId; t
   ] },
   { id: 'public-data', title: 'Datos públicos', items: [
     { id: 'business', title: 'Identidad del negocio', subtitle: 'Nombre visible, logo, enlace, descripción y redes' },
+    { id: 'share', title: 'Vista previa al compartir', subtitle: 'Imagen, título y descripción para WhatsApp' },
   ] },
 ];
 
@@ -51,7 +54,10 @@ const SECTION_ICONS = {
   display: Eye,
   whatsapp: MessageCircle,
   business: Building2,
+  share: Share2,
 } satisfies Record<SectionId, typeof Sparkles>;
+
+const DEFAULT_SHARE_DESCRIPTION = 'Tecnología, perfumes y más. Mirá los productos, consultá precios y hacé tu pedido por WhatsApp.';
 
 const ANNOUNCEMENT_COLOR_SUGGESTIONS = [
   { label: 'Negro', color: '#000000' },
@@ -84,7 +90,7 @@ function catalogConfigSignature(config: CatalogConfig, presentation: CatalogPres
   return JSON.stringify({ ...editableConfig, presentation });
 }
 
-export default function CatalogCustomizer({ config, categories, products, canEdit, onSave, onUploadCover, onUploadLogo, onUploadCategoryPhoto }: Props) {
+export default function CatalogCustomizer({ config, categories, products, canEdit, onSave, onUploadCover, onUploadLogo, onUploadCategoryPhoto, onUploadShareImage }: Props) {
   const [draftConfig, setDraftConfig] = useState(config);
   const [draft, setDraft] = useState(() => normalize(config));
   const [section, setSection] = useState<SectionId | null>(null);
@@ -97,6 +103,8 @@ export default function CatalogCustomizer({ config, categories, products, canEdi
   const [scheduleEnd, setScheduleEnd] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [shareImageBusy, setShareImageBusy] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
   const [error, setError] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
   const [slugAvailability, setSlugAvailability] = useState<{
@@ -112,6 +120,9 @@ export default function CatalogCustomizer({ config, categories, products, canEdi
   const publicUrl = getCatalogShareUrl(window.location.origin, config.slug);
   const filteredProducts = products.filter(product => product.name.toLocaleLowerCase('es-AR').includes(search.toLocaleLowerCase('es-AR')));
   const photo = (product: Product) => product.images?.[0] ?? product.imageUrl ?? '';
+  const shareTitle = draft.shareCard?.title || `${draftConfig.businessName || 'Tu negocio'} | Catálogo online`;
+  const shareDescription = draft.shareCard?.description || DEFAULT_SHARE_DESCRIPTION;
+  const shareImage = draft.shareCard?.imageUrl || draft.heroImageUrl || config.bannerUrl || draftConfig.logoUrl || '';
   const renderCategoryPhotoEditor = (categoryId: string, label: string, productsForPhoto: Product[]) => {
     const selected = draftConfig.categoryPhotoOverrides?.[categoryId] ?? '';
     const productsWithPhoto = productsForPhoto.filter(product => photo(product));
@@ -189,6 +200,50 @@ export default function CatalogCustomizer({ config, categories, products, canEdi
     if (url) overrides[categoryId] = url;
     else delete overrides[categoryId];
     updateConfig({ categoryPhotoOverrides: overrides });
+  };
+  const updateShareCard = (changes: NonNullable<CatalogPresentation['shareCard']>) => {
+    update({ shareCard: { ...draft.shareCard, ...changes } });
+  };
+  const uploadShareImage = async (file: File) => {
+    setShareImageBusy(true);
+    setError('');
+    try {
+      const imageUrl = await onUploadShareImage(file);
+      updateShareCard({ imageUrl });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo preparar la imagen para compartir.');
+    } finally {
+      setShareImageBusy(false);
+    }
+  };
+  const createShareImage = async () => {
+    setShareImageBusy(true);
+    setError('');
+    try {
+      const productImages = products.filter(product => photo(product)).slice(0, 4).map(product => photo(product));
+      const blob = await createCatalogShareCardImage({
+        businessName: draftConfig.businessName,
+        logoUrl: draftConfig.logoUrl,
+        productImageUrls: productImages,
+        accentColor: draft.accentColor,
+      });
+      const file = new File([blob], 'catalogo-para-compartir.png', { type: blob.type });
+      const imageUrl = await onUploadShareImage(file);
+      updateShareCard({ imageUrl });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo crear la tarjeta. Podés subir una imagen propia.');
+    } finally {
+      setShareImageBusy(false);
+    }
+  };
+  const copyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(publicUrl);
+      setShareCopied(true);
+      window.setTimeout(() => setShareCopied(false), 2500);
+    } catch {
+      setError('No se pudo copiar el enlace. Revisá los permisos del navegador.');
+    }
   };
   const back = () => { setSection(null); setError(''); };
   const save = async () => {
@@ -284,6 +339,22 @@ export default function CatalogCustomizer({ config, categories, products, canEdi
         {section==='whatsapp'&&<section aria-label="Mensaje para consultar por el catálogo" className="space-y-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-raised)] p-4"><label className="block text-sm font-semibold">Mensaje al consultar el catálogo<textarea aria-label="Mensaje al consultar el catálogo" rows={3} value={draft.whatsappCatalogMessageTemplate} onChange={event=>update({whatsappCatalogMessageTemplate:event.target.value})} className="mt-1 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-3 font-normal"/></label><div className="flex flex-wrap gap-2">{[['{negocio}','+ nombre del negocio'],['{link}','+ link del catálogo']].map(([value,label])=><button key={value} type="button" onClick={()=>update({whatsappCatalogMessageTemplate:`${draft.whatsappCatalogMessageTemplate} ${value}`})} className="min-h-10 rounded-full border border-[var(--line)] px-3 text-sm">{label}</button>)}</div><div aria-label="Vista previa del mensaje de WhatsApp" className="rounded-xl bg-emerald-950 p-3 text-sm text-white"><p className="mb-1 text-xs font-semibold text-emerald-200">Vista previa del mensaje</p><p className="whitespace-pre-wrap">{formatCatalogWhatsAppMessage(draft.whatsappCatalogMessageTemplate,{product:'',price:'',businessName:draftConfig.businessName||'Tu negocio',link:getCatalogShareUrl(window.location.origin,draftConfig.slug)})}</p></div></section>}
         {section==='whatsapp'&&<section aria-label="Mensaje de pedido de Súper ofertas" className="space-y-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-raised)] p-4"><label className="block text-sm font-semibold">Mensaje al recibir un pedido en Súper ofertas<textarea aria-label="Mensaje de pedido de Súper ofertas" rows={7} value={draft.whatsappSuperOfferOrderMessageTemplate} onChange={event=>update({whatsappSuperOfferOrderMessageTemplate:event.target.value})} className="mt-1 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-3 font-normal"/></label><p className="text-xs text-[var(--ink-muted)]">Variables: {'{negocio}'}, {'{codigo}'}, {'{productos}'}, {'{subtotal}'}, {'{envio}'}, {'{total}'} y {'{link}'}.</p></section>}
         {section==='business'&&<div className="space-y-4">{([['businessName','Nombre del negocio'],['tagline','Frase corta'],['aboutText','Acerca del negocio']] as const).map(([key,label])=><label key={key} className="block text-sm font-semibold">{label}{key==='aboutText'?<textarea value={draftConfig[key]??''} onChange={event=>updateConfig({[key]:event.target.value})} className="mt-1 min-h-28 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-3"/>:<input value={draftConfig[key]??''} onChange={event=>updateConfig({[key]:event.target.value})} className="mt-1 min-h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] px-3"/>}</label>)}<div className="space-y-2 rounded-xl border border-[var(--line)] p-3"><label className="block text-sm font-semibold">Tu link<div className="mt-1 flex min-h-12 items-center overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface-raised)]"><span className="shrink-0 border-r border-[var(--line)] px-2 text-xs text-[var(--ink-muted)] sm:px-3">rivastock.vercel.app/p/</span><input aria-label="Tu link" type="text" maxLength={40} autoComplete="off" value={draftConfig.slug} onChange={event=>{updateConfig({slug:normalizeCatalogSlug(event.target.value)});setSlugTouched(true);}} className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm outline-none sm:px-3"/></div></label>{slugTouched&&slugChanged&&slugValidationError&&<p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{slugValidationError}</p>}{slugAvailability?.slug===draftConfig.slug&&!slugValidationError&&<p role={slugAvailability.state==='taken'||slugAvailability.state==='error'?'alert':'status'} className="text-sm text-[var(--ink-muted)]">{slugAvailability.state==='checking'?'Verificando disponibilidad…':slugAvailability.state==='available'?'Link disponible':slugAvailability.state==='taken'?'Ese link ya está en uso.': 'No se pudo verificar la disponibilidad.'}</p>}{slugAvailability?.slug===draftConfig.slug&&slugAvailability.state==='taken'&&slugAvailability.suggestion&&<button type="button" onClick={()=>{updateConfig({slug:slugAvailability.suggestion!});setSlugTouched(true);setError('');}} className="min-h-10 rounded-lg border border-[var(--line)] px-3 text-sm font-semibold">Usar {slugAvailability.suggestion}</button>}{normalizeCatalogSlug(draftConfig.businessName||'')!==draftConfig.slug&&<p className="text-xs text-[var(--ink-muted)]">El nombre sugiere “{normalizeCatalogSlug(draftConfig.businessName||'')}”. Cambiar el nombre no modifica el link ni rompe los links anteriores.</p>}<button type="button" onClick={async()=>{try{const suggestion=await suggestCatalogSlug(draftConfig.businessName||'',config.slug);updateConfig({slug:suggestion});setSlugTouched(true);setError('');}catch(reason){setError(reason instanceof Error?reason.message:'No se pudo sugerir un link disponible.');}}} className="min-h-10 rounded-lg border border-[var(--line)] px-3 text-sm font-semibold">Usar el nombre del negocio</button></div><div className="flex items-center gap-3"><span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-muted)]">{draftConfig.logoUrl?<img src={draftConfig.logoUrl} alt="Logo del negocio" className="size-full object-cover"/>:<ImagePlus size={22}/>}</span><label className="flex min-h-12 flex-1 cursor-pointer items-center justify-center rounded-xl border border-dashed border-[var(--line)] px-3 text-sm font-semibold">{draftConfig.logoUrl?'Cambiar logo':'Subir logo'}<input type="file" accept="image/jpeg,image/png,image/webp,image/svg+xml" disabled={!canEdit} className="sr-only" onChange={async event=>{const file=event.target.files?.[0];if(!file)return;try{updateConfig({logoUrl:await onUploadLogo(file)});}catch(reason){setError(reason instanceof Error?reason.message:'No se pudo subir el logo.');}finally{event.target.value='';}}}/></label></div>{([['instagramUrl','Instagram'],['facebookUrl','Facebook']] as const).map(([key,label])=><label key={key} className="block text-sm font-semibold">{label}<input type="url" value={draftConfig[key]??''} placeholder="https://" onChange={event=>updateConfig({[key]:event.target.value})} className="mt-1 min-h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] px-3"/></label>)}<label className="block text-sm font-semibold">Email de contacto del catálogo<input type="email" value={draftConfig.contactEmail??''} placeholder="hola@minegocio.com" onChange={event=>updateConfig({contactEmail:event.target.value})} className="mt-1 min-h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] px-3"/></label><p className="text-xs text-[var(--ink-muted)]">El nombre, logo, enlace, descripción, redes y este email aparecen en el catálogo. El teléfono y email de Información del negocio se muestran en presupuestos.</p></div>}
+        {section==='share'&&<div className="space-y-5">
+          <div><h3 className="text-lg font-semibold">Vista previa de la tarjeta</h3><p className="mt-1 text-sm text-[var(--ink-muted)]">Así se verá el enlace cuando lo compartas. La imagen no incluye precios.</p></div>
+          <div className="mx-auto w-full max-w-xl overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-raised)] shadow-sm">
+            {shareImage ? <img src={shareImage} alt="Imagen de la tarjeta para compartir" className="aspect-[1200/630] w-full object-cover"/> : <div className="grid aspect-[1200/630] place-items-center bg-[var(--surface-2)] text-sm text-[var(--ink-muted)]">Creá una imagen con fotos del catálogo o subí una.</div>}
+            <div className="space-y-1 p-4"><p className="line-clamp-1 font-semibold">{shareTitle}</p><p className="line-clamp-2 text-sm text-[var(--ink-muted)]">{shareDescription}</p><p className="truncate text-xs text-[var(--ink-muted)]">{new URL(publicUrl).host}</p></div>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <button type="button" onClick={() => void createShareImage()} disabled={shareImageBusy || !canEdit || products.filter(product => photo(product)).length < 2} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--action-bg)] px-4 text-sm font-semibold text-[var(--action-ink)] disabled:cursor-not-allowed disabled:opacity-50"><Sparkles size={17}/>{shareImageBusy ? 'Preparando imagen…' : 'Crear con fotos del catálogo'}</button>
+            <label className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--line)] px-4 text-sm font-semibold"><ImagePlus size={17}/>{shareImageBusy ? 'Subiendo…' : 'Cambiar imagen'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={!canEdit || shareImageBusy} className="sr-only" onChange={event => {const file=event.target.files?.[0];if(file)void uploadShareImage(file);event.target.value='';}}/></label>
+          </div>
+          {products.filter(product => photo(product)).length < 2 && <p className="text-sm text-[var(--ink-muted)]">Para crear una composición automática necesitás dos productos con foto. También podés cargar una imagen propia.</p>}
+          <label className="block text-sm font-semibold">Título<input aria-label="Título de la tarjeta para compartir" maxLength={120} value={draft.shareCard?.title ?? `${draftConfig.businessName || 'Tu negocio'} | Catálogo online`} onChange={event => updateShareCard({ title: event.target.value })} className="mt-1 min-h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] px-3 font-normal"/></label>
+          <label className="block text-sm font-semibold">Descripción<textarea aria-label="Descripción de la tarjeta para compartir" maxLength={240} rows={3} value={draft.shareCard?.description ?? DEFAULT_SHARE_DESCRIPTION} onChange={event => updateShareCard({ description: event.target.value })} className="mt-1 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-3 font-normal"/></label>
+          <div className="flex flex-col gap-2 sm:flex-row"><button type="button" onClick={() => void copyShareLink()} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--line)] px-4 text-sm font-semibold"><Copy size={17}/>{shareCopied ? 'Enlace copiado' : 'Copiar enlace'}</button><a href={publicUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--line)] px-4 text-sm font-semibold"><ExternalLink size={17}/>Abrir catálogo publicado</a></div>
+          <p className="text-xs text-[var(--ink-muted)]">Guardá los cambios para actualizar los metadatos del enlace. WhatsApp puede conservar vistas previas que ya se compartieron.</p>
+        </div>}
       </div>
       <CatalogLivePreview config={draftConfig} presentation={draft} categories={categories} products={products} fullScreenOpen={previewOpen} onFullScreenOpenChange={setPreviewOpen}/>
     </div>}

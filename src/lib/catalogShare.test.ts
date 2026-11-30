@@ -176,8 +176,8 @@ describe('public catalog share handler', () => {
     const html = await response.text();
 
     expect(response.status).toBe(200);
-    expect(html).toContain('Catálogo de RivaTech');
-    expect(html).toContain('Tecnología para todos');
+    expect(html).toContain('RivaTech | Catálogo online');
+    expect(html).toContain('Tecnología, perfumes y más. Mirá los productos, consultá precios y hacé tu pedido por WhatsApp.');
     expect(html).toContain(`og:image" content="${DEFAULT_SHARE_IMAGE_URL}"`);
     expect(html).toContain('property="og:image:width" content="1200"');
     expect(html).toContain('property="og:image:height" content="630"');
@@ -273,13 +273,13 @@ describe('public catalog share handler', () => {
     expect(response.headers.get('location')).toBe(`https://rivastock.vercel.app/catalogo/bazar-lucia/${PRODUCT_ID}`);
   });
 
-  it('uses the neutral welcome message and catalog image when no configured tagline or logo exists', async () => {
+  it('uses the default share-card description and catalog image when no custom card is configured', async () => {
     const fetcher = makeFetch({ configRows: [{ ...configRow, tagline: null, welcome_message: 'Encontrá lo que buscás.', banner_url: `${SUPABASE_URL}/storage/v1/object/public/assets/banner.webp` }] });
     const handler = createShareHandler({ supabaseUrl: SUPABASE_URL, publishableKey: 'sb_publishable_test', fetcher });
     const response = await handler(new Request('https://project.supabase.co/functions/v1/share?slug=rivatech-2&canonical=catalogo', { headers: forwardedHost }));
     const html = await response.text();
 
-    expect(html).toContain('og:description" content="Encontrá lo que buscás."');
+    expect(html).toContain('og:description" content="Tecnología, perfumes y más. Mirá los productos, consultá precios y hacé tu pedido por WhatsApp."');
     expect(html).toContain(`og:image" content="${SUPABASE_URL}/storage/v1/object/public/assets/banner.webp`);
     expect(html).toContain('og:url" content="https://rivastock.vercel.app/catalogo/rivatech-2"');
   });

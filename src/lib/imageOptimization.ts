@@ -227,6 +227,45 @@ export async function optimizeCatalogCover(file: File, maxBytes = 300_000): Prom
   }
 }
 
+/** Crops a selected image to the wide format used by WhatsApp and social previews. */
+export async function optimizeCatalogShareCard(file: File, maxBytes = 300_000): Promise<File> {
+  if (!CONVERTIBLE_TYPES.has(file.type) || typeof createImageBitmap !== 'function') {
+    throw new Error('Elegí una imagen JPG, PNG o WebP que este navegador pueda abrir.');
+  }
+
+  let bitmap: ImageBitmap | undefined;
+  let canvas: HTMLCanvasElement | undefined;
+  try {
+    bitmap = await createImageBitmap(file);
+    const targetWidth = 1200;
+    const targetHeight = 630;
+    const targetRatio = targetWidth / targetHeight;
+    const sourceRatio = bitmap.width / bitmap.height;
+    const sourceWidth = sourceRatio > targetRatio ? bitmap.height * targetRatio : bitmap.width;
+    const sourceHeight = sourceRatio > targetRatio ? bitmap.height : bitmap.width / targetRatio;
+    const sourceX = (bitmap.width - sourceWidth) / 2;
+    const sourceY = (bitmap.height - sourceHeight) / 2;
+
+    canvas = document.createElement('canvas');
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('No se pudo preparar la imagen para compartir.');
+    context.drawImage(bitmap, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, targetWidth, targetHeight);
+
+    for (const quality of [0.84, 0.76, 0.68, 0.60, 0.52, 0.44]) {
+      const blob = await encodeCanvasAsWebP(canvas, context, quality);
+      if (blob?.type === 'image/webp' && blob.size <= maxBytes) {
+        return new File([blob], 'catalogo-para-compartir.webp', { type: 'image/webp', lastModified: Date.now() });
+      }
+    }
+    throw new Error('La imagen no se pudo comprimir lo suficiente. Elegí una foto más simple.');
+  } finally {
+    bitmap?.close();
+    if (canvas) { canvas.width = 0; canvas.height = 0; }
+  }
+}
+
 export async function optimizeSupplierCatalogPhoto(file: File, maxEdge = 400, maxBytes = 60_000): Promise<File> {
   if (!CONVERTIBLE_TYPES.has(file.type) || typeof createImageBitmap !== 'function') {
     throw new Error('Este navegador no puede preparar la foto WebP del proveedor.');

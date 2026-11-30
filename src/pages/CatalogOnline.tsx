@@ -4,7 +4,7 @@ import { useAuth } from '../AuthContext';
 import { useBusinessPlan } from '../hooks/useBusinessPlan';
 import { db, uploadToStorage } from '../lib/db';
 import { filterOwnInventoryProducts } from '../lib/ownInventory';
-import { optimizeCatalogCover, optimizeUploadImage } from '../lib/imageOptimization';
+import { optimizeCatalogCover, optimizeCatalogShareCard, optimizeUploadImage } from '../lib/imageOptimization';
 import { normalizeCatalogSlug } from '../lib/catalogSlug';
 import type { CatalogConfig, Category, Product } from '../types';
 import CatalogCustomizer from '../components/settings/CatalogCustomizer';
@@ -90,6 +90,7 @@ export default function CatalogOnline() {
   }, [upload]);
   const uploadCover = useCallback((file: File) => upload(file, 'catalog-cover', optimizeCatalogCover, 300_000), [upload]);
   const uploadCategoryPhoto = useCallback((file: File) => upload(file, 'catalog-category', optimizeCatalogCover, 300_000), [upload]);
+  const uploadShareImage = useCallback((file: File) => upload(file, 'catalog-share', optimizeCatalogShareCard, 300_000), [upload]);
 
   if (loading || planLoading) return <div role="status" className="flex min-h-72 items-center justify-center gap-3 text-slate-600 dark:text-slate-300"><LoaderCircle className="animate-spin" size={20}/>Cargando Catálogo online…</div>;
   if (error) return <section role="alert" className="mx-auto max-w-3xl rounded-2xl border border-rose-200 bg-rose-50 p-5 text-rose-900 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-100"><div className="flex items-start gap-3"><AlertCircle size={20} className="mt-0.5 shrink-0"/><div><h1 className="font-bold">No se pudo abrir Catálogo online</h1><p className="mt-1 text-sm">{error}</p></div></div></section>;
@@ -110,6 +111,7 @@ export default function CatalogOnline() {
         onUploadCover={uploadCover}
         onUploadLogo={uploadLogo}
         onUploadCategoryPhoto={uploadCategoryPhoto}
+        onUploadShareImage={uploadShareImage}
       />
     </fieldset>
   </main>;
