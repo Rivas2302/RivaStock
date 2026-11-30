@@ -1,6 +1,7 @@
 import { usePagination } from '../hooks/usePagination';
 import Pagination from '../components/Pagination';
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import { usePermission } from '../hooks/usePermission';
 import { db } from '../lib/db';
@@ -461,7 +462,14 @@ export default function Reports() {
             Métricas clave de tus ventas en el período seleccionado
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/reportes/catalogo"
+            className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-semibold rounded-xl border border-slate-200 dark:border-slate-700 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
+          >
+            <BarChart3 size={18} />
+            Catálogo
+          </Link>
           <button
             onClick={handleExportExcel}
             disabled={!report || exporting !== null}

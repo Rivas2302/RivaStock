@@ -4,6 +4,7 @@ import type {
   PublicResellerCatalog,
   PublicResellerSupplierRound,
 } from '../types';
+import { getCatalogOrderAnalyticsContext } from './catalogAnalytics';
 import { supabase } from './supabase';
 import { shouldNotifyPublicOrderOwner } from './publicCatalogNotification';
 
@@ -117,13 +118,20 @@ export async function createPublicResellerSupplierRoundOrder(input: {
   closesAt: string;
   items: Array<{ productName: string; quantity: number; price: number; availability?: string | null }>;
 }> {
-  const { data, error } = await supabase.rpc('create_public_reseller_supplier_round_order', {
+  const roundOrderPayload = {
     p_slug: input.slug,
     p_access_code: input.accessCode,
     p_round_id: input.roundId,
     p_customer: input.customer,
     p_items: input.items,
+  };
+  let { data, error } = await supabase.rpc('create_public_reseller_supplier_round_order_with_analytics', {
+    ...roundOrderPayload,
+    ...getCatalogOrderAnalyticsContext(),
   });
+  if (error?.code === 'PGRST202' || error?.code === '42883') {
+    ({ data, error } = await supabase.rpc('create_public_reseller_supplier_round_order', roundOrderPayload));
+  }
   if (error) throw new Error(error.message);
   const result = data as {
     id: string; orderCode: string; total: number; closesAt: string;
@@ -162,13 +170,20 @@ export async function createPublicCatalogOrder(input: PublicOrderInput): Promise
   channel: CatalogChannel;
   items: Array<{ productName: string; quantity: number; price: number; availability?: string | null }>;
 }> {
-  const { data, error } = await supabase.rpc('create_public_catalog_order', {
+  const orderPayload = {
     p_slug: input.slug,
     p_channel: input.channel,
     p_access_code: input.accessCode ?? '',
     p_customer: input.customer,
     p_items: input.items,
+  };
+  let { data, error } = await supabase.rpc('create_public_catalog_order_with_analytics', {
+    ...orderPayload,
+    ...getCatalogOrderAnalyticsContext(),
   });
+  if (error?.code === 'PGRST202' || error?.code === '42883') {
+    ({ data, error } = await supabase.rpc('create_public_catalog_order', orderPayload));
+  }
   if (error) throw new Error(error.message);
   const result = data as {
     id: string; orderCode: string; total: number; channel: CatalogChannel;

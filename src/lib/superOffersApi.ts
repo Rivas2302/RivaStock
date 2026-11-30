@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { getCatalogOrderAnalyticsContext } from './catalogAnalytics';
 import type { SuperOfferNoticeColor, SuperOfferShippingMode } from './superOffers';
 
 export interface PublicSuperOfferBatch {
@@ -149,12 +150,19 @@ export async function createPublicSuperOfferOrder(input: {
   total: number;
   items: Array<{ productId: string; productName: string; quantity: number; price: number }>;
 }> {
-  const { data, error } = await supabase.rpc('create_public_super_offer_order', {
+  const orderPayload = {
     p_slug: input.slug,
     p_batch_id: input.batchId,
     p_customer: input.customer,
     p_items: input.items,
+  };
+  let { data, error } = await supabase.rpc('create_public_super_offer_order_with_analytics', {
+    ...orderPayload,
+    ...getCatalogOrderAnalyticsContext(),
   });
+  if (error?.code === 'PGRST202' || error?.code === '42883') {
+    ({ data, error } = await supabase.rpc('create_public_super_offer_order', orderPayload));
+  }
   if (error) throw new Error(error.message);
   const result = data as {
     id: string; orderCode: string; subtotal: number; shippingAmount: number; total: number;
