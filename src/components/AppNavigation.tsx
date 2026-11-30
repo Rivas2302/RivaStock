@@ -34,7 +34,7 @@ const NAV_ITEMS: NavItem[] = [
   { name: 'Clientes', path: '/clientes', icon: Users, module: 'clientes', businessModule: 'customers' },
   { name: 'Proveedores', path: '/proveedores', icon: Building2, module: 'proveedores', businessModule: 'suppliers' },
   { name: 'Revendedores', path: '/revendedores', icon: Users, module: 'stock', businessModule: 'resellers' },
-  { name: 'Súper ofertas', path: '/revendedores/ofertas', icon: Tag, module: 'stock', businessModule: 'resellers' },
+  { name: 'Súper ofertas', path: '/super-ofertas', icon: Tag, module: 'stock', businessModule: 'resellers' },
   { name: 'Compras a proveedores', path: '/compras', icon: Truck, module: 'proveedores', businessModule: 'supplierOrders' },
   { name: 'Ingresos de mercadería', path: '/ingresos', icon: ArrowDownCircle, module: 'ingresos', businessModule: 'intake' },
   { name: 'Flujo de Caja', path: '/caja', icon: Wallet, module: 'caja', businessModule: 'cash' },

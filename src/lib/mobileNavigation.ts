@@ -38,7 +38,7 @@ export const NAVIGATION_GROUPS = [
   { label: 'Dinero', paths: ['/caja', '/reportes', '/calculadora'] },
   { label: 'Herramientas', paths: ['/trazabilidad', '/config'] },
   { label: 'Administración', paths: ['/plataforma'] },
-  { label: 'Súper ofertas', paths: ['/revendedores/ofertas'] },
+  { label: 'Súper ofertas', paths: ['/super-ofertas'] },
   ADVANCED_TOOLS_NAVIGATION_GROUP,
 ] as const;
 
@@ -50,7 +50,7 @@ export const DESKTOP_NAVIGATION_GROUPS = [
   NAVIGATION_GROUPS[3],
   NAVIGATION_GROUPS[4],
   NAVIGATION_GROUPS[5],
-  { label: 'Súper ofertas', paths: ['/revendedores/ofertas'] },
+  { label: 'Súper ofertas', paths: ['/super-ofertas'] },
   ADVANCED_TOOLS_NAVIGATION_GROUP,
 ] as const;
 

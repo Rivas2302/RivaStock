@@ -171,7 +171,8 @@ export default function Stock() {
   const canDelete = usePermission('stock', 'delete');
   const location = useLocation();
   const navigate = useNavigate();
-  const isResellersRoute = location.pathname.startsWith('/revendedores');
+  const isSuperOffersRoute = location.pathname === '/super-ofertas';
+  const isResellerWorkspaceRoute = location.pathname.startsWith('/revendedores') || isSuperOffersRoute;
   const isMobile = useIsMobile();
   useEffect(() => {
     if (!isMobile) return;
@@ -385,7 +386,7 @@ export default function Stock() {
         holdingsEnabled ? Promise.resolve([]) : getRecentRestockSales(user.uid),
         holdingsEnabled ? getInventoryHoldings(user.uid) : Promise.resolve([]),
       ]);
-      setProducts(isResellersRoute ? nextProducts : filterOwnInventoryProducts(nextProducts));
+      setProducts(isResellerWorkspaceRoute ? nextProducts : filterOwnInventoryProducts(nextProducts));
       setCategories(nextCategories);
       setPriceRanges(nextPriceRanges);
       setSales(nextSales);
@@ -415,7 +416,7 @@ export default function Stock() {
           holdingsEnabled ? getInventoryHoldings(user.uid) : Promise.resolve([]),
         ]);
         if (cancelled) return;
-        setProducts(isResellersRoute ? nextProducts : filterOwnInventoryProducts(nextProducts));
+        setProducts(isResellerWorkspaceRoute ? nextProducts : filterOwnInventoryProducts(nextProducts));
         setCategories(nextCategories);
         setPriceRanges(nextPriceRanges);
         setSales(nextSales);
@@ -428,7 +429,7 @@ export default function Stock() {
       }
     })();
     return () => { cancelled = true; };
-  }, [user, refetchToken, holdingsEnabled, inventoryAccessError, isResellersRoute]);
+  }, [user, refetchToken, holdingsEnabled, inventoryAccessError, isResellerWorkspaceRoute]);
 
   useEffect(() => {
     if (editingProduct || formData.inventoryOwnerId || !primaryOwner) return;
@@ -1153,12 +1154,12 @@ export default function Stock() {
       {desktopProductId && <Suspense fallback={null}>
         <DesktopProductEditorRoute key={desktopProductId} productId={desktopProductId} products={products} loading={loading} onEditProduct={openProductEditor} />
       </Suspense>}
-      {isMobile && !isResellersRoute && (
+      {isMobile && !isResellerWorkspaceRoute && (
         <button type="button" onClick={() => void loadMovementHistory()} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-100 lg:hidden">
           <Clock3 size={17} /> Ver productos sin movimiento
         </button>
       )}
-      {isMobile && !isResellersRoute && <Suspense fallback={<div role="status" className="min-h-[60dvh] animate-pulse rounded-2xl bg-[var(--surface-muted)] lg:hidden" />}>
+      {isMobile && !isResellerWorkspaceRoute && <Suspense fallback={<div role="status" className="min-h-[60dvh] animate-pulse rounded-2xl bg-[var(--surface-muted)] lg:hidden" />}>
         <MobileStockEntry
           data={[
             ownerVisibleProducts, visibleHoldingsByProduct, inventoryOwners, inventoryOwnersById, operableInventoryOwnerIds,
@@ -1219,7 +1220,7 @@ export default function Stock() {
           onBeforeCameraOpen={prepareMobileProductDraftForCamera}
         />
       </Suspense>}
-      {!isResellersRoute && <>
+      {!isResellerWorkspaceRoute && <>
       <div className="hidden flex-col justify-between gap-4 md:flex-row md:items-center lg:flex">
         <div>
           <h2 className="page-heading text-3xl font-bold text-slate-900 dark:text-white">Gestión de Stock</h2>
@@ -1285,15 +1286,15 @@ export default function Stock() {
       )}
       </>}
 
-      {user && (isResellersRoute || resellerPriceListOpen) && (
+      {user && (isResellerWorkspaceRoute || resellerPriceListOpen) && (
         <DeferredMount active><Suspense fallback={<p role="status">Cargando Revendedores…</p>}>
         <ResellerPriceListModal
-          isOpen={isResellersRoute || resellerPriceListOpen}
-          displayMode={isResellersRoute ? 'page' : 'modal'}
+          isOpen={isResellerWorkspaceRoute || resellerPriceListOpen}
+          displayMode={isResellerWorkspaceRoute ? 'page' : 'modal'}
           publicCatalogUrl={user.catalogSlug ? getCatalogShareUrl(window.location.origin, user.catalogSlug) : undefined}
           onClose={() => {
             setResellerPriceListOpen(false);
-            if (isResellersRoute) navigate('/stock');
+            if (isResellerWorkspaceRoute) navigate('/stock');
           }}
           ownerUid={user.uid}
           products={products}
@@ -1347,7 +1348,7 @@ export default function Stock() {
         </Suspense></DeferredMount>
       )}
 
-      {!isResellersRoute && <>
+      {!isResellerWorkspaceRoute && <>
 
       <Modal
         isOpen={slowMovementOpen}

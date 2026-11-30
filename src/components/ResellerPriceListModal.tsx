@@ -114,7 +114,7 @@ function ResellerPortal({ children }: { children: React.ReactNode }) {
 }
 
 type ResellerPageTab = 'summary' | 'prices' | 'providers' | 'orders' | 'super-offers' | 'settings';
-const RESELLER_PAGE_TABS: readonly ResellerPageTab[] = ['summary', 'prices', 'providers', 'orders', 'super-offers', 'settings'];
+const RESELLER_PAGE_TABS: readonly ResellerPageTab[] = ['summary', 'prices', 'providers', 'orders', 'settings'];
 
 interface ResellerPriceListModalProps {
   isOpen: boolean;
@@ -387,7 +387,7 @@ export default function ResellerPriceListModal({
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const [pageTab, setPageTab] = useState<ResellerPageTab>(() => {
-    if (location.pathname === '/revendedores/ofertas') return 'super-offers';
+    if (location.pathname === '/super-ofertas') return 'super-offers';
     const requestedTab = searchParams.get('tab');
     return RESELLER_PAGE_TABS.includes(requestedTab as ResellerPageTab) ? requestedTab as ResellerPageTab : 'summary';
   });
@@ -738,7 +738,11 @@ export default function ResellerPriceListModal({
   }, [canWrite, isOpen, ownerUid]);
 
   useEffect(() => {
-    if (displayMode === 'page' && location.pathname === '/revendedores/ofertas') setPageTab('super-offers');
+    if (displayMode !== 'page') return;
+    setPageTab(current => {
+      if (location.pathname === '/super-ofertas') return 'super-offers';
+      return current === 'super-offers' ? 'summary' : current;
+    });
   }, [displayMode, location.pathname]);
 
   useEffect(() => {
@@ -2632,13 +2636,13 @@ export default function ResellerPriceListModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Lista de precios para revendedores"
+      title={displayMode === 'page' && pageTab === 'super-offers' ? 'Súper ofertas' : 'Lista de precios para revendedores'}
       inline={displayMode === 'page'}
       className={displayMode === 'page'
         ? 'reseller-module-page w-full min-w-0 text-[var(--ink)]'
         : 'h-[100dvh] max-h-[100dvh] w-full max-w-6xl rounded-none sm:h-[calc(100dvh_-_2rem)] sm:max-h-[calc(100dvh_-_2rem)] sm:w-[calc(100%_-_2rem)] sm:rounded-2xl'}
     >
-      {displayMode === 'page' && <>
+      {displayMode === 'page' && pageTab !== 'super-offers' && <>
         <header className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-[var(--ink)] sm:text-3xl">Revendedores</h1>
@@ -2655,7 +2659,6 @@ export default function ResellerPriceListModal({
             ['prices', 'Lista de precios'],
             ['providers', 'Proveedores'],
             ['orders', 'Encargos'],
-            ['super-offers', 'Súper ofertas'],
             ['settings', 'Ajustes'],
           ] as const).map(([tab, label]) => <button key={tab} type="button" role="tab" aria-selected={pageTab === tab} onClick={() => setPageTab(tab)} className={cn('min-h-11 shrink-0 whitespace-nowrap rounded-t-lg border-b-2 px-3 text-sm font-semibold transition-colors', pageTab === tab ? 'border-[var(--accent)] text-[var(--accent-text)]' : 'border-transparent text-[var(--ink-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]')}>
             {label}
