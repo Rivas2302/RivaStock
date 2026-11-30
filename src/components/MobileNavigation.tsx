@@ -5,13 +5,14 @@ import { LogOut, Plus, Search, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { matchesMobileNavigationSearch } from '../lib/mobileNavigation';
+import { isAdvancedToolPath, matchesMobileNavigationSearch } from '../lib/mobileNavigation';
 import './MobileNavigation.css';
 
 interface NavigationItem {
   name: string;
   path: string;
   icon: LucideIcon;
+  searchTerms?: string[];
 }
 
 interface NavigationGroup {
@@ -40,7 +41,9 @@ interface MobileNavigationProps {
 }
 
 function isActive(path: string, pathname: string) {
-  return path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`);
+  if (path === '/') return pathname === '/';
+  if (path === '/herramientas-avanzadas') return isAdvancedToolPath(pathname);
+  return pathname === path || pathname.startsWith(`${path}/`);
 }
 
 export default function MobileNavigation({ primaryItems, navItems, navGroups, quickActions, pathname, onLogout, loggingOut, displayName, displayInitial, roleLabel, unreadOrderCount = 0 }: MobileNavigationProps) {
@@ -122,7 +125,7 @@ export default function MobileNavigation({ primaryItems, navItems, navGroups, qu
             </section>}
             <nav aria-label="Ir a">
             {navGroups.map(group => {
-              const visibleItems = group.items.filter(item => matchesMobileNavigationSearch(item.name, search));
+              const visibleItems = group.items.filter(item => matchesMobileNavigationSearch([item.name, ...(item.searchTerms ?? [])].join(' '), search));
               return visibleItems.length > 0 && <section key={group.label} aria-label={group.label} className="mb-5">
               <h3 className="mb-2 px-1 text-xs font-bold uppercase tracking-wide text-[var(--ink-muted)]">{group.label}</h3>
               <div className="grid grid-cols-4 gap-2">

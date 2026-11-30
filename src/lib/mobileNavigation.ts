@@ -9,6 +9,7 @@ export interface NavigationEntry {
   businessModule?: BusinessModuleKey;
   ownerOnly?: boolean;
   desktopOnly?: boolean;
+  searchTerms?: string[];
 }
 
 export interface NavigationPermissionState {
@@ -18,14 +19,27 @@ export interface NavigationPermissionState {
   isOwner: boolean;
 }
 
+export const ADVANCED_TOOL_ITEMS: NavigationEntry[] = [
+  { name: 'Conocimientos', path: '/ia/conocimientos', module: null, businessModule: 'knowledge', ownerOnly: true },
+  { name: 'Automatizaciones', path: '/automatizaciones', module: 'stock', businessModule: 'automation' },
+  { name: 'Asistente IA', path: '/ia', module: null, businessModule: 'ai', ownerOnly: true },
+];
+
+export function isAdvancedToolPath(pathname: string): boolean {
+  return ADVANCED_TOOL_ITEMS.some(item => pathname === item.path || pathname.startsWith(`${item.path}/`));
+}
+
+const ADVANCED_TOOLS_NAVIGATION_GROUP = { label: 'Más herramientas', paths: ['/herramientas-avanzadas'] } as const;
+
 export const NAVIGATION_GROUPS = [
   { label: 'Vender', paths: ['/ventas', '/presupuestos', '/pedidos', '/consulta-rapida'] },
   { label: 'Productos', paths: ['/stock', '/catalogo-online', '/ingresos', '/fotos'] },
   { label: 'Clientes y proveedores', paths: ['/clientes', '/proveedores', '/revendedores', '/compras'] },
   { label: 'Dinero', paths: ['/caja', '/reportes', '/calculadora'] },
-  { label: 'Herramientas', paths: ['/ia', '/ia/conocimientos', '/automatizaciones', '/trazabilidad', '/config'] },
+  { label: 'Herramientas', paths: ['/trazabilidad', '/config'] },
   { label: 'Administración', paths: ['/plataforma'] },
   { label: 'Súper ofertas', paths: ['/revendedores/ofertas'] },
+  ADVANCED_TOOLS_NAVIGATION_GROUP,
 ] as const;
 
 export const DESKTOP_NAVIGATION_GROUPS = [
@@ -37,6 +51,7 @@ export const DESKTOP_NAVIGATION_GROUPS = [
   NAVIGATION_GROUPS[4],
   NAVIGATION_GROUPS[5],
   { label: 'Súper ofertas', paths: ['/revendedores/ofertas'] },
+  ADVANCED_TOOLS_NAVIGATION_GROUP,
 ] as const;
 
 export const QUICK_ACTIONS: Array<{ label: string; description: string; path: string; module: ModuleKey; businessModule: BusinessModuleKey; write?: boolean }> = [

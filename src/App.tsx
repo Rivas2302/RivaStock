@@ -42,6 +42,7 @@ const QuickPrice = lazyWithRetry('src/pages/QuickPrice.tsx', () => import('./pag
 const ProductPhotos = lazyWithRetry('src/pages/ProductPhotosRoute.tsx', () => import('./pages/ProductPhotosRoute'));
 const AIHub = lazyWithRetry('src/pages/AIHub.tsx', () => import('./pages/AIHub'));
 const Knowledge = lazyWithRetry('src/pages/Knowledge.tsx', () => import('./pages/Knowledge'));
+const AdvancedTools = lazyWithRetry('src/pages/AdvancedTools.tsx', () => import('./pages/AdvancedTools'));
 const PlatformAdmin = lazyWithRetry('src/pages/PlatformAdmin.tsx', () => import('./pages/PlatformAdmin'));
 const Welcome = lazyWithRetry('src/pages/Welcome.tsx', () => import('./pages/Welcome'));
 
@@ -147,6 +148,7 @@ function AppRoutes() {
           <Route path="calculadora" element={withSuspense(<RequireBusinessModule module="calculator"><Calculator /></RequireBusinessModule>)} />
           <Route path="config" element={withSuspense(<RequirePermission module="config"><Settings /></RequirePermission>)} />
           <Route path="catalogo-online" element={withSuspense(<RequirePermission module="config"><CatalogOnline /></RequirePermission>)} />
+          <Route path="herramientas-avanzadas" element={withSuspense(<AdvancedTools />)} />
           <Route path="automatizaciones" element={withSuspense(<RequireBusinessModule module="automation"><RequirePermission module="stock"><Automations /></RequirePermission></RequireBusinessModule>)} />
           <Route path="ia/conocimientos/*" element={withSuspense(<RequireBusinessModule module="knowledge"><OwnerRoute><Knowledge /></OwnerRoute></RequireBusinessModule>)} />
           <Route path="ia" element={withSuspense(<RequireBusinessModule module="ai"><OwnerRoute><AIHub /></OwnerRoute></RequireBusinessModule>)} />
