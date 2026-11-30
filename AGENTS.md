@@ -108,10 +108,13 @@ Cada negocio debe mantener aislados su vínculo, sus datos y su biblioteca. El o
 ## Estado de analítica del catálogo
 
 - `/reportes/catalogo` reúne visitas, sesiones aproximadas, interacción, conversión, canales, fuentes, productos, dispositivos, horarios y tendencias; ofrece gráficos isométricos 3D y exportación CSV. El catálogo de eventos en base de datos permite añadir nuevas métricas sin alterar el contrato del panel.
-- La instrumentación registra vistas, búsqueda sin almacenar el texto, filtros, productos, compartir, carrito e inicio de checkout. Las tres rutas de pedido conservan el RPC anterior como respaldo hasta instalar la migración.
-- La migración `20261130144254_catalog_analytics` y el ajuste de permisos `20261130144607_catalog_analytics_acl_fix` se aplicaron únicamente en `RivaStock_Staging_AI`. Tablas nuevas con RLS sin permisos directos; RPC público limitado a eventos permitidos y RPC de reportes solo para `authenticated`. Producción no fue modificada.
+- La instrumentación registra vistas, búsqueda sin almacenar el texto, filtros, productos, compartir, carrito e inicio de checkout. Las tres rutas de pedido usan RPC con analítica y conservan el RPC anterior como respaldo ante migración ausente.
+- El 30/11/2026 se desplegó a `main` el commit `63b50c45eca10b9cb926666c85d7143cc6cef940`; Vercel reportó éxito. `/reportes/catalogo` está disponible en `rivastock.vercel.app/reportes/catalogo`, enlazado desde Reportes → Catálogo.
+- La migración se aplicó en staging y producción. Staging registró `20261130144254` (`catalog_analytics`) y `20261130144607` (`catalog_analytics_acl_fix`); producción registró `20261130171353` y `20261130171403`. Las historias de migración difieren entre entornos; resolver esta diferencia antes de intentar sincronizarlas con Supabase CLI.
+- Las tablas nuevas tienen RLS y no conceden lectura directa. El RPC público valida eventos permitidos; las funciones internas de pedidos no se pueden ejecutar desde `anon` ni `authenticated`; el RPC de reportes solo se ejecuta como `authenticated` y valida `ventas.read`.
+- No se guardan IP, búsquedas escritas ni datos personales del comprador. La sesión usa un hash efímero; la atribución se limita a host de referencia y UTM. El histórico no se reconstruye: el seguimiento empieza al habilitar la migración en cada entorno.
+- El propietario autorizó el despliegue en producción sin validación E2E en staging. Compilación y lint pasaron; se comprobó esquema y ACL en producción y la pantalla real carga sin error. No se creó un pedido de prueba; falta validar pedidos de extremo a extremo en staging antes de hacer esa prueba en producción.
 - No se guardan IP, búsquedas escritas ni datos personales del comprador. La sesión usa un hash efímero; atribución limitada a host de referencia y UTM.
-- El staging aún no tiene cuenta de prueba, catálogo ni pedidos. Falta validar los permisos del panel y confirmar visitas y pedidos de extremo a extremo antes de producción. El histórico comienza al instalar la migración y no se reconstruye.
 
 ## Puntos de entrada útiles
 
