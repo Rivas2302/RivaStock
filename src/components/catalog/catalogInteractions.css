@@ -1,12 +1,3 @@
-@keyframes catalog-cart-pop {
-  0% { transform: scale(1); }
-  38% { transform: scale(1.3) rotate(-8deg); }
-  72% { transform: scale(.92) rotate(5deg); }
-  100% { transform: scale(1); }
-}
-
-.catalog-cart-pop { animation: catalog-cart-pop 460ms ease-out; }
-
 @keyframes catalog-hero-letter-reveal {
   from { opacity: 0; transform: translate3d(0, .35em, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
@@ -69,13 +60,6 @@
   transition: opacity 360ms ease var(--catalog-reveal-delay, 0ms), transform 360ms cubic-bezier(.2,.75,.25,1) var(--catalog-reveal-delay, 0ms);
 }
 
-@keyframes catalog-cart-badge-pop {
-  0% { transform: scale(.72); }
-  60% { transform: scale(1.18); }
-  100% { transform: scale(1); }
-}
-
-.catalog-cart-badge { animation: catalog-cart-badge-pop 420ms cubic-bezier(.2,.8,.2,1); }
 .catalog-cart-fly-dot {
   position: fixed;
   top: 0;
@@ -107,10 +91,8 @@
   .public-catalog *,
   .public-catalog *::before,
   .public-catalog *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: 80ms !important; }
-  .catalog-cart-pop,
   .catalog-hero-letter,
   .catalog-welcome-card::after,
-  .catalog-cart-badge,
   .catalog-cart-total-change,
   .catalog-cart-row { animation: none; }
   .catalog-channel-switch__indicator,

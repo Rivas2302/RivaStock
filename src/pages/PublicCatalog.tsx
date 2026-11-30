@@ -235,7 +235,6 @@ export default function PublicCatalog() {
   const [selectedProductForLightbox, setSelectedProductForLightbox] = useState<PublicCatalogProduct | null>(null);
   const [cartItemPendingRemoval, setCartItemPendingRemoval] = useState<PublicCatalogProduct | null>(null);
   const [cartToastVisible, setCartToastVisible] = useState(false);
-  const [cartAnimationKey, setCartAnimationKey] = useState(0);
   const [lightboxImageIndex, setLightboxImageIndex] = useState(0);
   const [detailQuantity, setDetailQuantity] = useState(1);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -705,7 +704,6 @@ useEffect(() => {
     });
     if (source) animateCartFlight(source);
     setCartToastVisible(true);
-    setCartAnimationKey(key => key + 1);
     if (cartToastTimerRef.current !== null) window.clearTimeout(cartToastTimerRef.current);
     cartToastTimerRef.current = window.setTimeout(() => setCartToastVisible(false), 3200);
   };
@@ -1647,15 +1645,13 @@ if (loading) {
                 darkMode ? "bg-white/5 hover:bg-white/10" : "bg-slate-100 hover:bg-slate-200"
               )}
             >
-              <ShoppingBag key={cartAnimationKey} size={20} className={cn(
+              <ShoppingBag size={20} className={cn(
                 "transition-transform group-hover:scale-110",
                 darkMode ? "text-white" : "text-slate-700",
-                cartAnimationKey > 0 && 'catalog-cart-pop',
               )} />
               {cart.length > 0 && (
                 <span 
-                  key={cartAnimationKey}
-                  className="catalog-cart-badge absolute -top-1 -right-1 text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow-lg"
+                  className="absolute -top-1 -right-1 text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow-lg"
                   style={{ backgroundColor: accentColor }}
                 >
                   {cartItemCount}
@@ -2179,9 +2175,9 @@ if (loading) {
           className="w-16 h-16 rounded-full text-white shadow-2xl flex items-center justify-center relative active:scale-95 transition-all"
           style={{ backgroundColor: accentColor, boxShadow: `0 20px 40px -5px ${accentColor}60` }}
         >
-          <ShoppingBag key={cartAnimationKey} size={28} className={cartAnimationKey ? 'catalog-cart-pop' : undefined} />
+          <ShoppingBag size={28} />
           {cart.length > 0 && (
-            <span key={cartAnimationKey} className="catalog-cart-badge absolute -top-1 -right-1 bg-white text-slate-900 text-xs font-black w-6 h-6 rounded-full flex items-center justify-center border-2 border-white shadow-sm">
+            <span className="absolute -top-1 -right-1 bg-white text-slate-900 text-xs font-black w-6 h-6 rounded-full flex items-center justify-center border-2 border-white shadow-sm">
                   {cartItemCount}
             </span>
           )}
