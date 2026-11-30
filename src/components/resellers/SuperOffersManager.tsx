@@ -153,6 +153,11 @@ export default function SuperOffersManager({ list, products, items, canWrite }: 
     return () => window.clearInterval(timer);
   }, [batch?.status, batch?.endsAt]);
 
+  useEffect(() => {
+    if (!previewOpen) return;
+    document.getElementById('super-offer-preview')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [previewOpen]);
+
   const resolvedEndDate = (): Date => {
     if (durationChoice === 'custom') return new Date(customEndsAt);
     const days = Number(durationChoice);
@@ -238,6 +243,19 @@ export default function SuperOffersManager({ list, products, items, canWrite }: 
     ? 'Cierre inminente'
     : [Math.floor(remainingMs / 86_400_000) ? `${Math.floor(remainingMs / 86_400_000)} d` : '', Math.floor((remainingMs % 86_400_000) / 3_600_000) ? `${Math.floor((remainingMs % 86_400_000) / 3_600_000)} h` : '', Math.max(1, Math.floor((remainingMs % 3_600_000) / 60_000)) ? `${Math.max(1, Math.floor((remainingMs % 3_600_000) / 60_000))} min` : '']
       .filter(Boolean).join(' ');
+  const previewPanel = previewOpen ? (
+    <section id="super-offer-preview" role="region" aria-label="Vista previa de Súper ofertas" className="relative scroll-mb-28 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-1)] p-5 text-[var(--ink)]">
+      <button type="button" aria-label="Cerrar vista previa" onClick={() => setPreviewOpen(false)} className="absolute right-3 top-3 grid size-9 place-items-center rounded-full border border-[var(--line)]"><X size={17}/></button>
+      <div className={`rounded-2xl p-5 text-white ${noticeColors.find(([value]) => value === noticeColor)?.[2]}`}>
+        <span className="inline-flex items-center gap-2 rounded-full bg-emerald-400/20 px-3 py-1 text-xs font-bold"><span className="size-2 rounded-full bg-emerald-300"/>TANDA ABIERTA</span>
+        <Sparkles className="float-right"/>
+        <h3 className="mt-3 text-2xl font-black">SÚPER OFERTAS</h3>
+        <p className="mt-1">{showComparePrice ? `Hasta ${Math.max(0, samplePrice?.discountPercent ?? 0)} % menos. Pedí uno o dos productos antes de que cierre.` : 'Precios especiales por pocos días. Pedí antes de que cierre.'}</p>
+        <p className="mt-4 rounded-xl bg-black px-4 py-3 text-center font-bold">Cierra {resolvedEndDate().toLocaleString('es-AR')}</p>
+      </div>
+      <p className="mt-3 text-sm">Envío {shippingMode === 'fixed' ? `${formatCurrency(shippingValue)} por pedido` : `${shippingValue}% del subtotal`}, lleves 1 o varios productos.</p>
+    </section>
+  ) : null;
 
   if (ownerStateLoading) return <section aria-label="Súper ofertas" className="rounded-2xl border border-[var(--line)] bg-[var(--surface-1)] p-4 text-sm text-[var(--ink-muted)]"><p role="status">Cargando Súper ofertas…</p></section>;
   if (ownerStateError) return <section aria-label="Súper ofertas" className="space-y-3 rounded-2xl border border-rose-300 bg-rose-50 p-4 dark:border-rose-900 dark:bg-rose-950/30"><p role="alert" className="text-sm text-rose-900 dark:text-rose-100">{ownerStateError}</p><button type="button" onClick={retryOwnerStateLoad} className="min-h-10 rounded-lg border border-rose-400 px-3 text-sm font-semibold text-rose-950 dark:border-rose-800 dark:text-rose-100">Reintentar</button></section>;
@@ -254,13 +272,14 @@ export default function SuperOffersManager({ list, products, items, canWrite }: 
     {batch?.status === 'open' && <section className="flex flex-col gap-4 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/25 dark:text-emerald-100 sm:flex-row sm:items-center sm:justify-between">
       <div><p className="font-bold">Tanda abierta</p><p className="mt-1 text-sm">Quedan {remainingText} · cierra {new Date(batch.endsAt).toLocaleString('es-AR')} · {batch.ordersCount} pedidos recibidos</p></div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => setPreviewOpen(value => !value)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-current/20 px-3 text-sm font-semibold"><Eye size={16}/>Vista previa</button>
+        <button type="button" aria-expanded={previewOpen} aria-controls="super-offer-preview" onClick={() => setPreviewOpen(value => !value)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-current/20 px-3 text-sm font-semibold"><Eye size={16}/>{previewOpen ? 'Cerrar vista previa' : 'Vista previa'}</button>
         <a href={activeLink} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-current/20 px-3 text-sm font-semibold">Abrir enlace</a>
         <button type="button" onClick={() => void copyLink()} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-current/20 px-3 text-sm font-semibold">{linkCopied ? <Check size={16}/> : <Copy size={16}/>}Copiar</button>
         {!editing && <button type="button" onClick={() => setEditing(true)} disabled={!canWrite || busy} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-current/20 px-3 text-sm font-semibold disabled:opacity-50">Editar</button>}
         <button type="button" onClick={() => void closeActiveBatch()} disabled={!canWrite || busy} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-rose-700 px-3 text-sm font-semibold text-white disabled:opacity-50">Cerrar ahora</button>
       </div>
     </section>}
+    {batch?.status === 'open' && !editing && previewPanel}
 
     {ownerState && (!ownerState.catalogEnabled || !ownerState.resellerEnabled) && <div role="status" className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/25 dark:text-amber-100">
       <p>Antes de abrir una tanda, publicá lo que falta:</p>
@@ -310,10 +329,11 @@ export default function SuperOffersManager({ list, products, items, canWrite }: 
         </section>
 
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setPreviewOpen(value => !value)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--line)] px-4 text-sm font-semibold text-[var(--ink)]"><Eye size={17}/>Vista previa</button>
+          <button type="button" aria-expanded={previewOpen} aria-controls="super-offer-preview" onClick={() => setPreviewOpen(value => !value)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--line)] px-4 text-sm font-semibold text-[var(--ink)]"><Eye size={17}/>{previewOpen ? 'Cerrar vista previa' : 'Vista previa'}</button>
           {batch?.status === 'open' && editing && <button type="button" onClick={retryOwnerStateLoad} disabled={busy} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--line)] px-4 text-sm font-semibold text-[var(--ink)]">Descartar cambios</button>}
           <button type="button" onClick={() => void persist(true)} disabled={!canWrite || busy || eligibleProducts.length === 0 || !ownerState?.catalogEnabled || !ownerState?.resellerEnabled} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-ink)] disabled:opacity-50">{busy ? <Loader2 className="animate-spin" size={17}/> : <Sparkles size={17} />}{batch?.status === 'open' ? 'Guardar cambios' : 'Abrir tanda'}</button>
         </div>
+        {previewPanel}
       </div>
 
       <section className="min-w-0 rounded-2xl border border-[var(--line)] bg-[var(--surface-1)] p-4" aria-label="Productos de Súper ofertas">
@@ -334,6 +354,5 @@ export default function SuperOffersManager({ list, products, items, canWrite }: 
       </section>
     </div>}
 
-    {previewOpen && <section role="region" aria-label="Vista previa de Súper ofertas" className="relative overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-1)] p-5 text-[var(--ink)]"><button type="button" aria-label="Cerrar vista previa" onClick={() => setPreviewOpen(false)} className="absolute right-3 top-3 grid size-9 place-items-center rounded-full border border-[var(--line)]"><X size={17}/></button><div className={`rounded-2xl p-5 text-white ${noticeColors.find(([value]) => value === noticeColor)?.[2]}`}><span className="inline-flex items-center gap-2 rounded-full bg-emerald-400/20 px-3 py-1 text-xs font-bold"><span className="size-2 rounded-full bg-emerald-300"/>TANDA ABIERTA</span><Sparkles className="float-right"/><h3 className="mt-3 text-2xl font-black">SÚPER OFERTAS</h3><p className="mt-1">{showComparePrice ? `Hasta ${Math.max(0, samplePrice?.discountPercent ?? 0)} % menos. Pedí uno o dos productos antes de que cierre.` : 'Precios especiales por pocos días. Pedí antes de que cierre.'}</p><p className="mt-4 rounded-xl bg-black px-4 py-3 text-center font-bold">Cierra {resolvedEndDate().toLocaleString('es-AR')}</p></div><p className="mt-3 text-sm">Envío {shippingMode === 'fixed' ? `${formatCurrency(shippingValue)} por pedido` : `${shippingValue}% del subtotal`}, lleves 1 o varios productos.</p></section>}
   </section>;
 }
