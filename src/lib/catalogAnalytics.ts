@@ -18,6 +18,13 @@ export type CatalogAnalyticsChannel = 'retail' | 'reseller';
 export type CatalogAnalyticsRange = 7 | 30 | 90 | 365;
 export type CatalogAnalyticsChannelFilter = 'all' | CatalogAnalyticsChannel;
 
+export function getCatalogAnalyticsCategoryId(selectedId: string): string | null {
+  const categoryId = selectedId.startsWith('owner:') ? selectedId.slice('owner:'.length) : selectedId;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(categoryId)
+    ? categoryId
+    : null;
+}
+
 export interface CatalogAnalyticsContext {
   sessionId: string;
   device: 'mobile' | 'tablet' | 'desktop' | 'unknown';
@@ -80,12 +87,33 @@ export interface CatalogAnalyticsSource {
 export interface CatalogAnalyticsProduct {
   productId: string;
   name: string;
+  category: string;
   views: number;
   opens: number;
   cartAdds: number;
+  whatsappClicks: number;
+  shares: number;
+  visitors: number;
   orders: number;
   units: number;
   orderValue: number;
+}
+
+export interface CatalogAnalyticsCategory {
+  categoryId: string | null;
+  name: string;
+  productViews: number;
+  productOpens: number;
+  filterSelections: number;
+  cartAdds: number;
+  whatsappClicks: number;
+  shares: number;
+  visitors: number;
+  orders: number;
+  orderSessions: number;
+  units: number;
+  orderValue: number;
+  products: number;
 }
 
 export interface CatalogAnalyticsData {
@@ -98,6 +126,7 @@ export interface CatalogAnalyticsData {
   eventTotals: CatalogAnalyticsEventTotal[];
   sources: CatalogAnalyticsSource[];
   devices: Array<{ device: string; visits: number }>;
+  categories: CatalogAnalyticsCategory[];
   products: CatalogAnalyticsProduct[];
   hours: Array<{ hour: number; visits: number }>;
   weekdays: Array<{ weekday: number; visits: number }>;
@@ -223,21 +252,25 @@ export async function trackCatalogEvent(input: {
   event: CatalogAnalyticsEvent;
   channel: CatalogAnalyticsChannel;
   productId?: string | null;
+  categoryId?: string | null;
+  categoryKey?: string | null;
 }): Promise<void> {
   if (typeof window === 'undefined' || !input.slug) return;
-  const dedupeKey = `${input.slug}:${input.event}:${input.channel}:${input.productId ?? ''}`;
+  const dedupeKey = `${input.slug}:${input.event}:${input.channel}:${input.productId ?? ''}:${input.categoryId ?? input.categoryKey ?? ''}`;
   const clientEventId = createClientEventId(dedupeKey);
   if (!clientEventId) return;
 
   const context = getCatalogAnalyticsContext();
   try {
-    await supabase.rpc('record_public_catalog_event', {
+    await supabase.rpc('record_public_catalog_event_v2', {
       p_slug: input.slug,
       p_client_event_id: clientEventId,
       p_session_id: context.sessionId,
       p_event_key: input.event,
       p_channel: input.channel,
       p_product_id: input.productId ?? null,
+      p_category_id: input.categoryId ?? null,
+      p_category_key: input.categoryKey ?? null,
       p_device: context.device,
       p_referrer_host: context.referrerHost,
       p_utm_source: context.utmSource,
@@ -254,13 +287,17 @@ export async function getCatalogAnalytics(
   to: string,
   channel: CatalogAnalyticsChannelFilter,
 ): Promise<CatalogAnalyticsData> {
-  const { data, error } = await supabase.rpc('get_catalog_analytics', {
-    p_from: from,
-    p_to: to,
-    p_channel: channel,
-  });
-  if (error) throw new Error(`[catalog analytics] ${error.message}`);
-  return data as unknown as CatalogAnalyticsData;
+  const parameters = { p_from: from, p_to: to, p_channel: channel };
+  const [analyticsResult, breakdownResult] = await Promise.all([
+    supabase.rpc('get_catalog_analytics', parameters),
+    supabase.rpc('get_catalog_analytics_breakdown', parameters),
+  ]);
+  if (analyticsResult.error) throw new Error(`[catalog analytics] ${analyticsResult.error.message}`);
+  if (breakdownResult.error) throw new Error(`[catalog analytics breakdown] ${breakdownResult.error.message}`);
+
+  const analytics = analyticsResult.data as unknown as Omit<CatalogAnalyticsData, 'categories'>;
+  const breakdown = breakdownResult.data as unknown as Pick<CatalogAnalyticsData, 'categories' | 'products'>;
+  return { ...analytics, ...breakdown };
 }
 
 export function getCatalogOrderAnalyticsContext(): Record<string, string | null> {

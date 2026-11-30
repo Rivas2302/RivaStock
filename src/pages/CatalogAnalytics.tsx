@@ -284,6 +284,7 @@ function IsometricBars({
 function makeInsight(data: CatalogAnalyticsData | null): { title: string; detail: string } {
   const summary = data?.summary ?? EMPTY_SUMMARY;
   const topProduct = data?.products[0];
+  const topCategory = data?.categories[0];
   if (!summary.visitors) {
     return {
       title: 'Compartí el enlace para empezar a medir',
@@ -302,6 +303,12 @@ function makeInsight(data: CatalogAnalyticsData | null): { title: string; detail
       detail: 'Probá destacarlo en una publicación y revisá su precio y disponibilidad para facilitar la consulta.',
     };
   }
+  if (topCategory && topCategory.productViews + topCategory.productOpens >= 3 && topCategory.orders === 0) {
+    return {
+      title: `“${topCategory.name}” es la categoría más explorada`,
+      detail: 'Revisá las fotos y los precios de esos productos, y destacá el que mejor represente la categoría en tus publicaciones.',
+    };
+  }
   if (summary.whatsappClicks > summary.orders && summary.whatsappClicks > 0) {
     return {
       title: 'WhatsApp genera más consultas que pedidos',
@@ -316,10 +323,11 @@ function makeInsight(data: CatalogAnalyticsData | null): { title: string; detail
 
 function downloadCsv(data: CatalogAnalyticsData): void {
   const rows: Array<Array<string | number>> = [
-    ['Sección', 'Fecha / origen / producto', 'Visitas', 'Vistas de producto', 'Agregados al carrito', 'Pedidos', 'Monto de pedidos'],
-    ...data.daily.map((row) => ['Día', row.date, row.visits, row.productViews, row.addToCart, row.orders, '']),
-    ...data.sources.map((row) => ['Origen', row.source, row.visits, '', '', row.orders, '']),
-    ...data.products.map((row) => ['Producto', row.name, row.views, row.opens, row.cartAdds, row.orders, row.orderValue]),
+    ['Sección', 'Fecha / origen / categoría / producto', 'Visitas o vistas', 'Aperturas / filtros', 'WhatsApp', 'Compartidos', 'Agregados al carrito', 'Pedidos', 'Monto de pedidos'],
+    ...data.daily.map((row) => ['Día', row.date, row.visits, row.productViews, '', '', row.addToCart, row.orders, '']),
+    ...data.sources.map((row) => ['Origen', row.source, row.visits, '', '', '', '', row.orders, '']),
+    ...data.categories.map((row) => ['Categoría', row.name, row.productViews + row.productOpens, row.filterSelections, row.whatsappClicks, row.shares, row.cartAdds, row.orders, row.orderValue]),
+    ...data.products.map((row) => ['Producto', `${row.name} (${row.category})`, row.views + row.opens, row.opens, row.whatsappClicks, row.shares, row.cartAdds, row.orders, row.orderValue]),
   ];
   const csv = `\uFEFF${rows.map((row) => row.map((value) => `"${String(value ?? '').replaceAll('"', '""')}"`).join(';')).join('\r\n')}`;
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -522,25 +530,74 @@ export default function CatalogAnalytics() {
 
           <section className="ca-section">
             <div className="ca-section-heading">
-              <div><h2>Productos que despiertan interés</h2><p>Vistas, agregados al carrito y pedidos por producto</p></div>
+              <div><h2>Categorías más exploradas</h2><p>Aperturas de productos y filtros elegidos por categoría</p></div>
+            </div>
+            {data.categories.length ? (
+              <>
+                <IsometricBars
+                  title="Interés por categoría"
+                  description="Comparación entre aperturas de productos y filtros elegidos"
+                  rows={data.categories.slice(0, 8).map((category) => ({
+                    label: category.name.length > 14 ? `${category.name.slice(0, 12)}…` : category.name,
+                    tooltip: category.name,
+                    explorations: category.productViews + category.productOpens,
+                    filters: category.filterSelections,
+                  }))}
+                  series={[
+                    { key: 'explorations', label: 'Productos explorados', color: 'primary' },
+                    { key: 'filters', label: 'Filtros elegidos', color: 'secondary' },
+                  ]}
+                />
+                <div className="ca-table-wrap">
+                  <table className="ca-table ca-category-table">
+                    <thead><tr><th>Categoría</th><th>Productos</th><th>Vistas</th><th>Filtros</th><th>Carrito</th><th>WhatsApp</th><th>Compartidos</th><th>Pedidos</th><th>Monto</th></tr></thead>
+                    <tbody>{data.categories.map((category) => (
+                      <tr key={category.categoryId ?? category.name}>
+                        <td>{category.name}</td>
+                        <td>{formatNumber(category.products)}</td>
+                        <td>
+                          {formatNumber(category.productViews + category.productOpens)}
+                          <small className="ca-table-detail">{formatNumber(category.productViews)} directas · {formatNumber(category.productOpens)} aperturas</small>
+                        </td>
+                        <td>{formatNumber(category.filterSelections)}</td>
+                        <td>{formatNumber(category.cartAdds)}</td>
+                        <td>{formatNumber(category.whatsappClicks)}</td>
+                        <td>{formatNumber(category.shares)}</td>
+                        <td>
+                          {formatNumber(category.orders)}
+                          <small className="ca-table-detail">{formatNumber(category.units)} unidades</small>
+                        </td>
+                        <td>{formatMoney(category.orderValue)}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              </>
+            ) : <p className="ca-empty-inline">El ranking aparece cuando alguien elige una categoría o abre alguno de sus productos.</p>}
+          </section>
+
+          <section className="ca-section">
+            <div className="ca-section-heading">
+              <div><h2>Productos más visitados</h2><p>Vistas directas, aperturas desde el catálogo y acciones por producto</p></div>
             </div>
             {data.products.length ? (
               <div className="ca-table-wrap">
-                <table className="ca-table">
-                  <thead><tr><th>Producto</th><th>Vistas</th><th>Carrito</th><th>Pedidos</th><th>Unidades</th><th>Monto pedido</th></tr></thead>
+                <table className="ca-table ca-product-table">
+                  <thead><tr><th>Producto</th><th>Vistas</th><th>WhatsApp</th><th>Compartidos</th><th>Carrito</th><th>Pedidos</th><th>Monto pedido</th></tr></thead>
                   <tbody>{data.products.map((product) => (
                     <tr key={product.productId}>
-                      <td>{product.name}</td>
-                      <td>{formatNumber(product.views + product.opens)}</td>
+                      <td><span className="ca-product-name">{product.name}</span><small className="ca-product-category">{product.category}</small></td>
+                      <td>{formatNumber(product.views + product.opens)}<small className="ca-table-detail">{formatNumber(product.views)} directas · {formatNumber(product.opens)} aperturas</small></td>
+                      <td>{formatNumber(product.whatsappClicks)}</td>
+                      <td>{formatNumber(product.shares)}</td>
                       <td>{formatNumber(product.cartAdds)}</td>
-                      <td>{formatNumber(product.orders)}</td>
-                      <td>{formatNumber(product.units)}</td>
+                      <td>{formatNumber(product.orders)}<small className="ca-table-detail">{formatNumber(product.units)} unidades</small></td>
                       <td>{formatMoney(product.orderValue)}</td>
                     </tr>
                   ))}</tbody>
                 </table>
               </div>
-            ) : <p className="ca-empty-inline">Todavía no hay vistas ni pedidos asociados a productos en este período.</p>}
+            ) : <p className="ca-empty-inline">El ranking aparece cuando alguien abre un producto, consulta por WhatsApp o lo comparte.</p>}
           </section>
 
           <div className="ca-two-column ca-lower-grid">

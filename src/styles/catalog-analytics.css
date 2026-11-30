@@ -228,11 +228,16 @@
 
 .ca-table-wrap { overflow-x: auto; width: 100%; }
 .ca-table { border-collapse: collapse; min-width: 690px; width: 100%; }
+.ca-category-table { min-width: 900px; }
+.ca-product-table { min-width: 820px; }
 .ca-table th { color: var(--ca-muted); font-size: 0.8125rem; font-weight: 500; padding: 10px 12px; text-align: right; white-space: nowrap; }
 .ca-table th:first-child,
 .ca-table td:first-child { padding-left: 0; text-align: left; }
 .ca-table td { border-top: 1px solid var(--ca-line); font-size: 0.8125rem; font-variant-numeric: tabular-nums; padding: 12px; text-align: right; white-space: nowrap; }
 .ca-table td:first-child { font-variant-numeric: normal; font-weight: 500; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.ca-table-detail { color: var(--ca-muted); display: block; font-size: 0.8125rem; font-variant-numeric: normal; font-weight: 400; margin-top: 4px; text-align: right; }
+.ca-product-name { display: block; overflow: hidden; text-overflow: ellipsis; }
+.ca-product-category { color: var(--ca-muted); display: block; font-size: 0.8125rem; font-weight: 400; margin-top: 4px; }
 
 .ca-breakdown { display: flex; flex-direction: column; gap: 18px; }
 .ca-breakdown-row > div:first-child { align-items: baseline; color: var(--ca-muted); display: flex; font-size: 0.8125rem; justify-content: space-between; margin-bottom: 7px; }
