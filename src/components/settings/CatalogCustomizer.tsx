@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { registerDirtyCheck } from '../../lib/buildRuntime';
 import { ArrowDown, ArrowLeft, ArrowUp, BadgePercent, Building2, Check, ChevronRight, Copy, Download, ExternalLink, Eye, ImagePlus, LayoutGrid, MessageCircle, Plus, Share2, Sparkles, Trash2, X } from 'lucide-react';
 import type { CatalogConfig, Category, Product } from '../../types';
@@ -10,7 +10,7 @@ import CatalogLivePreview from './CatalogLivePreview';
 import { isCatalogSlugAvailable, isCatalogSlugConflict, normalizeCatalogSlug, suggestCatalogSlug, validateCatalogSlug } from '../../lib/catalogSlug';
 import {
   CATALOG_SECTION_LABELS, CATALOG_THEME_OPTIONS, defaultCatalogPresentation,
-  formatCatalogWhatsAppMessage, getCatalogOfferPrice, moveCatalogSection,
+  formatCatalogWhatsAppMessage, getCatalogHeroVideoOpacity, getCatalogOfferPrice, isSecureCatalogMediaUrl, moveCatalogSection,
   normalizeCatalogSections, type CatalogPresentation, type CatalogThemeId,
 } from '../../lib/catalogPresentation';
 
@@ -105,6 +105,8 @@ export default function CatalogCustomizer({ config, categories, products, canEdi
   const [saved, setSaved] = useState(false);
   const [shareImageBusy, setShareImageBusy] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
+  const [copyFeedbackKey, setCopyFeedbackKey] = useState(0);
+  const copyFeedbackTimerRef = useRef<number | null>(null);
   const [error, setError] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
   const [slugAvailability, setSlugAvailability] = useState<{
@@ -114,9 +116,17 @@ export default function CatalogCustomizer({ config, categories, products, canEdi
   const current = catalogConfigSignature(draftConfig, draft);
   const dirty = baseline !== current;
   useEffect(() => registerDirtyCheck('catalog-customizer', () => dirty && !saving), [dirty, saving]);
+  useEffect(() => () => {
+    if (copyFeedbackTimerRef.current !== null) window.clearTimeout(copyFeedbackTimerRef.current);
+  }, []);
   const slugChanged = draftConfig.slug !== config.slug;
   const slugValidationError = validateCatalogSlug(draftConfig.slug);
   const savedCoverImage = draft.heroImageUrl || config.bannerUrl || '';
+  const heroVideoOpacity = getCatalogHeroVideoOpacity(draft.heroVideo?.overlayOpacity);
+  const heroVideoUrlError = draft.heroVideo?.url && !isSecureCatalogMediaUrl(draft.heroVideo.url)
+    ? 'Usá una URL HTTPS directa al archivo de video.' : '';
+  const heroPosterUrlError = draft.heroVideo?.posterUrl && !isSecureCatalogMediaUrl(draft.heroVideo.posterUrl)
+    ? 'Usá una URL HTTPS para la imagen de portada del video.' : '';
   const publicUrl = getCatalogShareUrl(window.location.origin, config.slug);
   const filteredProducts = products.filter(product => product.name.toLocaleLowerCase('es-AR').includes(search.toLocaleLowerCase('es-AR')));
   const photo = (product: Product) => product.images?.[0] ?? product.imageUrl ?? '';
@@ -204,6 +214,14 @@ export default function CatalogCustomizer({ config, categories, products, canEdi
   const updateShareCard = (changes: NonNullable<CatalogPresentation['shareCard']>) => {
     update({ shareCard: { ...draft.shareCard, ...changes } });
   };
+  const updateHeroVideo = (changes: Partial<NonNullable<CatalogPresentation['heroVideo']>>) => {
+    update({ heroVideo: {
+      url: draft.heroVideo?.url ?? '',
+      posterUrl: draft.heroVideo?.posterUrl ?? '',
+      overlayOpacity: draft.heroVideo?.overlayOpacity ?? 55,
+      ...changes,
+    } });
+  };
   const uploadShareImage = async (file: File) => {
     setShareImageBusy(true);
     setError('');
@@ -240,7 +258,13 @@ export default function CatalogCustomizer({ config, categories, products, canEdi
     try {
       await navigator.clipboard.writeText(publicUrl);
       setShareCopied(true);
-      window.setTimeout(() => setShareCopied(false), 2500);
+      setCopyFeedbackKey(key => key + 1);
+      setError('');
+      if (copyFeedbackTimerRef.current !== null) window.clearTimeout(copyFeedbackTimerRef.current);
+      copyFeedbackTimerRef.current = window.setTimeout(() => {
+        setShareCopied(false);
+        copyFeedbackTimerRef.current = null;
+      }, 2500);
     } catch {
       setError('No se pudo copiar el enlace. Revisá los permisos del navegador.');
     }
@@ -248,6 +272,12 @@ export default function CatalogCustomizer({ config, categories, products, canEdi
   const back = () => { setSection(null); setError(''); };
   const save = async () => {
     if (!dirty || saving || !canEdit) return;
+    if (heroVideoUrlError || heroPosterUrlError) {
+      setActiveGroup('design');
+      setSection('cover');
+      setError(heroVideoUrlError || heroPosterUrlError);
+      return;
+    }
     setSaving(true); setSaved(false); setError('');
     try {
       if (slugChanged) {
@@ -294,8 +324,8 @@ export default function CatalogCustomizer({ config, categories, products, canEdi
       <div className="min-w-0 flex-1"><p className="text-sm font-semibold">Catálogo publicado</p><p className="truncate text-sm text-[var(--ink-muted)]">{publicUrl.replace(/^https?:\/\//, '')}</p></div>
       <div className="flex flex-wrap gap-2">
         <span className={`inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold ${draftConfig.enabled ? 'bg-[var(--surface-2)] text-[var(--ink)]' : 'bg-[var(--surface-2)] text-[var(--ink-muted)]'}`}>{draftConfig.enabled ? 'Activo' : 'Inactivo'}</span>
-        <button type="button" onClick={() => void navigator.clipboard.writeText(publicUrl)} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--line)] px-3 text-sm font-semibold"><Copy size={16}/>Copiar enlace</button>
-        <button type="button" onClick={() => { if (navigator.share) void navigator.share({ title: draftConfig.businessName, url: publicUrl }); else void navigator.clipboard.writeText(publicUrl); }} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--line)] px-3 text-sm font-semibold"><Share2 size={16}/>Compartir</button>
+        <button type="button" onClick={() => void copyShareLink()} aria-label={shareCopied ? 'Enlace copiado' : 'Copiar enlace'} className={`flex min-h-11 min-w-36 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-semibold transition-colors duration-200 ${shareCopied ? 'border-[var(--success-line)] bg-[var(--success-surface)] text-[var(--success-ink)]' : 'border-[var(--line)]'}`}><span aria-live="polite" className="inline-flex items-center gap-2">{shareCopied ? <Check key={copyFeedbackKey} size={16} className="catalog-copy-check"/> : <Copy size={16} />}{shareCopied ? '¡Enlace copiado!' : 'Copiar enlace'}</span></button>
+        <button type="button" onClick={() => { if (navigator.share) void navigator.share({ title: draftConfig.businessName, url: publicUrl }); else void copyShareLink(); }} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--line)] px-3 text-sm font-semibold"><Share2 size={16}/>Compartir</button>
         <a href={publicUrl} target="_blank" rel="noreferrer" aria-label="Abrir catálogo publicado" title="Abrir catálogo publicado" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--line)] px-3 text-sm font-semibold"><ExternalLink size={16}/>Abrir publicado</a>
       </div>
     </div>}
@@ -332,6 +362,25 @@ export default function CatalogCustomizer({ config, categories, products, canEdi
             {savedCoverImage&&<><button type="button" onClick={()=>setCoverImageOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--line)] px-3 text-sm font-semibold"><Eye size={17}/>Ver foto</button><button type="button" onClick={async()=>{try{const response=await fetch(savedCoverImage);if(!response.ok)throw new Error('No se pudo descargar la foto guardada.');const blob=await response.blob();const objectUrl=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=objectUrl;anchor.download='portada-catalogo.webp';anchor.click();URL.revokeObjectURL(objectUrl);setError('');}catch(reason){setError(reason instanceof Error?reason.message:'No se pudo descargar la foto guardada.');}}} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--line)] px-3 text-sm font-semibold"><Download size={17}/>Descargar imagen guardada</button></>}
           </div>
           <p className="text-xs text-[var(--ink-muted)]">Usá la vista previa y alterná entre escritorio y celular para comparar el recorte antes de publicar.</p>
+          <fieldset className="space-y-3 border-t border-[var(--line)] pt-4">
+            <legend className="px-1 text-sm font-semibold">Video de fondo (opcional)</legend>
+            <p className="text-xs leading-relaxed text-[var(--ink-muted)]">Sumá un video corto al hero. Pegá una URL HTTPS directa a un archivo MP4 o WebM; no hace falta subirlo a RivaStock.</p>
+            <label className="block text-sm font-semibold">URL del video
+              <input type="url" inputMode="url" autoComplete="url" value={draft.heroVideo?.url ?? ''} placeholder="https://…/video.mp4" aria-invalid={Boolean(heroVideoUrlError)} onChange={event => updateHeroVideo({ url: event.target.value })} className="mt-1 min-h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] px-3 font-normal"/>
+            </label>
+            {heroVideoUrlError && <p role="alert" className="text-xs text-[var(--danger-ink)]">{heroVideoUrlError}</p>}
+            <label className="block text-sm font-semibold">Imagen de respaldo (opcional)
+              <input type="url" inputMode="url" autoComplete="url" value={draft.heroVideo?.posterUrl ?? ''} placeholder="https://…/portada.jpg" aria-invalid={Boolean(heroPosterUrlError)} onChange={event => updateHeroVideo({ posterUrl: event.target.value })} className="mt-1 min-h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] px-3 font-normal"/>
+            </label>
+            {heroPosterUrlError && <p role="alert" className="text-xs text-[var(--danger-ink)]">{heroPosterUrlError}</p>}
+            <label className="block text-sm font-semibold">Oscurecimiento para leer el texto
+              <span className="mt-2 flex items-center gap-3">
+                <input type="range" min="20" max="80" step="5" value={heroVideoOpacity} aria-label="Opacidad de la capa oscura del video" onChange={event => updateHeroVideo({ overlayOpacity: Number(event.target.value) })} className="min-w-0 flex-1 accent-[var(--brand)]"/>
+                <output className="w-10 text-right text-sm tabular-nums">{heroVideoOpacity}%</output>
+              </span>
+            </label>
+            <p className="text-xs leading-relaxed text-[var(--ink-muted)]">Sin video, con Ahorro de datos o con movimiento reducido se conserva la portada actual o se muestra esta imagen. El video se aloja fuera de RivaStock y no usa Storage de Supabase.</p>
+          </fieldset>
         </div>}{section==='sections'&&<div className="space-y-2"><p className="text-sm text-[var(--ink-muted)]">Activá y ordená las secciones que ven tus clientes.</p>{draft.sections.map((row,index)=><div key={row.id} className="flex min-h-[58px] items-center gap-2 border-b border-[var(--line)]"><input type="checkbox" aria-label={`Mostrar ${CATALOG_SECTION_LABELS[row.id]}`} checked={row.visible} onChange={event=>update({sections:draft.sections.map(item=>item.id===row.id?{...item,visible:event.target.checked}:item)})} className="size-5 accent-[var(--brand)]"/><span className="min-w-0 flex-1 text-sm font-semibold">{CATALOG_SECTION_LABELS[row.id]}</span><button type="button" aria-label={`Subir ${CATALOG_SECTION_LABELS[row.id]}`} disabled={!index} onClick={()=>update({sections:moveCatalogSection(draft.sections,row.id,-1)})} className="grid size-11 place-items-center"><ArrowUp size={17}/></button><button type="button" aria-label={`Bajar ${CATALOG_SECTION_LABELS[row.id]}`} disabled={index===draft.sections.length-1} onClick={()=>update({sections:moveCatalogSection(draft.sections,row.id,1)})} className="grid size-11 place-items-center"><ArrowDown size={17}/></button></div>)}</div>}
         {section==='offers'&&<div className="min-w-0 space-y-5"><fieldset className="min-w-0 space-y-3"><legend className="mb-2 text-sm font-semibold">Productos destacados</legend><div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3">{(['manual','best_selling','category'] as const).map(mode=><button key={mode} type="button" aria-pressed={draft.featuredMode===mode} onClick={()=>update({featuredMode:mode})} className={`flex min-h-12 min-w-0 items-center justify-center whitespace-normal rounded-xl border px-2 py-2 text-center text-sm font-semibold leading-tight ${draft.featuredMode===mode?'border-[var(--brand)] bg-[var(--brand-soft)]':'border-[var(--line)]'}`}>{mode==='manual'?'A mano':mode==='best_selling'?'Más vendidos':'Una categoría'}</button>)}</div>{draft.featuredMode==='category'?<select aria-label="Categoría destacada" value={draft.featuredCategoryId??''} onChange={event=>update({featuredCategoryId:event.target.value||null})} className="min-h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] px-3">{categories.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>:<><input aria-label="Buscar productos destacados" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Buscar y agregar producto" className="min-h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] px-3"/><div className="flex flex-wrap gap-2">{draft.featuredProductIds.map(id=>{const product=products.find(item=>item.id===id);return product&&<span key={id} className="flex items-center gap-2 rounded-full border border-[var(--line)] py-1 pl-1 pr-2 text-xs font-semibold"><span className="size-8 overflow-hidden rounded-full bg-[var(--surface-muted)]">{photo(product)&&<img src={photo(product)} alt="" className="size-full object-cover"/>}</span>{product.name}<button type="button" aria-label={`Quitar ${product.name} de destacados`} onClick={()=>removeProduct('featured',id)} className="grid size-8 place-items-center"><Trash2 size={14}/></button></span>;})}</div><div className="max-h-48 overflow-y-auto rounded-xl border border-[var(--line)]">{filteredProducts.map(product=><button key={product.id} type="button" onClick={()=>addProduct('featured',product.id)} disabled={draft.featuredProductIds.includes(product.id)} className="flex min-h-12 w-full items-center gap-2 border-b border-[var(--line)] px-2 text-left text-sm disabled:opacity-50"><span className="size-9 overflow-hidden rounded-lg bg-[var(--surface-muted)]">{photo(product)&&<img src={photo(product)} alt="" loading="lazy" className="size-full object-cover"/>}</span><span className="flex-1 truncate">{product.name}</span><Plus size={17}/></button>)}</div></>}</fieldset><fieldset className="min-w-0 space-y-3"><legend className="text-sm font-semibold">Ofertas</legend><label className="block text-sm font-medium">Terminan el<input aria-label="Terminan el" type="datetime-local" value={draft.offerEndsAt?.slice(0,16)??''} onChange={event=>update({offerEndsAt:event.target.value?new Date(event.target.value).toISOString():null})} className="mt-1 block min-h-12 w-full min-w-0 max-w-full rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] px-3"/></label><input aria-label="Buscar productos en oferta" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Buscar producto en oferta" className="min-h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] px-3"/><div className="overflow-hidden rounded-xl border border-[var(--line)]">{draft.offerProductIds.map(id=>{const product=products.find(item=>item.id===id);if(!product)return null;const discount=draft.offerDiscountPercentByProduct[id]??10;const sale=getCatalogOfferPrice(product.salePrice,discount)??roundPrice(product.salePrice);return <div key={id} className="space-y-2 border-b border-[var(--line)] p-3"><div className="flex items-center gap-2"><span className="size-12 overflow-hidden rounded-xl bg-[var(--surface-muted)]">{photo(product)&&<img src={photo(product)} alt="" loading="lazy" className="size-full object-cover"/>}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{product.name}</span><span className="text-xs text-[var(--ink-muted)]"><s>{formatCurrency(roundPrice(product.salePrice))}</s> → <b className="text-[var(--danger-ink)]">{formatCurrency(sale)}</b></span></span><button type="button" aria-label={`Quitar oferta de ${product.name}`} onClick={()=>removeProduct('offer',id)} className="grid size-11 place-items-center"><Trash2 size={17}/></button></div><div className="flex items-center gap-2"><span className="flex-1 text-sm">Descuento</span><button type="button" aria-label={`Bajar descuento de ${product.name}`} onClick={()=>update({offerDiscountPercentByProduct:{...draft.offerDiscountPercentByProduct,[id]:Math.max(1,discount-1)}})} className="grid size-11 place-items-center rounded-xl border border-[var(--line)]">−</button><span className="min-w-16 text-center font-bold">{discount} %</span><button type="button" aria-label={`Subir descuento de ${product.name}`} onClick={()=>update({offerDiscountPercentByProduct:{...draft.offerDiscountPercentByProduct,[id]:Math.min(90,discount+1)}})} className="grid size-11 place-items-center rounded-xl border border-[var(--line)]">+</button></div></div>;})}{filteredProducts.filter(product=>!draft.offerProductIds.includes(product.id)).slice(0,10).map(product=><button key={product.id} type="button" onClick={()=>addProduct('offer',product.id)} className="flex min-h-12 w-full items-center gap-2 border-b border-[var(--line)] px-3 text-left text-sm"><span className="flex-1 truncate">{product.name}</span><Plus size={17}/></button>)}</div></fieldset></div>}
         {section==='display'&&<div className="space-y-2">{([['showPrices','Mostrar precios'],['showStock','Mostrar disponibilidad'],['showStockQuantity','Mostrar cantidad disponible'],['showOutOfStock','Mostrar productos sin stock']] as const).map(([key,label])=><label key={key} className="flex min-h-[60px] items-center gap-3 border-b border-[var(--line)] text-sm font-semibold"><input type="checkbox" checked={draftConfig[key]} onChange={event=>updateConfig({[key]:event.target.checked})} className="size-5 accent-[var(--brand)]"/>{label}</label>)}<label className="flex min-h-[60px] items-center gap-3 border-b border-[var(--line)] text-sm font-semibold"><input type="checkbox" checked={draftConfig.categoryPhotosEnabled ?? true} onChange={event=>updateConfig({categoryPhotosEnabled:event.target.checked})} className="size-5 accent-[var(--brand)]"/>Mostrar foto en las categorías</label>{renderCategoryPhotoEditor('all','Todos',products)}{categories.map(category=>renderCategoryPhotoEditor(category.id,category.name,products.filter(product=>product.categoryId===category.id)))}<label className="flex min-h-[60px] items-center gap-3 border-b border-[var(--line)] text-sm font-semibold"><input type="checkbox" checked={draft.showProductsWithoutPhoto} onChange={event=>update({showProductsWithoutPhoto:event.target.checked})} className="size-5 accent-[var(--brand)]"/>Mostrar productos sin foto</label></div>}
@@ -352,7 +401,7 @@ export default function CatalogCustomizer({ config, categories, products, canEdi
           {products.filter(product => photo(product)).length < 2 && <p className="text-sm text-[var(--ink-muted)]">Para crear una composición automática necesitás dos productos con foto. También podés cargar una imagen propia.</p>}
           <label className="block text-sm font-semibold">Título<input aria-label="Título de la tarjeta para compartir" maxLength={120} value={draft.shareCard?.title ?? `${draftConfig.businessName || 'Tu negocio'} | Catálogo online`} onChange={event => updateShareCard({ title: event.target.value })} className="mt-1 min-h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] px-3 font-normal"/></label>
           <label className="block text-sm font-semibold">Descripción<textarea aria-label="Descripción de la tarjeta para compartir" maxLength={240} rows={3} value={draft.shareCard?.description ?? DEFAULT_SHARE_DESCRIPTION} onChange={event => updateShareCard({ description: event.target.value })} className="mt-1 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-3 font-normal"/></label>
-          <div className="flex flex-col gap-2 sm:flex-row"><button type="button" onClick={() => void copyShareLink()} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--line)] px-4 text-sm font-semibold"><Copy size={17}/>{shareCopied ? 'Enlace copiado' : 'Copiar enlace'}</button><a href={publicUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--line)] px-4 text-sm font-semibold"><ExternalLink size={17}/>Abrir catálogo publicado</a></div>
+          <div className="flex flex-col gap-2 sm:flex-row"><button type="button" onClick={() => void copyShareLink()} aria-label={shareCopied ? 'Enlace copiado' : 'Copiar enlace'} className={`inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors duration-200 ${shareCopied ? 'border-[var(--success-line)] bg-[var(--success-surface)] text-[var(--success-ink)]' : 'border-[var(--line)]'}`}><span aria-live="polite" className="inline-flex items-center gap-2">{shareCopied ? <Check key={copyFeedbackKey} size={17} className="catalog-copy-check"/> : <Copy size={17} />}{shareCopied ? '¡Enlace copiado!' : 'Copiar enlace'}</span></button><a href={publicUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--line)] px-4 text-sm font-semibold"><ExternalLink size={17}/>Abrir catálogo publicado</a></div>
           <p className="text-xs text-[var(--ink-muted)]">Guardá los cambios para actualizar los metadatos del enlace. WhatsApp puede conservar vistas previas que ya se compartieron.</p>
         </div>}
       </div>

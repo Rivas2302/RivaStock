@@ -6,6 +6,20 @@
   --font-sans: "Inter Tight", ui-sans-serif, system-ui, sans-serif;
 }
 
+@keyframes catalog-copy-confirm {
+  0% { opacity: 0.45; transform: scale(0.55) rotate(-18deg); }
+  70% { opacity: 1; transform: scale(1.2) rotate(4deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+
+.catalog-copy-check {
+  animation: catalog-copy-confirm 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalog-copy-check { animation: none; }
+}
+
 body.pwa-install-notice-visible .app-content {
   padding-bottom: calc(9rem + env(safe-area-inset-bottom)) !important;
 }

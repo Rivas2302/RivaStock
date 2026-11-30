@@ -3,7 +3,7 @@ import { X, Maximize2, Monitor, Search, Smartphone } from 'lucide-react';
 import type { CatalogConfig, Category, Product } from '../../types';
 import type { CatalogPresentation } from '../../lib/catalogPresentation';
 import { getAllCategoryPhotoUrls, getCategoryPhotoUrls } from '../../lib/catalogCategoryPhotos';
-import { CATALOG_SECTION_LABELS, getCatalogOfferPrice, getActiveCatalogTheme, CATALOG_THEME_OPTIONS, normalizeCatalogSections } from '../../lib/catalogPresentation';
+import { CATALOG_SECTION_LABELS, getCatalogHeroVideoOpacity, getCatalogOfferPrice, getActiveCatalogTheme, CATALOG_THEME_OPTIONS, isSecureCatalogMediaUrl, normalizeCatalogSections } from '../../lib/catalogPresentation';
 import { formatCurrency, roundPrice } from '../../lib/utils';
 
 interface Props {
@@ -21,6 +21,10 @@ export default function CatalogLivePreview({ config, presentation, categories, p
   const [activeCategory, setActiveCategory] = useState('all');
   const theme = CATALOG_THEME_OPTIONS.find(item => item.id === getActiveCatalogTheme(presentation));
   const cover = presentation.useBusinessCover ? presentation.heroImageUrl || config.bannerUrl : '';
+  const heroVideo = presentation.heroVideo?.url?.trim() && isSecureCatalogMediaUrl(presentation.heroVideo.url) ? presentation.heroVideo : null;
+  const heroVideoPoster = heroVideo?.posterUrl && isSecureCatalogMediaUrl(heroVideo.posterUrl) ? heroVideo.posterUrl : '';
+  const heroPreviewImage = heroVideo ? heroVideoPoster || cover : cover;
+  const heroOverlayOpacity = getCatalogHeroVideoOpacity(presentation.heroVideo?.overlayOpacity) / 100;
   const catalogProducts = useMemo(() => products.filter(product => product.showInCatalog
     && (config.showOutOfStock || product.stock > 0 || product.catalogOnly)), [config.showOutOfStock, products]);
   const categoryRows = [
@@ -67,8 +71,9 @@ export default function CatalogLivePreview({ config, presentation, categories, p
         <button type="button" aria-label="Buscar productos (vista previa)" className="grid size-9 place-items-center rounded-full border border-[#e8e4dc] text-xs"><Search size={15}/></button>
       </div>
     </div>
-    <header className={`relative flex flex-col justify-end overflow-hidden bg-cover bg-center p-5 text-white ${compact ? 'h-44' : 'h-56'}`} style={{ backgroundColor: presentation.heroColor, backgroundImage: cover ? `linear-gradient(90deg,rgba(0,0,0,.62),rgba(0,0,0,.12)),url(${cover})` : undefined }}>
+    <header className={`relative flex flex-col justify-end overflow-hidden bg-cover bg-center p-5 text-white ${compact ? 'h-44' : 'h-56'}`} style={{ backgroundColor: presentation.heroColor, backgroundImage: heroPreviewImage ? `linear-gradient(90deg,rgba(0,0,0,${heroVideo ? heroOverlayOpacity : .62}),rgba(0,0,0,.12)),url(${heroPreviewImage})` : heroVideo ? `linear-gradient(rgba(0,0,0,${heroOverlayOpacity}),rgba(0,0,0,${heroOverlayOpacity}))` : undefined }}>
       {presentation.ambience.announcementText && <span className="absolute inset-x-0 top-0 px-3 py-2 text-center text-xs font-semibold" style={{ backgroundColor: config.announcementColor || presentation.accentColor }}>{presentation.ambience.announcementText}</span>}
+      {heroVideo && <span className="absolute bottom-2 right-2 rounded-full bg-black/65 px-2 py-1 text-[10px] font-semibold text-white">Video de fondo · vista previa con imagen fija</span>}
       <p className="text-xs font-semibold uppercase tracking-wide text-white/80">{theme?.label || 'Catálogo'}</p>
       <h2 className="mt-1 text-2xl font-black leading-tight">{presentation.heroTitle || config.businessName || 'Tu catálogo'}</h2>
       <p className="mt-1 line-clamp-2 text-sm text-white/85">{presentation.heroDescription || config.welcomeMessage}</p>

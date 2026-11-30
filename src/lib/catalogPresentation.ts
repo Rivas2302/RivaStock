@@ -32,6 +32,12 @@ export interface CatalogShareCard {
   imageUrl?: string | null;
 }
 
+export interface CatalogHeroVideo {
+  url: string;
+  posterUrl?: string | null;
+  overlayOpacity?: number;
+}
+
 export interface CatalogPresentation {
   theme: CatalogThemeId;
   featuredMode: 'manual' | 'best_selling' | 'category';
@@ -42,6 +48,7 @@ export interface CatalogPresentation {
   useBusinessCover: boolean;
   heroColor: string;
   accentColor: string;
+  heroVideo?: CatalogHeroVideo;
   sections: CatalogSectionSetting[];
   featuredProductIds: string[];
   featuredCategoryId: string | null;
@@ -55,6 +62,20 @@ export interface CatalogPresentation {
   whatsappCatalogMessageTemplate: string;
   whatsappSuperOfferOrderMessageTemplate: string;
   shareCard?: CatalogShareCard;
+}
+
+export function isSecureCatalogMediaUrl(value: string): boolean {
+  if (!value.trim()) return true;
+  try {
+    return new URL(value.trim()).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function getCatalogHeroVideoOpacity(value: number | undefined): number {
+  if (!Number.isFinite(value)) return 55;
+  return Math.min(80, Math.max(20, Math.round((value as number) / 5) * 5));
 }
 
 export const CATALOG_THEME_OPTIONS: Array<{ id: CatalogThemeId; label: string; heroColor: string; accentColor: string; title: string; description: string }> = [

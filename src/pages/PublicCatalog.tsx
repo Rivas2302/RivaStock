@@ -13,7 +13,7 @@ import { getCatalogShareUrl } from '../lib/catalogShare';
 import { buildCatalogOrderWhatsAppMessage, buildSuperOfferOrderWhatsAppMessage, type DeliveryMethod } from '../lib/catalogOrder';
 import { getPublicOrderTrackingPath, getPublicOrderTrackingUrl } from '../lib/orderTracking';
 import { copyTextToClipboard } from '../lib/clipboard';
-import { CATALOG_SECTION_LABELS, CATALOG_THEME_OPTIONS, defaultCatalogPresentation, formatCatalogWhatsAppMessage, getActiveCatalogTheme, getCatalogAnnouncementBackgroundColor, getCatalogAnnouncementTextColor, getCatalogHeroTextTone, getCatalogOfferPrice, getCatalogThemeCountdown, normalizeCatalogSections } from '../lib/catalogPresentation';
+import { CATALOG_SECTION_LABELS, CATALOG_THEME_OPTIONS, defaultCatalogPresentation, formatCatalogWhatsAppMessage, getActiveCatalogTheme, getCatalogAnnouncementBackgroundColor, getCatalogAnnouncementTextColor, getCatalogHeroTextTone, getCatalogHeroVideoOpacity, getCatalogOfferPrice, getCatalogThemeCountdown, isSecureCatalogMediaUrl, normalizeCatalogSections } from '../lib/catalogPresentation';
 import CatalogCountdown from '../components/catalog/CatalogCountdown';
 import CatalogAnnouncement from '../components/catalog/CatalogAnnouncement';
 import '../components/catalog/catalogInteractions.css';
@@ -59,7 +59,7 @@ import {
   Sparkles,
   Zap,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 
 const ON_ORDER_EXPLANATION = 'Estos productos no tienen stock inmediato: se encargan especialmente y requieren un plazo adicional. Antes de confirmar la compra te informaremos la disponibilidad y la demora estimada.';
 
@@ -114,6 +114,23 @@ function toSuperOfferCatalogProduct(product: PublicSuperOfferProduct): PublicCat
   };
 }
 
+interface CatalogNetworkInformation {
+  saveData?: boolean;
+  effectiveType?: string;
+  addEventListener?: (type: 'change', listener: () => void) => void;
+  removeEventListener?: (type: 'change', listener: () => void) => void;
+}
+
+function getCatalogNetworkInformation(): CatalogNetworkInformation | undefined {
+  if (typeof navigator === 'undefined') return undefined;
+  return (navigator as Navigator & { connection?: CatalogNetworkInformation }).connection;
+}
+
+function isCatalogVideoNetworkAllowed(): boolean {
+  const connection = getCatalogNetworkInformation();
+  return !connection?.saveData && !['slow-2g', '2g', '3g'].includes(connection?.effectiveType ?? '');
+}
+
 export default function PublicCatalog() {
   const { slug, productId } = useParams<{ slug: string; productId?: string }>();
   const navigate = useNavigate();
@@ -148,6 +165,13 @@ export default function PublicCatalog() {
     typeof document !== 'undefined' && document.hidden
   ));
   const [heroInView, setHeroInView] = useState(true);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() => (
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ));
+  const [videoNetworkAllowed, setVideoNetworkAllowed] = useState(isCatalogVideoNetworkAllowed);
+  const [loadedHeroVideoUrl, setLoadedHeroVideoUrl] = useState<string | null>(null);
+  const [failedHeroVideoUrl, setFailedHeroVideoUrl] = useState<string | null>(null);
+  const [headerCompact, setHeaderCompact] = useState(false);
 
   useEffect(() => {
     if (!config || motionPaused || config.presentation?.ambience?.animatedEffects === false) return;
@@ -227,6 +251,7 @@ export default function PublicCatalog() {
   const catalogScrollPosition = useRef(0);
   const directProductSetupRef = useRef<string | null>(null);
   const cartToastTimerRef = useRef<number | null>(null);
+  const heroVideoRef = useRef<HTMLVideoElement | null>(null);
   const [categoryCanScrollLeft, setCategoryCanScrollLeft] = useState(false);
   const [categoryCanScrollRight, setCategoryCanScrollRight] = useState(false);
   const [shareProductId, setShareProductId] = useState<string | null>(null);
@@ -234,16 +259,20 @@ export default function PublicCatalog() {
   const [trackingLinkCopyMessage, setTrackingLinkCopyMessage] = useState('');
   const detailSwipeStartY = useRef<number | null>(null);
   useEffect(() => {
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const reducedMotionMedia = window.matchMedia('(prefers-reduced-motion: reduce)');
     const updateMotionState = () => setMotionPaused(
-      document.visibilityState !== 'visible' || reducedMotion.matches || Boolean(selectedProductForLightbox) || !heroInView,
+      document.visibilityState !== 'visible' || reducedMotionMedia.matches || Boolean(selectedProductForLightbox) || !heroInView,
     );
+    const updateReducedMotion = () => setPrefersReducedMotion(reducedMotionMedia.matches);
     updateMotionState();
+    updateReducedMotion();
     document.addEventListener('visibilitychange', updateMotionState);
-    reducedMotion.addEventListener('change', updateMotionState);
+    reducedMotionMedia.addEventListener('change', updateMotionState);
+    reducedMotionMedia.addEventListener('change', updateReducedMotion);
     return () => {
       document.removeEventListener('visibilitychange', updateMotionState);
-      reducedMotion.removeEventListener('change', updateMotionState);
+      reducedMotionMedia.removeEventListener('change', updateMotionState);
+      reducedMotionMedia.removeEventListener('change', updateReducedMotion);
     };
   }, [heroInView, selectedProductForLightbox]);
   useEffect(() => {
@@ -251,6 +280,47 @@ export default function PublicCatalog() {
     document.addEventListener('visibilitychange', updateDocumentVisibility);
     return () => document.removeEventListener('visibilitychange', updateDocumentVisibility);
   }, []);
+  useEffect(() => {
+    const connection = getCatalogNetworkInformation();
+    const updateNetworkPreference = () => setVideoNetworkAllowed(isCatalogVideoNetworkAllowed());
+    connection?.addEventListener?.('change', updateNetworkPreference);
+    return () => connection?.removeEventListener?.('change', updateNetworkPreference);
+  }, []);
+  const configuredHeroVideoUrl = config?.presentation?.heroVideo?.url?.trim() ?? '';
+  useEffect(() => setFailedHeroVideoUrl(null), [configuredHeroVideoUrl]);
+  useEffect(() => {
+    const animatedEffectsEnabled = config?.presentation?.ambience?.animatedEffects !== false;
+    if (
+      !configuredHeroVideoUrl
+      || isSuperOffersRoute
+      || !videoNetworkAllowed
+      || prefersReducedMotion
+      || !animatedEffectsEnabled
+    ) {
+      setLoadedHeroVideoUrl(null);
+      return;
+    }
+    if (heroInView) setLoadedHeroVideoUrl(configuredHeroVideoUrl);
+  }, [configuredHeroVideoUrl, config?.presentation?.ambience?.animatedEffects, heroInView, isSuperOffersRoute, prefersReducedMotion, videoNetworkAllowed]);
+  useEffect(() => {
+    const video = heroVideoRef.current;
+    if (!video) return;
+    const shouldPlay = Boolean(
+      configuredHeroVideoUrl
+      && loadedHeroVideoUrl === configuredHeroVideoUrl
+      && failedHeroVideoUrl !== configuredHeroVideoUrl
+      && heroInView
+      && !motionPaused
+      && !isCartOpen
+      && !isCheckoutOpen
+      && !isAccessOpen,
+    );
+    if (!shouldPlay) {
+      video.pause();
+      return;
+    }
+    void video.play().catch(() => setFailedHeroVideoUrl(configuredHeroVideoUrl));
+  }, [configuredHeroVideoUrl, failedHeroVideoUrl, heroInView, isAccessOpen, isCartOpen, isCheckoutOpen, loadedHeroVideoUrl, motionPaused]);
   useEffect(() => {
     if (!isSuperOffersRoute || !superOffer?.active || !slug) return;
     const timer = window.setInterval(() => {
@@ -274,6 +344,28 @@ export default function PublicCatalog() {
     const previousScrollRestoration = window.history.scrollRestoration;
     window.history.scrollRestoration = 'manual';
     return () => { window.history.scrollRestoration = previousScrollRestoration; };
+  }, []);
+  useEffect(() => {
+    let frame = 0;
+    const updateScrollState = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        const scrollableHeight = document.documentElement.scrollHeight - window.innerHeight;
+        const progress = scrollableHeight > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollableHeight)) : 0;
+        document.querySelector<HTMLElement>('[data-catalog-scroll-progress]')?.style.setProperty('transform', `scaleX(${progress})`);
+        const compact = window.scrollY > 48;
+        setHeaderCompact(current => current === compact ? current : compact);
+        frame = 0;
+      });
+    };
+    window.addEventListener('scroll', updateScrollState, { passive: true });
+    window.addEventListener('resize', updateScrollState);
+    updateScrollState();
+    return () => {
+      window.removeEventListener('scroll', updateScrollState);
+      window.removeEventListener('resize', updateScrollState);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
   }, []);
   const openProduct = (product: PublicCatalogProduct, replaceCurrent = Boolean(productId)) => {
     if (!slug) return;
@@ -564,7 +656,34 @@ useEffect(() => {
       : true
   );
 
-  const addToCart = (product: PublicCatalogProduct, effectivePrice?: number) => {
+  const animateCartFlight = (source: HTMLElement) => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || typeof source.animate !== 'function') return;
+    const preferredTarget = window.matchMedia('(max-width: 767px)').matches ? 'floating' : 'header';
+    const cartButtons = Array.from(document.querySelectorAll<HTMLElement>('[data-catalog-cart-button]'));
+    const target = cartButtons.find(button => button.dataset.catalogCartButton === preferredTarget && button.getClientRects().length > 0)
+      ?? cartButtons.find(button => button.getClientRects().length > 0);
+    if (!target) return;
+    const from = source.getBoundingClientRect();
+    const to = target.getBoundingClientRect();
+    const dot = document.createElement('span');
+    dot.className = 'catalog-cart-fly-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    dot.style.backgroundColor = getComputedStyle(target).backgroundColor;
+    document.body.append(dot);
+    const startX = from.left + from.width / 2 - 7;
+    const startY = from.top + from.height / 2 - 7;
+    const endX = to.left + to.width / 2 - 7;
+    const endY = to.top + to.height / 2 - 7;
+    const animation = dot.animate([
+      { transform: `translate3d(${startX}px, ${startY}px, 0) scale(.65)`, opacity: 1, offset: 0 },
+      { transform: `translate3d(${(startX + endX) / 2}px, ${(startY + endY) / 2}px, 0) scale(1.1)`, opacity: 1, offset: .52 },
+      { transform: `translate3d(${endX}px, ${endY}px, 0) scale(.25)`, opacity: .2, offset: 1 },
+    ], { duration: 520, easing: 'cubic-bezier(.2,.75,.25,1)', fill: 'forwards' });
+    animation.onfinish = () => dot.remove();
+    animation.oncancel = () => dot.remove();
+  };
+
+  const addToCart = (product: PublicCatalogProduct, effectivePrice?: number, source?: HTMLElement) => {
     if (!isProductOrderable(product)) return;
     const cartProduct = effectivePrice === undefined ? product : { ...product, salePrice: effectivePrice };
 
@@ -584,6 +703,7 @@ useEffect(() => {
       }
       return [...prev, { product: cartProduct, quantity: 1 }];
     });
+    if (source) animateCartFlight(source);
     setCartToastVisible(true);
     setCartAnimationKey(key => key + 1);
     if (cartToastTimerRef.current !== null) window.clearTimeout(cartToastTimerRef.current);
@@ -804,6 +924,33 @@ useEffect(() => {
   const [loadedProductBatch, setLoadedProductBatch] = useState<{ items: PublicCatalogProduct[]; count: number } | null>(null);
   const visibleProductCount = loadedProductBatch?.items === filteredProducts ? loadedProductBatch.count : 48;
   const productRows = filteredProducts.slice(0, visibleProductCount);
+  useEffect(() => {
+    if (loading) return;
+    const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-catalog-reveal]'));
+    if (!cards.length) return;
+    if (config?.presentation?.ambience?.animatedEffects === false || prefersReducedMotion) {
+      cards.forEach(card => card.setAttribute('data-revealed', 'true'));
+      return;
+    }
+    if (typeof IntersectionObserver === 'undefined') {
+      cards.forEach(card => card.setAttribute('data-revealed', 'true'));
+      return;
+    }
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        entry.target.setAttribute('data-revealed', 'true');
+        observer.unobserve(entry.target);
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -24px 0px' });
+    cards.forEach((card, index) => {
+      if (card.dataset.revealed === 'true') return;
+      card.dataset.catalogRevealReady = 'true';
+      card.style.setProperty('--catalog-reveal-delay', `${(index % 4) * 36}ms`);
+      observer.observe(card);
+    });
+    return () => observer.disconnect();
+  }, [activeCategory, channel, config, filteredProducts, loading, prefersReducedMotion, visibleProductCount]);
 
   const availabilityCounts = useMemo(() => ({
     all: products.length,
@@ -1102,6 +1249,43 @@ useEffect(() => {
   }, [selectedProductForLightbox, isAccessOpen, isCheckoutOpen, isCartOpen]);
 
   useEffect(() => {
+    const dialogs = Array.from(document.querySelectorAll<HTMLElement>(
+      '.public-catalog [role="dialog"][aria-modal="true"], .public-catalog [role="alertdialog"][aria-modal="true"]',
+    ));
+    const dialog = dialogs[dialogs.length - 1];
+    if (!dialog) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const getFocusable = () => Array.from(dialog.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    )).filter(element => element.getClientRects().length > 0);
+    const focusable = getFocusable();
+    (focusable[0] ?? dialog).focus({ preventScroll: true });
+    const keepFocusInside = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const currentFocusable = getFocusable();
+      if (!currentFocusable.length) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = currentFocusable[0];
+      const last = currentFocusable[currentFocusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', keepFocusInside);
+    return () => {
+      document.removeEventListener('keydown', keepFocusInside);
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    };
+  }, [cartItemPendingRemoval, isAccessOpen, isCartOpen, isCheckoutOpen, isSuccess, selectedProductForLightbox]);
+
+  useEffect(() => {
     const previous = document.body.style.overflow;
     if (selectedProductForLightbox || isAccessOpen || isCartOpen || isCheckoutOpen) {
       document.body.style.overflow = 'hidden';
@@ -1209,6 +1393,15 @@ if (loading) {
     }).slice(0, 3),
   ];
   const heroSlide = heroSlides[heroSlideIndex % heroSlides.length] ?? heroSlides[0];
+  const heroVideoConfig = presentation.heroVideo?.url?.trim()
+    && isSecureCatalogMediaUrl(presentation.heroVideo.url) ? presentation.heroVideo : null;
+  const heroVideoUrl = heroVideoConfig?.url.trim() ?? '';
+  const heroVideoPosterUrl = heroVideoConfig?.posterUrl && isSecureCatalogMediaUrl(heroVideoConfig.posterUrl)
+    ? heroVideoConfig.posterUrl : null;
+  const heroFallbackImage = heroVideoConfig ? heroVideoPosterUrl || heroSlide.image : heroSlide.image;
+  const heroVideoReady = Boolean(heroVideoUrl && loadedHeroVideoUrl === heroVideoUrl && failedHeroVideoUrl !== heroVideoUrl);
+  const heroVideoShouldPlay = heroVideoReady && heroInView && !motionPaused && !isCartOpen && !isCheckoutOpen && !isAccessOpen;
+  const heroVideoOverlayOpacity = getCatalogHeroVideoOpacity(presentation.heroVideo?.overlayOpacity) / 100;
   const offerEndTime = presentation.offerEndsAt ? Date.parse(presentation.offerEndsAt) : Number.NaN;
   const offersAreActive = Number.isFinite(offerEndTime) && offerEndTime > Date.now();
   const offerProducts = catalogProducts.filter(product => offersAreActive
@@ -1273,18 +1466,19 @@ if (loading) {
     <h2 className="mb-4 text-xl font-bold sm:text-2xl">{sectionId === 'offers' ? 'Ofertas relámpago' : title}</h2>
     {sectionId === 'offers' && Number.isFinite(offerEndTime) && <CatalogCountdown target={new Date(offerEndTime)} label="para que termine la oferta"/>}
     <div className="flex gap-3 overflow-x-auto pb-3">
-      {rows.map(product => {
+      {rows.map((product, index) => {
         const discount = sectionId === 'offers' ? presentation.offerDiscountPercentByProduct?.[product.id] ?? 0 : 0;
         const offerPrice = getCatalogOfferPrice(product.salePrice, discount);
-        return <article key={product.id} className="w-40 shrink-0 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-raised)] sm:w-52">
-          {product.images?.[0] || product.imageUrl ? <img src={product.images?.[0] ?? product.imageUrl} alt={product.name} loading="lazy" className="aspect-square w-full object-cover"/> : <div className="aspect-square bg-[var(--surface-muted)]"/>}
-          <div className="space-y-2 p-3"><h3 className="line-clamp-2 text-sm font-semibold">{product.name}</h3>{config.showPrices && <p className="font-bold">{offerPrice !== null ? <><span className="mr-2 hidden text-xs font-medium text-[var(--ink-muted)] line-through sm:inline">{formatCurrency(roundPrice(product.salePrice))}</span>{formatCurrency(offerPrice)} <span className="hidden text-xs text-[var(--danger-ink)] sm:inline">−{discount}%</span></> : formatCurrency(roundPrice(product.salePrice))}</p>}<button type="button" onClick={() => addToCart(product, offerPrice ?? undefined)} disabled={!isProductOrderable(product)} className="min-h-11 w-full rounded-xl text-sm font-semibold text-white disabled:opacity-50" style={{ backgroundColor: accentColor }}>Agregar</button></div>
+        return <article key={product.id} data-catalog-reveal="true" data-catalog-reveal-index={index} className="catalog-product-card w-40 shrink-0 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-raised)] sm:w-52">
+          {product.images?.[0] || product.imageUrl ? <div className="catalog-product-image overflow-hidden"><img src={product.images?.[0] ?? product.imageUrl} alt={product.name} loading="lazy" className="aspect-square w-full object-cover"/></div> : <div className="aspect-square bg-[var(--surface-muted)]"/>}
+          <div className="space-y-2 p-3"><h3 className="line-clamp-2 text-sm font-semibold">{product.name}</h3>{config.showPrices && <p className="font-bold">{offerPrice !== null ? <><span className="mr-2 hidden text-xs font-medium text-[var(--ink-muted)] line-through sm:inline">{formatCurrency(roundPrice(product.salePrice))}</span>{formatCurrency(offerPrice)} <span className="hidden text-xs text-[var(--danger-ink)] sm:inline">−{discount}%</span></> : formatCurrency(roundPrice(product.salePrice))}</p>}<button type="button" onClick={event => addToCart(product, offerPrice ?? undefined, event.currentTarget)} disabled={!isProductOrderable(product)} className="catalog-add-to-cart min-h-11 w-full rounded-xl text-sm font-semibold text-white disabled:opacity-50" style={{ backgroundColor: accentColor }}>Agregar</button></div>
         </article>;
       })}
     </div>
   </section>;
 
   return (
+    <MotionConfig reducedMotion={prefersReducedMotion ? 'always' : 'never'}>
     <div className={cn(
       "public-catalog min-h-[100dvh] font-sans selection:bg-indigo-500/30 relative transition-colors duration-500",
       `catalog-theme--${activeTheme}`,
@@ -1293,7 +1487,7 @@ if (loading) {
       presentation.ambience.themedFont && activeTheme === 'children-day' && 'catalog-theme-font--children-day',
       presentation.ambience.themedFont && activeTheme === 'new-year' && 'catalog-theme-font--new-year',
       darkMode ? "bg-[#080808] text-white" : "bg-white text-slate-900"
-    )} data-motion-paused={motionPaused} data-document-hidden={documentHidden} style={{ '--catalog-announcement-height': presentation.ambience.announcementText.trim() ? '2rem' : '0rem' } as React.CSSProperties}>
+    )} data-motion-paused={motionPaused} data-document-hidden={documentHidden} data-reduced-motion={prefersReducedMotion} style={{ '--catalog-announcement-height': presentation.ambience.announcementText.trim() ? '2rem' : '0rem' } as React.CSSProperties}>
       <Suspense fallback={null}><CatalogThemeEffects theme={activeTheme} ambience={presentation.ambience} motionPaused={motionPaused}/></Suspense>
       <AnimatePresence>
         {message && (
@@ -1382,11 +1576,15 @@ if (loading) {
       </AnimatePresence>
 
       {/* Header */}
-      <header className={cn(
-        "sticky top-0 left-0 right-0 z-50 transition-all duration-300 border-b pt-[env(safe-area-inset-top)]",
-        darkMode ? "bg-[#080808]/95 border-white/5" : "bg-white/95 border-slate-100"
+      <header data-scrolled={headerCompact} className={cn(
+        "sticky top-0 left-0 right-0 z-50 relative transition-all duration-300 border-b pt-[env(safe-area-inset-top)]",
+        darkMode ? "bg-[#080808]/95 border-white/5" : "bg-white/95 border-slate-100",
+        headerCompact && 'shadow-sm'
       )} style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 h-20 flex items-center justify-between gap-2">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[env(safe-area-inset-top)] z-20 h-0.5 overflow-hidden">
+            <div data-catalog-scroll-progress="true" className="h-full origin-left" style={{ transform: 'scaleX(0)', backgroundColor: accentColor }}/>
+          </div>
+          <div className={cn("max-w-7xl mx-auto px-3 sm:px-6 flex items-center justify-between gap-2 transition-[height] duration-300", headerCompact ? 'h-14 sm:h-16' : 'h-20')}>
           <div className="flex items-center gap-2 sm:gap-4 min-w-0">
             {config.logoUrl ? (
               <img src={config.logoUrl} alt={businessName} className="h-9 sm:h-10 w-auto max-w-[7.5rem] sm:max-w-[12rem] object-contain" referrerPolicy="no-referrer" />
@@ -1441,6 +1639,7 @@ if (loading) {
             </button>
 
             <button 
+              data-catalog-cart-button="header"
               onClick={() => setIsCartOpen(true)}
               aria-label={`Abrir carrito, ${cartItemCount} productos`}
               className={cn(
@@ -1455,7 +1654,8 @@ if (loading) {
               )} />
               {cart.length > 0 && (
                 <span 
-                  className="absolute -top-1 -right-1 text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow-lg animate-in zoom-in duration-300"
+                  key={cartAnimationKey}
+                  className="catalog-cart-badge absolute -top-1 -right-1 text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow-lg"
                   style={{ backgroundColor: accentColor }}
                 >
                   {cartItemCount}
@@ -1507,10 +1707,11 @@ if (loading) {
       ) : (
       <div className="relative" data-testid="public-catalog-hero">
         <div className="relative h-[60vh] min-h-[400px] w-full overflow-hidden">
-          {heroSlide.image ? (
+          {heroFallbackImage ? (
             <img 
-              src={heroSlide.image}
-              alt={heroSlide.id === 'cover' ? 'Portada del catálogo' : heroSlide.title}
+              src={heroFallbackImage}
+              alt={heroVideoConfig ? '' : heroSlide.id === 'cover' ? 'Portada del catálogo' : heroSlide.title}
+              aria-hidden={heroVideoConfig ? true : undefined}
               className="w-full h-full object-cover object-center"
               referrerPolicy="no-referrer"
             />
@@ -1520,31 +1721,48 @@ if (loading) {
               style={{ background: `linear-gradient(135deg, ${heroColor} 0%, ${accentColor}dd 100%)` }}
             />
           )}
+
+          {heroVideoConfig && failedHeroVideoUrl !== heroVideoUrl && <video
+            ref={heroVideoRef}
+            key={heroVideoUrl}
+            src={loadedHeroVideoUrl === heroVideoUrl ? heroVideoUrl : undefined}
+            poster={heroVideoPosterUrl || heroSlide.image || undefined}
+            autoPlay={heroVideoShouldPlay}
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            aria-hidden="true"
+            onError={() => setFailedHeroVideoUrl(heroVideoUrl)}
+            className="absolute inset-0 size-full object-cover object-center"
+          />}
           
           {/* Gradient Overlay */}
           <div className={cn(
             "absolute inset-0 bg-gradient-to-b",
-            darkMode
+            heroVideoConfig ? '' : darkMode
               ? "from-black/50 via-black/70 to-[#080808]"
               : "from-black/10 via-black/5 to-transparent"
-          )} />
+          )} style={heroVideoConfig ? { background: `linear-gradient(to bottom, rgb(0 0 0 / ${heroVideoOverlayOpacity * 0.72}) 0%, rgb(0 0 0 / ${heroVideoOverlayOpacity}) 65%, ${darkMode ? 'rgb(8 8 8)' : 'rgb(0 0 0 / 0)'} 100%)` } : undefined} />
 
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6 space-y-6">
             <motion.div
+              key={`${heroSlide.id}-${heroSlideIndex}`}
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, ease: "easeOut" }}
               className="space-y-4"
             >
               <h2 className={cn(
-                "text-3xl md:text-6xl font-black tracking-tight leading-tight",
-                heroTextTone === 'light' ? "text-white" : "text-slate-900"
-              )}>
-                {heroSlide.title}
+                "catalog-hero-title text-3xl md:text-6xl font-black tracking-tight leading-tight",
+                presentation.ambience.animatedEffects && !prefersReducedMotion && 'catalog-hero-title--animated',
+                heroVideoConfig || heroTextTone === 'light' ? "text-white" : "text-slate-900"
+              )} aria-label={heroSlide.title}>
+                {Array.from(heroSlide.title).map((letter, index) => <span key={`${index}-${letter}`} aria-hidden="true" className="catalog-hero-letter" style={{ animationDelay: `${Math.min(index * 24, 576)}ms` }}>{letter === ' ' ? '\u00a0' : letter}</span>)}
               </h2>
               <p className={cn(
                 "text-lg md:text-2xl font-medium max-w-2xl mx-auto leading-relaxed",
-                heroTextTone === 'light' ? "text-white/80" : "text-slate-700"
+                heroVideoConfig || heroTextTone === 'light' ? "text-white/80" : "text-slate-700"
               )}>
                 {heroSlide.description}
               </p>
@@ -1556,7 +1774,7 @@ if (loading) {
                   {config.tagline}
                 </p>
               )}
-              {presentation.ambience.welcomeCard && <p className="mx-auto w-fit rounded-full border border-white/20 bg-black/55 px-4 py-2 text-sm font-semibold text-white">Bienvenidos a {businessName}</p>}
+              {presentation.ambience.welcomeCard && <p className={cn('catalog-welcome-card mx-auto w-fit rounded-full border border-white/20 bg-black/55 px-4 py-2 text-sm font-semibold text-white', presentation.ambience.animatedEffects && !prefersReducedMotion && 'catalog-welcome-card--animated')}><span className="relative z-10">Bienvenidos a {businessName}</span></p>}
               {themeCountdown && <CatalogCountdown target={themeCountdown.target} label={themeCountdown.label}/>}
             </motion.div>
           </div>
@@ -1574,18 +1792,19 @@ if (loading) {
             : "bg-white/90 border-slate-100 shadow-slate-200/50"
         )}>
           <div className="flex flex-col gap-6">
-              {!isSuperOffersRoute && <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide no-scrollbar">
+              {!isSuperOffersRoute && <div className={cn('catalog-channel-switch relative grid w-full max-w-sm gap-2 p-1', resellerAvailable ? 'grid-cols-2' : 'grid-cols-1')}>
+              {resellerAvailable && <span aria-hidden="true" className="catalog-channel-switch__indicator absolute inset-y-1 left-1 rounded-full" style={{ width: 'calc((100% - 1.5rem) / 2)', transform: channel === 'reseller' ? 'translateX(calc(100% + .5rem))' : 'translateX(0)', backgroundColor: accentColor, boxShadow: `0 10px 20px -5px ${accentColor}60` }}/>}
               <button
                 onClick={selectRetailCatalog}
                 className={cn(
-                  "px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-all whitespace-nowrap border-2",
+                  "catalog-channel-button min-h-11 w-full rounded-full border-2 px-4 text-xs font-bold uppercase tracking-widest transition-all whitespace-nowrap",
                   channel === 'retail'
-                    ? "text-white border-transparent shadow-lg"
+                    ? "text-white border-transparent"
                     : darkMode
                       ? "bg-white/5 border-white/5 text-white/40 hover:text-white"
                       : "bg-slate-100 border-slate-100 text-slate-500 hover:bg-slate-200"
                 )}
-                style={channel === 'retail' ? { backgroundColor: accentColor, boxShadow: `0 10px 20px -5px ${accentColor}60` } : {}}
+                style={channel === 'retail' && !resellerAvailable ? { backgroundColor: accentColor, boxShadow: `0 10px 20px -5px ${accentColor}60` } : {}}
               >
                 Tienda
               </button>
@@ -1593,14 +1812,13 @@ if (loading) {
                 <button
                   onClick={selectResellerCatalog}
                   className={cn(
-                    "px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-all whitespace-nowrap border-2 flex items-center gap-2",
+                    "catalog-channel-button flex min-h-11 w-full items-center justify-center gap-2 rounded-full border-2 px-3 text-xs font-bold uppercase tracking-widest transition-all whitespace-nowrap",
                     channel === 'reseller'
-                      ? "text-white border-transparent shadow-lg"
+                      ? "text-white border-transparent"
                       : darkMode
                         ? "bg-white/5 border-white/5 text-white/40 hover:text-white"
                         : "bg-indigo-50 border-indigo-100 text-indigo-700 hover:bg-indigo-100"
                   )}
-                  style={channel === 'reseller' ? { backgroundColor: accentColor, boxShadow: `0 10px 20px -5px ${accentColor}60` } : {}}
                 >
                   <Store size={14} /> Revendedores
                 </button>
@@ -1705,9 +1923,9 @@ if (loading) {
           {offerProducts.length > 0 && <a href="#catalog-section-offers" className="flex min-h-24 flex-col justify-center rounded-2xl bg-[var(--action-bg)] p-5 text-[var(--action-ink)] transition-transform hover:-translate-y-0.5"><span className="text-xs font-bold uppercase tracking-wider">Por tiempo limitado</span><span className="mt-1 text-lg font-black">Ofertas relámpago</span><span className="mt-1 text-sm">Hasta {maxOfferDiscount}% de descuento.</span></a>}
         </section>}
         <div className="mx-auto mb-5 w-full max-w-7xl" aria-label="Buscar productos del catálogo">
-          <label className={cn('flex min-h-12 items-center gap-3 rounded-xl border px-4', darkMode ? 'border-white/10 bg-white/5 text-white' : 'border-slate-200 bg-white text-slate-900')}>
+          <label className={cn('catalog-search-shell flex min-h-12 items-center gap-3 rounded-xl border px-4', darkMode ? 'border-white/10 bg-white/5 text-white' : 'border-slate-200 bg-white text-slate-900')}>
             <Search size={18} className={darkMode ? 'text-white/50' : 'text-slate-500'}/>
-            <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder={isSuperOffersRoute ? 'Buscar en Súper ofertas' : 'Buscar productos'} className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none placeholder:text-slate-500"/>
+            <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder={isSuperOffersRoute ? 'Buscar en Súper ofertas' : 'Buscar productos'} className="catalog-search-input min-w-0 flex-1 bg-transparent py-3 text-sm outline-none placeholder:text-slate-500"/>
           </label>
         </div>
         {!isSuperOffersRoute && ((channel !== 'reseller' && visibleSections.find(section => section.id === 'categories')?.visible)
@@ -1724,8 +1942,8 @@ if (loading) {
                   ? getAllCategoryPhotoUrls(catalogProducts, 4, config.categoryPhotoOverrides?.all, config.categoryPhotosEnabled !== false)
                   : category.photoUrl ? [category.photoUrl] : [];
                 const selectedId = category.id;
-                return <button key={category.id} type="button" aria-pressed={activeCategory === selectedId} onClick={() => setActiveCategory(selectedId)} style={{ WebkitTapHighlightColor: 'transparent' }} className={cn('group flex w-[88px] shrink-0 flex-col items-center gap-2 px-1 py-1 text-center font-semibold transition-colors focus-visible:outline-none sm:w-[112px]', activeCategory === selectedId ? (darkMode ? 'text-white' : 'text-slate-900') : darkMode ? 'text-white/80' : 'text-slate-800')}>
-                  <span data-testid="catalog-category-avatar" className={cn('relative grid size-[76px] place-items-center overflow-hidden rounded-full bg-gradient-to-br text-white shadow-sm transition-shadow sm:size-24', activeCategory === selectedId && 'ring-2 ring-offset-2 ring-[var(--brand)] ring-offset-[var(--surface)]', 'group-focus-visible:ring-2 group-focus-visible:ring-offset-2 group-focus-visible:ring-[var(--brand-strong)] group-focus-visible:ring-offset-[var(--surface)]')} style={{ backgroundImage: `linear-gradient(135deg, ${accentColor}, hsl(${(index * 57 + 208) % 360} 52% 44%))` }} aria-hidden="true">
+                return <button key={category.id} type="button" aria-pressed={activeCategory === selectedId} onClick={event => { setActiveCategory(selectedId); event.currentTarget.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'nearest', inline: 'center' }); }} style={{ WebkitTapHighlightColor: 'transparent' }} className={cn('catalog-category-button group flex w-[88px] shrink-0 flex-col items-center gap-2 px-1 py-1 text-center font-semibold transition-colors focus-visible:outline-none sm:w-[112px]', activeCategory === selectedId ? (darkMode ? 'text-white' : 'text-slate-900') : darkMode ? 'text-white/80' : 'text-slate-800')}>
+                  <span data-testid="catalog-category-avatar" className={cn('catalog-category-avatar relative grid size-[76px] place-items-center overflow-hidden rounded-full bg-gradient-to-br text-white shadow-sm transition-shadow sm:size-24', activeCategory === selectedId && 'ring-2 ring-offset-2 ring-[var(--brand)] ring-offset-[var(--surface)]', 'group-focus-visible:ring-2 group-focus-visible:ring-offset-2 group-focus-visible:ring-[var(--brand-strong)] group-focus-visible:ring-offset-[var(--surface)]')} style={{ backgroundImage: `linear-gradient(135deg, ${accentColor}, hsl(${(index * 57 + 208) % 360} 52% 44%))` }} aria-hidden="true">
                     {photos.length === 1 ? <img src={photos[0]} alt="" loading="lazy" className="absolute inset-0 size-full scale-[1.06] object-cover object-center"/> : photos.length > 1 ? <span className="absolute inset-0 z-10 grid grid-cols-2 grid-rows-2">{photos.map((url, photoIndex)=><img key={`${url}-${photoIndex}`} src={url} alt="" loading="lazy" className="size-full scale-[1.04] object-cover object-center"/>)}</span> : <span className="relative z-0 text-3xl font-black sm:text-4xl">{category.name.slice(0, 1).toLocaleUpperCase('es-AR')}</span>}
                   </span>
                   <span className="line-clamp-2 min-h-[2.25rem] max-w-[84px] whitespace-normal break-words text-[13px] leading-tight sm:max-w-[108px] sm:text-sm">{category.name}</span>
@@ -1740,9 +1958,11 @@ if (loading) {
         {(isSuperOffersRoute || visibleSections.find(section => section.id === 'all')?.visible) && <section id="catalog-section-all" aria-label={isSuperOffersRoute ? 'Súper ofertas' : CATALOG_SECTION_LABELS.all} style={{ order: sectionOrder('all') }} className="scroll-mt-24">
         <h2 className="mb-5 text-xl font-bold sm:text-2xl">{isSuperOffersRoute ? 'Súper ofertas' : CATALOG_SECTION_LABELS.all}</h2>
         <div className="catalog-product-grid grid grid-cols-2 gap-3 sm:gap-10 lg:grid-cols-3 xl:grid-cols-4">
-            {productRows.map((product) => (
+            {productRows.map((product, productIndex) => (
               <div
                 key={product.id}
+                data-catalog-reveal="true"
+                data-catalog-reveal-index={productIndex}
                 className={cn(
                   "catalog-theme-card catalog-product-card group relative min-w-0 rounded-2xl border transition-all duration-300 flex flex-col overflow-hidden sm:rounded-[2rem]",
                   darkMode 
@@ -1756,8 +1976,10 @@ if (loading) {
                     darkMode ? "bg-white/5" : "bg-slate-50"
                   )}>
                     {(product.images?.[0] ?? product.imageUrl) ? (
-                      <div
-                        className="w-full h-full cursor-pointer relative group/img"
+                      <button
+                        type="button"
+                        aria-label={`Vista rápida de ${product.name}`}
+                        className="catalog-product-image relative block h-full w-full cursor-pointer overflow-hidden text-left"
                         onClick={() => openProduct(product)}
                       >
                         <img
@@ -1766,14 +1988,15 @@ if (loading) {
                           height={640}
                           alt={product.name}
                           loading="lazy"
-                          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-1000"
+                          className="catalog-product-photo h-full w-full object-cover"
                           referrerPolicy="no-referrer"
                         />
-                        {/* Magnifier Overlay */}
-                        <div className="absolute top-4 right-4 p-2 rounded-full bg-black/65 text-white opacity-0 group-hover/img:opacity-100 transition-all duration-300 scale-90 group-hover/img:scale-100">
-                          <Search size={16} />
+                        <div aria-hidden="true" className="absolute inset-x-2 bottom-2 flex justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
+                          <span className="inline-flex items-center gap-2 rounded-full bg-black/70 px-3 py-2 text-xs font-semibold text-white">
+                            <Search size={15} />Vista rápida
+                          </span>
                         </div>
-                      </div>
+                      </button>
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-slate-200">
                         <ShoppingBag size={48} strokeWidth={1} />
@@ -1852,7 +2075,7 @@ if (loading) {
                       )}
                     </div>
 
-                    <button type="button" aria-label={`Agregar ${product.name} al carrito`} onClick={() => addToCart(product, getDisplayedPrice(product))} disabled={!isProductOrderable(product)} className="flex min-h-11 w-full shrink-0 items-center justify-center gap-1 rounded-xl px-2 text-xs font-bold text-white shadow-md disabled:opacity-50 sm:w-14 sm:rounded-full sm:text-base" style={isProductOrderable(product) ? { backgroundColor: accentColor } : {}}><Plus size={20}/><span className="sm:hidden">Agregar</span></button>
+                    <button type="button" aria-label={`Agregar ${product.name} al carrito`} onClick={event => addToCart(product, getDisplayedPrice(product), event.currentTarget)} disabled={!isProductOrderable(product)} className="catalog-add-to-cart flex min-h-11 w-full shrink-0 items-center justify-center gap-1 rounded-xl px-2 text-xs font-bold text-white shadow-md disabled:opacity-50 sm:w-14 sm:rounded-full sm:text-base" style={isProductOrderable(product) ? { backgroundColor: accentColor } : {}}><Plus size={20}/><span className="sm:hidden">Agregar</span></button>
                   </div>
                 </div>
                 
@@ -1865,7 +2088,7 @@ if (loading) {
             ))}
         </div>
         <p role="status" data-testid="catalog-product-count" className="mt-6 text-center text-sm text-[var(--ink-muted)]">Mostrando {Math.min(visibleProductCount, filteredProducts.length)} de {filteredProducts.length}</p>
-        {visibleProductCount < filteredProducts.length && <button type="button" data-testid="catalog-load-more" onClick={() => setLoadedProductBatch(current => ({ items: filteredProducts, count: Math.min((current?.items === filteredProducts ? current.count : 48) + 48, filteredProducts.length) }))} className="mx-auto mt-3 flex min-h-12 w-full max-w-sm items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] px-4 text-sm font-bold text-[var(--ink)] shadow-sm">{isSuperOffersRoute ? 'Ver más ofertas' : 'Ver más productos'}</button>}
+        {visibleProductCount < filteredProducts.length && <button type="button" data-testid="catalog-load-more" onClick={() => setLoadedProductBatch(current => ({ items: filteredProducts, count: Math.min((current?.items === filteredProducts ? current.count : 48) + 48, filteredProducts.length) }))} className="catalog-load-more mx-auto mt-3 flex min-h-12 w-full max-w-sm items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] px-4 text-sm font-bold text-[var(--ink)] shadow-sm">{isSuperOffersRoute ? 'Ver más ofertas' : 'Ver más productos'}</button>}
 
         {(isSuperOffersRoute || visibleSections.find(section => section.id === 'all')?.visible) && filteredProducts.length === 0 && (
           <div className="text-center py-40 space-y-6">
@@ -1950,6 +2173,7 @@ if (loading) {
       {presentation.showWhatsAppButton && config.whatsappNumber && <a href={`https://wa.me/${config.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent(formatCatalogWhatsAppMessage(presentation.whatsappCatalogMessageTemplate, { product: '', price: '', businessName, link: getCatalogShareUrl(window.location.origin, slug ?? '') }))}`} aria-label="Escribir por WhatsApp" target="_blank" rel="noreferrer" data-testid="catalog-floating-whatsapp" className="catalog-floating-whatsapp fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-40 flex min-h-14 items-center gap-2 rounded-full bg-emerald-600 px-4 font-bold text-white shadow-xl"><MessageCircle size={21}/><span className="hidden sm:inline">WhatsApp</span></a>}
       <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 md:hidden">
         <button 
+          data-catalog-cart-button="floating"
           aria-label={`Carrito, ${cartItemCount} productos`}
           onClick={() => setIsCartOpen(true)}
           className="w-16 h-16 rounded-full text-white shadow-2xl flex items-center justify-center relative active:scale-95 transition-all"
@@ -1957,7 +2181,7 @@ if (loading) {
         >
           <ShoppingBag key={cartAnimationKey} size={28} className={cartAnimationKey ? 'catalog-cart-pop' : undefined} />
           {cart.length > 0 && (
-            <span className="absolute -top-1 -right-1 bg-white text-slate-900 text-xs font-black w-6 h-6 rounded-full flex items-center justify-center border-2 border-white shadow-sm">
+            <span key={cartAnimationKey} className="catalog-cart-badge absolute -top-1 -right-1 bg-white text-slate-900 text-xs font-black w-6 h-6 rounded-full flex items-center justify-center border-2 border-white shadow-sm">
                   {cartItemCount}
             </span>
           )}
@@ -1973,9 +2197,11 @@ if (loading) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsCartOpen(false)}
-              className="fixed inset-0 bg-slate-900/75 z-50"
+              className="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm"
             />
             <motion.div 
+              data-catalog-dialog="cart"
+              tabIndex={-1}
               role="dialog"
               aria-modal="true"
               aria-label="Tu Carrito"
@@ -2016,14 +2242,15 @@ if (loading) {
               </div>
 
               <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
-                {cart.map((item) => (
+                {cart.map((item, index) => (
                   <div 
                     key={item.product.id} 
+                    style={{ '--catalog-row-index': index } as React.CSSProperties}
                     className={cn(
-                      "flex gap-3 rounded-2xl border p-3 transition-all duration-300 sm:gap-4 sm:p-4",
-                      darkMode 
-                        ? "bg-[#1a1a1a] border-[#2a2a2a] hover:border-white/10" 
-                        : "bg-white border-slate-100 shadow-sm"
+                      'catalog-cart-row flex gap-3 rounded-2xl border p-3 transition-all duration-300 sm:gap-4 sm:p-4',
+                      darkMode
+                        ? 'bg-[#1a1a1a] border-[#2a2a2a] hover:border-white/10'
+                        : 'bg-white border-slate-100 shadow-sm'
                     )}
                   >
                     <div className={cn(
@@ -2096,7 +2323,7 @@ if (loading) {
                           onClick={() => requestRemoveFromCart(item.product.id)}
                           className={cn(
                             "p-2 rounded-xl transition-colors",
-                            darkMode ? "text-white/20 hover:text-rose-500 hover:bg-rose-500/10" : "text-slate-400 hover:text-rose-500 hover:bg-rose-50"
+                            darkMode ? "text-white/50 hover:text-rose-300 hover:bg-rose-500/10" : "text-slate-600 hover:text-rose-700 hover:bg-rose-50"
                           )}
                         >
                           <Trash2 size={18} />
@@ -2153,7 +2380,7 @@ if (loading) {
                     <div className="space-y-2" data-testid="super-offer-cart-totals">
                       <div className="flex items-center justify-between text-sm"><span className={darkMode ? 'text-white/60' : 'text-slate-600'}>Subtotal</span><span className="font-semibold">{formatCurrency(cartTotal)}</span></div>
                       <div className="flex items-center justify-between text-sm"><span className={darkMode ? 'text-white/60' : 'text-slate-600'}>Envío (por pedido)</span><span className="font-semibold">{formatCurrency(superOfferShipping)}</span></div>
-                      <div className="flex items-center justify-between border-t border-current/10 pt-2"><span className="font-bold">Total a pagar</span><span className="text-3xl font-black tracking-tight" data-testid="super-offer-total">{formatCurrency(orderTotal)}</span></div>
+                      <div className="flex items-center justify-between border-t border-current/10 pt-2"><span className="font-bold">Total a pagar</span><span key={orderTotal} className="catalog-cart-total-change text-3xl font-black tracking-tight" data-testid="super-offer-total">{formatCurrency(orderTotal)}</span></div>
                     </div>
                   ) : (
                     <div className="flex items-center justify-between">
@@ -2161,7 +2388,7 @@ if (loading) {
                         <span className={cn("font-bold uppercase text-[10px] tracking-[0.2em]", darkMode ? "text-white/30" : "text-slate-400")}>Total a pagar</span>
                         <div className={cn("h-0.5 w-8 rounded-full", darkMode ? "bg-white/10" : "bg-slate-200")} />
                       </div>
-                      <span className={cn("text-4xl font-black tracking-tighter", darkMode ? "text-white" : "text-slate-900")}>{formatCurrency(cartTotal)}</span>
+                      <span key={cartTotal} className={cn("catalog-cart-total-change text-4xl font-black tracking-tighter", darkMode ? "text-white" : "text-slate-900")}>{formatCurrency(cartTotal)}</span>
                     </div>
                   )}
                   {isSuperOffersRoute && !superOfferActive && <p role="alert" className="rounded-xl bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-950">La tanda ya cerró. Próxima tanda pronto.</p>}
@@ -2403,18 +2630,23 @@ if (loading) {
             : row.categoryId === product.categoryId)).slice(0, 4);
           const price = getDisplayedPrice(product);
           const close = closeProduct;
-          const addSelected = () => { for (let index = 0; index < detailQuantity; index += 1) addToCart(product, price); close(); };
-          return <motion.div data-testid="catalog-product-detail-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="fixed inset-0 z-[100] flex items-end justify-center md:items-center md:p-6" role="dialog" aria-modal="true" aria-label={product.name}>
+          const addSelected = (source: HTMLElement) => {
+            for (let index = 0; index < detailQuantity; index += 1) {
+              addToCart(product, price, index === 0 ? source : undefined);
+            }
+            close();
+          };
+          return <motion.div data-catalog-dialog="product" tabIndex={-1} data-testid="catalog-product-detail-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="fixed inset-0 z-[100] flex items-end justify-center md:items-center md:p-6" role="dialog" aria-modal="true" aria-label={product.name}>
             <motion.button type="button" aria-label="Cerrar ficha del producto" onClick={close} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="absolute inset-0 bg-black/80"/>
             <motion.section data-testid="catalog-product-detail-modal" data-catalog-theme={activeTheme} initial={{ y: 36, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 36, opacity: 0 }} transition={{ duration: 0.22, ease: 'easeOut' }} className={cn('relative z-10 flex h-[90dvh] max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border border-[var(--line)] md:h-auto md:max-h-[94dvh] md:rounded-3xl', darkMode ? 'bg-[#111] text-white' : 'bg-[#fcfaf5] text-[#1d2026]')} style={{ '--line': darkMode ? 'rgb(255 255 255 / .12)' : '#ddd8ce', '--ink-muted': darkMode ? '#a8abb3' : '#72757d', '--surface-muted': darkMode ? '#292c33' : '#f0ede6', '--surface-raised': darkMode ? '#24272d' : '#fffdf9' } as React.CSSProperties}>
               <div data-testid="product-sheet-handle" aria-hidden="true" onPointerDown={handleProductSheetPointerDown} onPointerUp={handleProductSheetPointerUp} onPointerCancel={() => { productSheetDragStartY.current = null; }} className="flex h-6 shrink-0 touch-none select-none items-center justify-center md:hidden"><span className={cn('h-1.5 w-12 rounded-full', darkMode ? 'bg-white/35' : 'bg-slate-400/60')}/></div>
               <header className="flex min-h-14 items-center gap-2 border-b border-[var(--line)] px-4"><button type="button" onClick={close} aria-label="Volver al catálogo" className="grid size-11 place-items-center rounded-full"><X size={21}/></button><span className="min-w-0 flex-1 truncate font-semibold">{product.name}</span><button type="button" onClick={() => void handleShareProduct(product,'copy')} aria-label="Compartir producto" className="grid size-11 place-items-center rounded-full"><Share2 size={18}/></button></header>
               <div className="min-h-0 flex-1 overflow-y-auto"><div className="grid gap-5 p-4 md:grid-cols-2 md:p-6">
                 <div className="space-y-3"><div className="relative aspect-square overflow-hidden rounded-2xl bg-[var(--surface-muted)]">{images.length ? <img src={images[Math.min(lightboxImageIndex,images.length-1)]} alt={product.name} className="size-full object-contain"/> : <div className="grid size-full place-items-center"><ShoppingBag size={52}/></div>}{images.length>1&&<><button type="button" aria-label="Foto anterior" onClick={()=>setLightboxImageIndex(index=>(index-1+images.length)%images.length)} className="absolute left-2 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-white"><ChevronLeft/></button><button type="button" aria-label="Foto siguiente" onClick={()=>setLightboxImageIndex(index=>(index+1)%images.length)} className="absolute right-2 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-white"><ChevronRight/></button></>}</div><div className="flex gap-2 overflow-x-auto">{images.map((image,index)=><button key={`${image}-${index}`} type="button" aria-label={`Ver foto ${index+1}`} aria-pressed={lightboxImageIndex===index} onClick={()=>setLightboxImageIndex(index)} className={`size-14 shrink-0 overflow-hidden rounded-xl border-2 ${lightboxImageIndex===index?'border-[var(--brand)]':'border-transparent'}`}><img src={image} alt="" className="size-full object-cover"/></button>)}</div></div>
-                <div className="space-y-4"><p className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">{categories.find(category=>category.id===product.categoryId)?.name??product.category??'General'}</p><h2 className="text-2xl font-black leading-tight">{product.name}</h2>{(config.showPrices || (isSuperOffersRoute && superOfferActive))&&<p className="text-3xl font-black" style={{color:accentColor}}>{formatCurrency(price)}</p>}{product.description&&<div><h3 className="font-bold">Descripción</h3><p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-[var(--ink-muted)]">{product.description}</p></div>}<div className="flex min-h-12 items-center gap-3"><span className="flex-1 text-sm font-semibold">Cantidad</span><button type="button" aria-label="Quitar una unidad" onClick={()=>setDetailQuantity(value=>Math.max(1,value-1))} className="grid size-11 place-items-center rounded-xl border border-[var(--line)]"><Minus size={17}/></button><span aria-live="polite" className="min-w-8 text-center font-bold">{detailQuantity}</span><button type="button" aria-label="Agregar una unidad" onClick={()=>setDetailQuantity(value=>Math.min(9999,value+1))} className="grid size-11 place-items-center rounded-xl border border-[var(--line)]"><Plus size={17}/></button></div><div className="hidden grid-cols-2 gap-2 md:grid"><button type="button" aria-label="Copiar link" onClick={()=>void handleShareProduct(product,'copy')} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--line)] text-sm font-semibold"><Copy size={17}/>{shareCopied?'Copiado':'Copiar link'}</button>{presentation.showWhatsAppButton&&<button type="button" onClick={()=>void handleShareProduct(product,'whatsapp')} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-bold text-white"><MessageCircle size={18}/>WhatsApp</button>}</div><button type="button" onClick={addSelected} disabled={!isProductOrderable(product)} className="hidden min-h-14 w-full rounded-2xl text-base font-bold text-white disabled:opacity-50 md:block" style={{backgroundColor:accentColor}}>Agregar al carrito · {formatCurrency(price*detailQuantity)}</button></div>
+                <div className="space-y-4"><p className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">{categories.find(category=>category.id===product.categoryId)?.name??product.category??'General'}</p><h2 className="text-2xl font-black leading-tight">{product.name}</h2>{(config.showPrices || (isSuperOffersRoute && superOfferActive))&&<p className="text-3xl font-black" style={{color:accentColor}}>{formatCurrency(price)}</p>}{product.description&&<div><h3 className="font-bold">Descripción</h3><p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-[var(--ink-muted)]">{product.description}</p></div>}<div className="flex min-h-12 items-center gap-3"><span className="flex-1 text-sm font-semibold">Cantidad</span><button type="button" aria-label="Quitar una unidad" onClick={()=>setDetailQuantity(value=>Math.max(1,value-1))} className="grid size-11 place-items-center rounded-xl border border-[var(--line)]"><Minus size={17}/></button><span aria-live="polite" className="min-w-8 text-center font-bold">{detailQuantity}</span><button type="button" aria-label="Agregar una unidad" onClick={()=>setDetailQuantity(value=>Math.min(9999,value+1))} className="grid size-11 place-items-center rounded-xl border border-[var(--line)]"><Plus size={17}/></button></div><div className="hidden grid-cols-2 gap-2 md:grid"><button type="button" aria-label="Copiar link" onClick={()=>void handleShareProduct(product,'copy')} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--line)] text-sm font-semibold"><Copy size={17}/>{shareCopied?'Copiado':'Copiar link'}</button>{presentation.showWhatsAppButton&&<button type="button" onClick={()=>void handleShareProduct(product,'whatsapp')} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-bold text-white"><MessageCircle size={18}/>WhatsApp</button>}</div><button type="button" onClick={event=>addSelected(event.currentTarget)} disabled={!isProductOrderable(product)} className="hidden min-h-14 w-full rounded-2xl text-base font-bold text-white disabled:opacity-50 md:block" style={{backgroundColor:accentColor}}>Agregar al carrito · {formatCurrency(price*detailQuantity)}</button></div>
               </div>{related.length>0&&<section className="border-t border-[var(--line)] p-4 pb-8"><h3 className="mb-3 font-bold">Productos relacionados</h3><div className="flex gap-3 overflow-x-auto">{related.map(row=><button key={row.id} type="button" onClick={()=>openProduct(row,true)} className="w-28 shrink-0 text-left"><span className="block aspect-square overflow-hidden rounded-xl bg-[var(--surface-muted)]">{(row.images?.[0]??row.imageUrl)&&<img src={row.images?.[0]??row.imageUrl} alt="" loading="lazy" className="size-full object-cover"/>}</span><span className="mt-1 block truncate text-xs font-semibold">{row.name}</span></button>)}</div></section>}</div>
               <footer className="grid shrink-0 gap-2 border-t border-[var(--line)] bg-[var(--surface-raised)] p-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] md:hidden">
-                <button type="button" onClick={addSelected} disabled={!isProductOrderable(product)} className="min-h-14 w-full rounded-2xl text-base font-bold text-white disabled:opacity-50" style={{backgroundColor:accentColor}}>Agregar al carrito · {formatCurrency(price*detailQuantity)}</button>
+                <button type="button" onClick={event=>addSelected(event.currentTarget)} disabled={!isProductOrderable(product)} className="min-h-14 w-full rounded-2xl text-base font-bold text-white disabled:opacity-50" style={{backgroundColor:accentColor}}>Agregar al carrito · {formatCurrency(price*detailQuantity)}</button>
                 <div className="grid grid-cols-2 gap-2"><button type="button" aria-label="Copiar link" onClick={() => void handleShareProduct(product,'copy')} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--line)] text-sm font-semibold"><Copy size={17}/>{shareCopied?'Copiado':'Copiar link'}</button>{presentation.showWhatsAppButton&&<button type="button" onClick={() => void handleShareProduct(product,'whatsapp')} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-bold text-white"><MessageCircle size={18}/>WhatsApp</button>}</div>
               </footer>
               </motion.section>
@@ -2498,5 +2730,6 @@ if (loading) {
         )}
       </AnimatePresence>
     </div>
+    </MotionConfig>
   );
 }
