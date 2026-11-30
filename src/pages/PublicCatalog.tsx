@@ -7,7 +7,7 @@ import type { CatalogChannel, CatalogConfig, Category, PublicCatalogProduct, Pub
 import { formatCurrency, cn, roundPrice } from '../lib/utils';
 import { notifyPublicOrderOwner, createPublicCatalogOrder, createPublicResellerSupplierRoundOrder, getPublicCatalogProducts, getPublicResellerBuyingPolicy, getPublicResellerSupplierRounds, getResellerCatalogStatus, resolvePublicCatalogSlug, unlockResellerCatalog } from '../lib/publicCatalog';
 import { createPublicSuperOfferOrder, getPublicSuperOffer, type PublicSuperOfferProduct, type PublicSuperOfferResponse } from '../lib/superOffersApi';
-import { calculateSuperOfferShipping, getSuperOfferCountdown } from '../lib/superOffers';
+import { calculateSuperOfferShipping, getSuperOfferCountdown, getSuperOfferNoticeTextColor, resolveSuperOfferNoticeColor } from '../lib/superOffers';
 import { getResellerBuyingPolicyLines } from '../lib/resellerBuyingPolicy';
 import { getCatalogShareUrl } from '../lib/catalogShare';
 import { buildCatalogOrderWhatsAppMessage, buildSuperOfferOrderWhatsAppMessage, type DeliveryMethod } from '../lib/catalogOrder';
@@ -1437,9 +1437,8 @@ if (loading) {
   const superOfferMaxDiscount = superOfferActive
     ? (superOffer?.products ?? []).reduce((maximum, product) => Math.max(maximum, product.discountPercent), 0)
     : 0;
-  const superOfferBannerColor = {
-    red: '#b91c1c', orange: '#c2410c', violet: '#6d28d9', blue: '#1d4ed8',
-  }[superOffer?.batch?.noticeColor ?? 'red'];
+  const superOfferBannerColor = resolveSuperOfferNoticeColor(superOffer?.batch?.noticeColor);
+  const superOfferBannerTextColor = getSuperOfferNoticeTextColor(superOfferBannerColor);
   const superOfferAnnouncement = superOfferActive && superOffer?.batch
     ? `SÚPER OFERTAS POR POCOS DÍAS · CIERRA EL ${new Date(superOffer.batch.endsAt).toLocaleString('es-AR', { weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
     : 'PRÓXIMA TANDA PRONTO';
@@ -1686,7 +1685,7 @@ if (loading) {
         <CatalogAnnouncement
           text={isSuperOffersRoute ? superOfferAnnouncement : presentation.ambience.announcementText}
           backgroundColor={isSuperOffersRoute ? superOfferBannerColor : announcementBackgroundColor}
-          textColor={isSuperOffersRoute ? '#ffffff' : announcementTextColor}
+          textColor={isSuperOffersRoute ? superOfferBannerTextColor : announcementTextColor}
         />
       </header>
 
@@ -1694,7 +1693,7 @@ if (loading) {
       {isSuperOffersRoute ? (
         <>
           {superOfferActive ? (
-            <section data-testid="super-offer-hero" aria-label="Tanda abierta de Súper ofertas" className="relative isolate mx-auto mt-4 w-[calc(100%-2rem)] max-w-7xl overflow-hidden rounded-3xl px-5 py-7 text-white shadow-xl sm:mt-6 sm:rounded-[2rem] sm:px-10 sm:py-10" style={{ background: `linear-gradient(135deg, ${superOfferBannerColor}, ${superOfferBannerColor}c9 60%, #111827)` }}>
+            <section data-testid="super-offer-hero" aria-label="Tanda abierta de Súper ofertas" className="relative isolate mx-auto mt-4 w-[calc(100%-2rem)] max-w-7xl overflow-hidden rounded-3xl px-5 py-7 shadow-xl sm:mt-6 sm:rounded-[2rem] sm:px-10 sm:py-10" style={{ backgroundColor: superOfferBannerColor, color: superOfferBannerTextColor }}>
               <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
                 <span className="super-offer-float absolute right-[14%] top-8 grid size-12 place-items-center rounded-full bg-amber-300 text-lg font-black text-amber-950 shadow-lg">%</span>
                 <span className="super-offer-float super-offer-float--delay absolute right-[28%] top-24 grid size-9 place-items-center rounded-full bg-white text-sm font-black text-slate-900 shadow-lg">%</span>
@@ -1706,15 +1705,15 @@ if (loading) {
               <div className="relative max-w-3xl">
                 <span className="inline-flex items-center gap-2 rounded-full bg-emerald-400/20 px-3 py-1.5 text-xs font-black tracking-wide text-emerald-100"><span className="super-offer-live-dot size-2.5 rounded-full bg-emerald-300"/>TANDA ABIERTA</span>
                 <h1 className="mt-4 text-4xl font-black tracking-tight sm:text-6xl">SÚPER OFERTAS</h1>
-                <p className="mt-3 max-w-2xl text-base font-semibold text-white/90 sm:text-xl">{showSuperOfferComparePrice ? `Hasta ${superOfferMaxDiscount} % menos. Pedí uno o dos productos antes de que cierre.` : 'Precios especiales por pocos días. Pedí antes de que cierre.'}</p>
+                <p className="mt-3 max-w-2xl text-base font-semibold opacity-90 sm:text-xl">{showSuperOfferComparePrice ? `Hasta ${superOfferMaxDiscount} % menos. Pedí uno o dos productos antes de que cierre.` : 'Precios especiales por pocos días. Pedí antes de que cierre.'}</p>
                 {superOfferCountdown && <div data-testid="super-offer-countdown" aria-label={`${superOfferCountdown.days} días, ${superOfferCountdown.hours} horas y ${superOfferCountdown.minutes} minutos`} className="mt-5 inline-flex items-center gap-3 rounded-2xl bg-slate-950 px-4 py-3 text-amber-300 shadow-lg sm:px-6"><Clock3 size={20} aria-hidden="true"/><span className="text-lg font-black tabular-nums sm:text-2xl">{superOfferCountdown.days}d {String(superOfferCountdown.hours).padStart(2, '0')}h {String(superOfferCountdown.minutes).padStart(2, '0')}m</span></div>}
               </div>
             </section>
           ) : (
-            <section data-testid="super-offer-closed" className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-7xl rounded-3xl px-5 py-8 text-white shadow-xl sm:mt-6 sm:rounded-[2rem] sm:px-10 sm:py-10" style={{ background: `linear-gradient(135deg, ${superOfferBannerColor}, #111827)` }}>
-              <p className="text-xs font-black uppercase tracking-[0.2em] text-white/70">Súper ofertas</p>
+            <section data-testid="super-offer-closed" className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-7xl rounded-3xl px-5 py-8 shadow-xl sm:mt-6 sm:rounded-[2rem] sm:px-10 sm:py-10" style={{ backgroundColor: superOfferBannerColor, color: superOfferBannerTextColor }}>
+              <p className="text-xs font-black uppercase tracking-[0.2em] opacity-70">Súper ofertas</p>
               <h1 className="mt-2 text-3xl font-black sm:text-5xl">Próxima tanda pronto</h1>
-              <p className="mt-3 max-w-2xl text-sm font-medium text-white/80 sm:text-base">La tanda actual ya terminó. Volvé a mirar dentro de poco o consultanos por WhatsApp.</p>
+              <p className="mt-3 max-w-2xl text-sm font-medium opacity-80 sm:text-base">La tanda actual ya terminó. Volvé a mirar dentro de poco o consultanos por WhatsApp.</p>
               <div className="mt-5 flex flex-wrap gap-3">
                 <a href={`/catalogo/${encodeURIComponent(slug ?? '')}`} className="inline-flex min-h-12 items-center justify-center rounded-xl bg-white px-5 text-sm font-bold text-slate-900">Ver catálogo normal</a>
                 {config.whatsappNumber && <a href={`https://wa.me/${config.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent(formatCatalogWhatsAppMessage(presentation.whatsappCatalogMessageTemplate, { product: '', price: '', businessName, link: `${window.location.origin}/catalogo/${encodeURIComponent(slug ?? '')}` }))}`} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-bold text-white"><MessageCircle size={18}/>WhatsApp</a>}

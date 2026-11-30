@@ -1,7 +1,41 @@
 import { roundPrice } from './utils';
 
 export type SuperOfferShippingMode = 'fixed' | 'percent';
-export type SuperOfferNoticeColor = 'red' | 'orange' | 'violet' | 'blue';
+export type SuperOfferNoticeColor = 'red' | 'orange' | 'violet' | 'blue' | `#${string}`;
+
+const SUPER_OFFER_NOTICE_PRESETS = {
+  red: '#b91c1c',
+  orange: '#c2410c',
+  violet: '#6d28d9',
+  blue: '#1d4ed8',
+} as const;
+
+export function isCustomSuperOfferNoticeColor(value: unknown): value is `#${string}` {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+}
+
+export function normalizeSuperOfferNoticeColor(value: unknown): SuperOfferNoticeColor {
+  if (value === 'red' || value === 'orange' || value === 'violet' || value === 'blue') return value;
+  if (isCustomSuperOfferNoticeColor(value)) return value.toLowerCase() as `#${string}`;
+  return 'red';
+}
+
+export function resolveSuperOfferNoticeColor(value: unknown): string {
+  const normalized = normalizeSuperOfferNoticeColor(value);
+  if (isCustomSuperOfferNoticeColor(normalized)) return normalized;
+  return SUPER_OFFER_NOTICE_PRESETS[normalized];
+}
+
+export function getSuperOfferNoticeTextColor(backgroundColor: string): '#ffffff' | '#111827' {
+  const color = /^#[0-9a-f]{6}$/i.test(backgroundColor) ? backgroundColor.slice(1) : 'b91c1c';
+  const channels = [0, 2, 4].map(index => parseInt(color.slice(index, index + 2), 16) / 255);
+  const linear = channels.map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+  const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  const darkTextLuminance = 0.009;
+  const whiteContrast = 1.05 / (luminance + 0.05);
+  const darkContrast = (luminance + 0.05) / (darkTextLuminance + 0.05);
+  return whiteContrast >= darkContrast ? '#ffffff' : '#111827';
+}
 
 export interface SuperOfferPricePreview {
   resellerPrice: number;

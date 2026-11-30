@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 import { getCatalogOrderAnalyticsContext } from './catalogAnalytics';
-import type { SuperOfferNoticeColor, SuperOfferShippingMode } from './superOffers';
+import { normalizeSuperOfferNoticeColor, type SuperOfferNoticeColor, type SuperOfferShippingMode } from './superOffers';
 
 export interface PublicSuperOfferBatch {
   id: string;
@@ -62,6 +62,7 @@ export async function getPublicSuperOffer(slug: string): Promise<PublicSuperOffe
     active: Boolean(payload.active && batch?.id),
     batch: batch ? {
       ...batch,
+      noticeColor: normalizeSuperOfferNoticeColor(batch.noticeColor),
       shippingValue: Number(batch.shippingValue ?? 0),
       showComparePrice: batch.showComparePrice === true,
     } : null,
@@ -83,6 +84,7 @@ export async function getOwnerSuperOfferState(): Promise<OwnerSuperOfferState> {
   return {
     batch: batch ? {
       ...batch,
+      noticeColor: normalizeSuperOfferNoticeColor(batch.noticeColor),
       extraPercent: Number(batch.extraPercent ?? 20),
       showComparePrice: batch.showComparePrice === true,
       shippingValue: Number(batch.shippingValue ?? 5000),

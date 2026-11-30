@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Check, Clock3, Copy, Eye, Loader2, Search, Sparkles, X } from 'lucide-react';
 import type { PriceList, PriceListItem, Product } from '../../types';
 import { resolvePriceListPrice } from '../../lib/priceListPricing';
-import { calculateSuperOfferPrice, estimateHabitualMarkup, suggestedSuperOfferPercent, type SuperOfferNoticeColor, type SuperOfferShippingMode } from '../../lib/superOffers';
+import { calculateSuperOfferPrice, estimateHabitualMarkup, getSuperOfferNoticeTextColor, isCustomSuperOfferNoticeColor, normalizeSuperOfferNoticeColor, resolveSuperOfferNoticeColor, suggestedSuperOfferPercent, type SuperOfferNoticeColor, type SuperOfferShippingMode } from '../../lib/superOffers';
 import { closeSuperOfferBatch, getOwnerSuperOfferState, saveSuperOfferBatch, type OwnerSuperOfferBatch, type OwnerSuperOfferState } from '../../lib/superOffersApi';
 import { formatCurrency } from '../../lib/utils';
 import ProductThumbnail from '../stock/ProductThumbnail';
@@ -16,11 +16,11 @@ interface SuperOffersManagerProps {
 
 type DurationChoice = '2' | '3' | '5' | 'custom';
 
-const noticeColors: Array<[SuperOfferNoticeColor, string, string]> = [
-  ['red', 'Rojo', 'bg-rose-600'],
-  ['orange', 'Naranja', 'bg-orange-500'],
-  ['violet', 'Violeta', 'bg-violet-600'],
-  ['blue', 'Azul', 'bg-blue-600'],
+const noticeColors: Array<[SuperOfferNoticeColor, string]> = [
+  ['red', 'Rojo'],
+  ['orange', 'Naranja'],
+  ['violet', 'Violeta'],
+  ['blue', 'Azul'],
 ];
 
 function localDateTime(value: string): string {
@@ -85,6 +85,8 @@ export default function SuperOffersManager({ list, products, items, canWrite }: 
     catalogSalePrice: sampleProduct.product.showInCatalog ? sampleProduct.product.salePrice : null,
     habitualMarkup,
   }) : null;
+  const noticeBackgroundColor = resolveSuperOfferNoticeColor(noticeColor);
+  const noticeTextColor = getSuperOfferNoticeTextColor(noticeBackgroundColor);
   const activeLink = ownerState?.slug ? `${window.location.origin}/ofertas/${encodeURIComponent(ownerState.slug)}` : '';
 
   const applyOwnerState = (state: OwnerSuperOfferState) => {
@@ -98,7 +100,7 @@ export default function SuperOffersManager({ list, products, items, canWrite }: 
       setShowComparePrice(saved.showComparePrice);
       setShippingMode(saved.shippingMode);
       setShippingValue(saved.shippingValue);
-      setNoticeColor(saved.noticeColor);
+      setNoticeColor(normalizeSuperOfferNoticeColor(saved.noticeColor));
       setCustomEndsAt(localDateTime(saved.endsAt));
       setDurationChoice('custom');
       setSelectedIds(new Set(saved.productIds));
@@ -246,7 +248,7 @@ export default function SuperOffersManager({ list, products, items, canWrite }: 
   const previewPanel = previewOpen ? (
     <section id="super-offer-preview" role="region" aria-label="Vista previa de Súper ofertas" className="relative scroll-mb-28 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-1)] p-5 text-[var(--ink)]">
       <button type="button" aria-label="Cerrar vista previa" onClick={() => setPreviewOpen(false)} className="absolute right-3 top-3 grid size-9 place-items-center rounded-full border border-[var(--line)]"><X size={17}/></button>
-      <div className={`rounded-2xl p-5 text-white ${noticeColors.find(([value]) => value === noticeColor)?.[2]}`}>
+      <div className="rounded-2xl p-5" style={{ backgroundColor: noticeBackgroundColor, color: noticeTextColor }}>
         <span className="inline-flex items-center gap-2 rounded-full bg-emerald-400/20 px-3 py-1 text-xs font-bold"><span className="size-2 rounded-full bg-emerald-300"/>TANDA ABIERTA</span>
         <Sparkles className="float-right"/>
         <h3 className="mt-3 text-2xl font-black">SÚPER OFERTAS</h3>
@@ -325,7 +327,18 @@ export default function SuperOffersManager({ list, products, items, canWrite }: 
 
         <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface-1)] p-4">
           <h3 className="font-semibold text-[var(--ink)]">Color del aviso</h3>
-          <div className="mt-3 flex flex-wrap gap-2">{noticeColors.map(([value, label, color]) => <button key={value} type="button" aria-pressed={noticeColor === value} onClick={() => setNoticeColor(value)} disabled={!canWrite || busy} className={`min-h-10 rounded-full px-3 text-sm font-semibold text-white ring-offset-2 aria-pressed:ring-2 ${color}`}>{label}</button>)}</div>
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">Elegí un tono o ajustalo a los colores de tu negocio.</p>
+          <div role="group" aria-label="Color del aviso" className="mt-3 flex flex-wrap items-center gap-2">
+            {noticeColors.map(([value, label]) => {
+              const color = resolveSuperOfferNoticeColor(value);
+              return <button key={value} type="button" aria-pressed={noticeColor === value} onClick={() => setNoticeColor(value)} disabled={!canWrite || busy} className="min-h-11 rounded-full px-4 text-sm font-semibold ring-offset-2 ring-offset-[var(--surface-1)] aria-pressed:ring-2" style={{ backgroundColor: color, color: getSuperOfferNoticeTextColor(color) }}>{label}</button>;
+            })}
+            <label className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3 text-sm font-semibold text-[var(--ink)] ring-offset-2 ring-offset-[var(--surface-1)] ${isCustomSuperOfferNoticeColor(noticeColor) ? 'border-[var(--accent)] ring-2' : 'border-[var(--line)]'}`}>
+              <input aria-label="Elegir color personalizado" type="color" value={noticeBackgroundColor} onChange={event => setNoticeColor(normalizeSuperOfferNoticeColor(event.target.value))} disabled={!canWrite || busy} className="size-7 cursor-pointer rounded-full border-0 bg-transparent p-0 disabled:cursor-not-allowed" />
+              <span>Personalizado</span>
+              {isCustomSuperOfferNoticeColor(noticeColor) && <span className="font-mono text-xs text-[var(--ink-muted)]">{noticeColor.toUpperCase()}</span>}
+            </label>
+          </div>
         </section>
 
         <div className="flex flex-wrap gap-2">
