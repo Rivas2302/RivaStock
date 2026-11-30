@@ -955,10 +955,13 @@ export default function Stock() {
         soldLast60Days: 0,
         soldLast90Days: 0,
       };
-      const daysInactive = movement.lastSaleDate
-        ? Math.max(0, todayNumber - stockCalendarDayNumber(movement.lastSaleDate))
+      const inactiveSince = movement.lastSaleDate ?? parseStockCalendarDate(product.createdAt);
+      const daysInactive = inactiveSince
+        ? Math.max(0, todayNumber - stockCalendarDayNumber(inactiveSince))
         : null;
-      if (thresholdDays === null ? daysInactive !== null : daysInactive !== null && daysInactive < thresholdDays) continue;
+      if (thresholdDays === null
+        ? movement.lastSaleDate !== null
+        : daysInactive === null || daysInactive < thresholdDays) continue;
 
       const code = getProductSearchCode(product);
       const ownerLabel = holdingsEnabled
@@ -1419,8 +1422,21 @@ export default function Stock() {
                         <td className="px-3 py-3">
                           <div className="flex items-center gap-3"><ProductThumbnail product={row.product} sizeClassName="size-10" /><div className="min-w-0"><p className="max-w-56 truncate font-semibold text-slate-900 dark:text-white">{row.product.name}</p><p className="text-xs text-slate-500 dark:text-slate-400">{row.product.category || 'Sin categoría'} · Venta {formatCurrency(row.product.salePrice)}</p><p className="text-[11px] text-slate-500 dark:text-slate-400">Costo conocido: {row.unitsWithCost}/{row.stock} u.</p></div></div>
                         </td>
-                        <td className="px-3 py-3 text-slate-600 dark:text-slate-300">{row.lastSaleDate ? formatStockCalendarDate(row.lastSaleDate) : <span className="font-semibold text-amber-700 dark:text-amber-300">Nunca vendido</span>}</td>
-                        <td className="px-3 py-3 text-right">{row.daysInactive === null ? '—' : row.daysInactive + ' días'}</td>
+                        <td className="px-3 py-3 text-slate-600 dark:text-slate-300">{row.lastSaleDate ? formatStockCalendarDate(row.lastSaleDate) : (
+                          <div>
+                            <span className="font-semibold text-amber-700 dark:text-amber-300">Nunca vendido</span>
+                            <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+                              Alta: {parseStockCalendarDate(row.product.createdAt)
+                                ? formatStockCalendarDate(parseStockCalendarDate(row.product.createdAt)!)
+                                : 'Sin fecha registrada'}
+                            </span>
+                          </div>
+                        )}</td>
+                        <td className="px-3 py-3 text-right">
+                          {row.daysInactive === null ? '—' : (
+                            <span>{row.daysInactive} días{row.lastSaleDate ? '' : ' desde el alta'}</span>
+                          )}
+                        </td>
                         <td className="px-3 py-3 text-right">{row.soldLast30Days.toLocaleString('es-AR')}</td>
                         <td className="px-3 py-3 text-right">{row.soldLast60Days.toLocaleString('es-AR')}</td>
                         <td className="px-3 py-3 text-right">{row.soldLast90Days.toLocaleString('es-AR')}</td>
