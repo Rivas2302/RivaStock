@@ -79,7 +79,7 @@ export async function getPublicCatalogCategories(ownerUid: string): Promise<Cate
 }
 
 export async function getPublicCatalogProducts(slug: string): Promise<PublicCatalogProduct[]> {
-  const PAGE_SIZE = 40;
+  const PAGE_SIZE = 200;
   const products: PublicCatalogProduct[] = [];
   const seenCursors = new Set<string>();
   let cursor: { createdAt: string; name: string; id: string } | null = null;
