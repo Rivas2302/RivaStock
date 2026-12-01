@@ -4,6 +4,7 @@ import type { CatalogConfig, Category, Product } from '../../types';
 import type { CatalogPresentation } from '../../lib/catalogPresentation';
 import { getAllCategoryPhotoUrls, getCategoryPhotoUrls } from '../../lib/catalogCategoryPhotos';
 import { CATALOG_SECTION_LABELS, getCatalogHeroVideoOpacity, getCatalogOfferPrice, getActiveCatalogTheme, CATALOG_THEME_OPTIONS, isSecureCatalogMediaUrl, normalizeCatalogSections } from '../../lib/catalogPresentation';
+import CatalogChristmasDecorations from '../catalog/CatalogChristmasDecorations';
 import { formatCurrency, roundPrice } from '../../lib/utils';
 
 interface Props {
@@ -19,7 +20,8 @@ export default function CatalogLivePreview({ config, presentation, categories, p
   const [device, setDevice] = useState<'desktop' | 'mobile'>(() => typeof window !== 'undefined' && window.innerWidth >= 1280 ? 'desktop' : 'mobile');
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState('all');
-  const theme = CATALOG_THEME_OPTIONS.find(item => item.id === getActiveCatalogTheme(presentation));
+  const activeTheme = getActiveCatalogTheme(presentation);
+  const theme = CATALOG_THEME_OPTIONS.find(item => item.id === activeTheme);
   const cover = presentation.useBusinessCover ? presentation.heroImageUrl || config.bannerUrl : '';
   const heroVideo = presentation.heroVideo?.url?.trim() && isSecureCatalogMediaUrl(presentation.heroVideo.url) ? presentation.heroVideo : null;
   const heroVideoPoster = heroVideo?.posterUrl && isSecureCatalogMediaUrl(heroVideo.posterUrl) ? heroVideo.posterUrl : '';
@@ -72,11 +74,14 @@ export default function CatalogLivePreview({ config, presentation, categories, p
       </div>
     </div>
     <header className={`relative flex flex-col justify-end overflow-hidden bg-cover bg-center p-5 text-white ${compact ? 'h-44' : 'h-56'}`} style={{ backgroundColor: presentation.heroColor, backgroundImage: heroPreviewImage ? `linear-gradient(90deg,rgba(0,0,0,${heroVideo ? heroOverlayOpacity : .62}),rgba(0,0,0,.12)),url(${heroPreviewImage})` : heroVideo ? `linear-gradient(rgba(0,0,0,${heroOverlayOpacity}),rgba(0,0,0,${heroOverlayOpacity}))` : undefined }}>
+      {activeTheme === 'christmas' && presentation.ambience.headerDecoration && <CatalogChristmasDecorations animated={presentation.ambience.animatedEffects} showSnow className={presentation.ambience.announcementText.trim() ? 'catalog-christmas-decorations--below-announcement' : ''}/>}
       {presentation.ambience.announcementText && <span className="absolute inset-x-0 top-0 px-3 py-2 text-center text-xs font-semibold" style={{ backgroundColor: config.announcementColor || presentation.accentColor }}>{presentation.ambience.announcementText}</span>}
       {heroVideo && <span className="absolute bottom-2 right-2 rounded-full bg-black/65 px-2 py-1 text-[10px] font-semibold text-white">Video de fondo · vista previa con imagen fija</span>}
-      <p className="text-xs font-semibold uppercase tracking-wide text-white/80">{theme?.label || 'Catálogo'}</p>
-      <h2 className="mt-1 text-2xl font-black leading-tight">{presentation.heroTitle || config.businessName || 'Tu catálogo'}</h2>
-      <p className="mt-1 line-clamp-2 text-sm text-white/85">{presentation.heroDescription || config.welcomeMessage}</p>
+      <div className="relative z-[3]">
+        <p className="text-xs font-semibold uppercase tracking-wide text-white/80">{theme?.label || 'Catálogo'}</p>
+        <h2 className="mt-1 text-2xl font-black leading-tight">{presentation.heroTitle || config.businessName || 'Tu catálogo'}</h2>
+        <p className="mt-1 line-clamp-2 text-sm text-white/85">{presentation.heroDescription || config.welcomeMessage}</p>
+      </div>
     </header>
     {(featuredProducts.length > 0 || offerProducts.length > 0) && <div className="grid gap-2 px-4 pt-4 sm:grid-cols-2">
       {featuredProducts.length > 0 && <div className="rounded-xl bg-[#e8eaf2] p-3 text-[#28334d]"><p className="text-xs font-bold uppercase tracking-wide">Selección de temporada</p><p className="mt-1 text-sm font-black">Elegidos para vos</p><p className="text-xs">{featuredProducts.length} destacados</p></div>}
@@ -114,7 +119,11 @@ export default function CatalogLivePreview({ config, presentation, categories, p
             ? offerPrice
             : roundPrice(product.salePrice);
           return <article key={product.id} className="overflow-hidden rounded-xl border border-[#e8e4dc] bg-white">
-            <div className="aspect-square bg-[#f0eee8]">{image && <img src={image} alt="" className="size-full object-cover"/>}</div>
+            <div className={[
+              'catalog-product-image relative aspect-square overflow-hidden bg-[#f0eee8]',
+              activeTheme === 'christmas' && presentation.ambience.productDecoration && 'catalog-product-image--festive',
+              activeTheme === 'christmas' && presentation.ambience.productDecoration && presentation.ambience.animatedEffects && 'catalog-product-image--animated',
+            ].filter(Boolean).join(' ')}>{image && <img src={image} alt="" className="size-full object-cover"/>}</div>
             <div className="p-2"><p className="line-clamp-2 min-h-8 text-xs font-semibold">{product.name}</p>{config.showPrices && <p className="mt-1 text-sm font-black" style={{ color: presentation.accentColor }}>{formatCurrency(price)}</p>}{config.showStock && <p className="text-xs text-[#77766f]">{product.stock > 0 ? 'Disponible' : 'Por pedido'}</p>}</div>
           </article>;
         })}

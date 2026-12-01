@@ -330,7 +330,18 @@ export default function CatalogCustomizer({ config, categories, products, canEdi
           return;
         }
       }
-      await onSave({ ...draftConfig, presentation: draft, welcomeMessage: draft.heroDescription, bannerColor: draft.heroColor, primaryColor: draft.accentColor, bannerUrl: draft.useBusinessCover ? draft.heroImageUrl || config.bannerUrl : null });
+      const savedConfig: CatalogConfig = {
+        ...config,
+        ...draftConfig,
+        presentation: draft,
+        welcomeMessage: draft.heroDescription,
+        bannerColor: draft.heroColor,
+        primaryColor: draft.accentColor,
+        bannerUrl: draft.useBusinessCover ? draft.heroImageUrl || config.bannerUrl : null,
+      };
+      await onSave(savedConfig);
+      setDraftConfig(savedConfig);
+      setDraft(normalize(savedConfig));
       const savedVideoUrl = draft.heroVideo?.url ?? '';
       const urlsToDelete = [...pendingHeroVideoUrlsRef.current].filter(url => url !== savedVideoUrl);
       pendingHeroVideoUrlsRef.current.clear();

@@ -24,7 +24,7 @@
   animation-delay: calc(var(--particle-index) * -.9s);
 }
 
-.catalog-theme-effects--christmas .catalog-theme-particle { background: #fff; box-shadow: 0 0 .4rem #fff; }
+.catalog-theme-effects--christmas .catalog-theme-particle { background: #fff; box-shadow: 0 0 .35rem #fff; opacity: .45; }
 .catalog-theme-effects--children-day .catalog-theme-particle { width: .6rem; height: .35rem; border-radius: .1rem; background: hsl(calc(var(--particle-index) * 27), 80%, 62%); }
 .catalog-theme-effects--new-year .catalog-theme-particle { width: .35rem; height: .7rem; border-radius: .05rem; background: #e6c76d; }
 .catalog-theme-effects--mothers-day .catalog-theme-particle { background: #d986a5; border-radius: 100% 0 100% 0; }
@@ -41,8 +41,7 @@
   opacity: var(--seasonal-opacity, .75);
 }
 .catalog-header-decoration svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; }
-.catalog-header-decoration--christmas { color: #b23a48; }
-.catalog-header-decoration--christmas circle { fill: #e7c76d; stroke: #fff0a6; animation: catalog-light-twinkle 1.8s ease-in-out infinite alternate; }
+.catalog-header-decoration--christmas { display: none; }
 .catalog-header-decoration--children-day { color: #6b55a1; }
 .catalog-header-decoration--children-day path:not(:first-child) { fill: #f2b548; stroke: #e06b72; stroke-width: 4; }
 .catalog-header-decoration--new-year { color: #c6a44b; }
@@ -63,7 +62,7 @@
 .catalog-countdown__time b { font-variant-numeric: tabular-nums; }
 
 .catalog-theme-card::after { position: absolute; z-index: 2; right: .8rem; bottom: .8rem; width: 1.25rem; height: 1.25rem; content: ''; pointer-events: none; opacity: .8; }
-.catalog-product-decorations.catalog-theme--christmas .catalog-theme-card::after { border: 2px solid #b23a48; border-radius: 50% 50% 45% 45%; background: #f1d58b; box-shadow: 0 -.35rem 0 -.2rem #b23a48; }
+.catalog-product-decorations.catalog-theme--christmas .catalog-theme-card::after { content: none; }
 .catalog-product-decorations.catalog-theme--children-day .catalog-theme-card::after { background: #f1c65a; clip-path: polygon(50% 0, 61% 34%, 98% 35%, 68% 57%, 80% 94%, 50% 72%, 20% 94%, 32% 57%, 2% 35%, 39% 34%); }
 .catalog-product-decorations.catalog-theme--new-year .catalog-theme-card { border-color: rgb(198 164 75 / .65); box-shadow: inset 0 0 0 1px rgb(198 164 75 / .14); }
 .catalog-product-decorations.catalog-theme--mothers-day .catalog-theme-card::after { border-radius: 100% 0 100% 0; background: #d986a5; transform: rotate(-20deg); }
@@ -76,7 +75,7 @@
 .catalog-theme-font--new-year h2, .catalog-theme-font--new-year h3 { font-family: Georgia, serif; }
 .catalog-floating-whatsapp { animation: catalog-whatsapp-pulse 2.8s ease-in-out infinite; }
 .public-catalog[data-document-hidden="true"] .catalog-floating-whatsapp { animation-play-state: paused !important; }
-.public-catalog[data-motion-paused="true"] .catalog-theme-effects * { animation-play-state: paused !important; }
+.public-catalog[data-seasonal-paused="true"] .catalog-theme-effects * { animation-play-state: paused !important; }
 .catalog-product-grid > .catalog-product-card { content-visibility: auto; contain-intrinsic-size: auto 22rem; }
 @media (min-width: 640px) {
   .catalog-product-grid > .catalog-product-card { contain-intrinsic-size: auto 30rem; }

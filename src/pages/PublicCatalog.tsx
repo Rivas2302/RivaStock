@@ -16,6 +16,7 @@ import { copyTextToClipboard } from '../lib/clipboard';
 import { CATALOG_SECTION_LABELS, CATALOG_THEME_OPTIONS, defaultCatalogPresentation, formatCatalogWhatsAppMessage, getActiveCatalogTheme, getCatalogAnnouncementBackgroundColor, getCatalogAnnouncementTextColor, getCatalogHeroTextTone, getCatalogHeroVideoOpacity, getCatalogOfferPrice, getCatalogThemeCountdown, isSecureCatalogMediaUrl, normalizeCatalogSections } from '../lib/catalogPresentation';
 import CatalogCountdown from '../components/catalog/CatalogCountdown';
 import CatalogAnnouncement from '../components/catalog/CatalogAnnouncement';
+import CatalogChristmasDecorations from '../components/catalog/CatalogChristmasDecorations';
 import '../components/catalog/catalogInteractions.css';
 import '../components/catalog/superOffers.css';
 
@@ -1507,8 +1508,8 @@ if (loading) {
       presentation.ambience.themedFont && activeTheme === 'children-day' && 'catalog-theme-font--children-day',
       presentation.ambience.themedFont && activeTheme === 'new-year' && 'catalog-theme-font--new-year',
       darkMode ? "bg-[#080808] text-white" : "bg-white text-slate-900"
-    )} data-motion-paused={motionPaused} data-document-hidden={documentHidden} data-reduced-motion={prefersReducedMotion} style={{ '--catalog-announcement-height': presentation.ambience.announcementText.trim() ? '2rem' : '0rem' } as React.CSSProperties}>
-      <Suspense fallback={null}><CatalogThemeEffects theme={activeTheme} ambience={presentation.ambience} motionPaused={motionPaused}/></Suspense>
+    )} data-motion-paused={motionPaused} data-seasonal-paused={documentHidden || prefersReducedMotion || Boolean(selectedProductForLightbox)} data-document-hidden={documentHidden} data-reduced-motion={prefersReducedMotion} style={{ '--catalog-announcement-height': presentation.ambience.announcementText.trim() ? '2rem' : '0rem' } as React.CSSProperties}>
+      <Suspense fallback={null}><CatalogThemeEffects theme={activeTheme} ambience={presentation.ambience} motionPaused={documentHidden || prefersReducedMotion || Boolean(selectedProductForLightbox)}/></Suspense>
       <AnimatePresence>
         {message && (
           <motion.div
@@ -1763,7 +1764,8 @@ if (loading) {
               : "from-black/10 via-black/5 to-transparent"
           )} style={heroVideoConfig ? { background: `linear-gradient(to bottom, rgb(0 0 0 / ${heroVideoOverlayOpacity * 0.72}) 0%, rgb(0 0 0 / ${heroVideoOverlayOpacity}) 65%, ${darkMode ? 'rgb(8 8 8)' : 'rgb(0 0 0 / 0)'} 100%)` } : undefined} />
 
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6 space-y-6">
+          {activeTheme === 'christmas' && presentation.ambience.headerDecoration && <CatalogChristmasDecorations animated={presentation.ambience.animatedEffects && !motionPaused}/>}
+          <div className="absolute inset-0 z-[3] flex flex-col items-center justify-center space-y-6 px-6 text-center">
             <motion.div
               key={`${heroSlide.id}-${heroSlideIndex}`}
               initial={{ opacity: 0, y: 30 }}
@@ -1997,7 +1999,11 @@ if (loading) {
                       <button
                         type="button"
                         aria-label={`Vista rápida de ${product.name}`}
-                        className="catalog-product-image relative block h-full w-full cursor-pointer overflow-hidden text-left"
+                        className={cn(
+                          'catalog-product-image relative block h-full w-full cursor-pointer overflow-hidden text-left',
+                          activeTheme === 'christmas' && presentation.ambience.productDecoration && 'catalog-product-image--festive',
+                          activeTheme === 'christmas' && presentation.ambience.productDecoration && presentation.ambience.animatedEffects && !prefersReducedMotion && 'catalog-product-image--animated',
+                        )}
                         onClick={() => openProduct(product)}
                       >
                         <img
