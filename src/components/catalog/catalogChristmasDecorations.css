@@ -36,7 +36,8 @@
 .catalog-christmas-decorations__bulb--red { --bulb-color: #dc5260; --bulb-glow: #ff9a9a; }
 .catalog-christmas-decorations__bulb--green { --bulb-color: #39a96b; --bulb-glow: #8bf0ac; }
 .catalog-christmas-decorations__bulb--warm { --bulb-color: #fff0b3; --bulb-glow: #fff8d9; }
-.catalog-christmas-decorations__bulb-glass { fill: var(--bulb-color); stroke: color-mix(in srgb, var(--bulb-color), white 60%); stroke-width: 2; }
+.catalog-christmas-decorations__bulb-glass { fill: var(--bulb-color); stroke: color-mix(in srgb, var(--bulb-color), white 60%); stroke-width: 2; transform-box: fill-box; transform-origin: center; transform: scaleX(.7); }
+.catalog-christmas-decorations--card .catalog-christmas-decorations__bulb-glass { transform: scaleX(1.7); }
 .catalog-christmas-decorations[data-animated="true"] .catalog-christmas-decorations__bulb { animation: catalog-christmas-bulb-glow 2.1s ease-in-out var(--bulb-delay, 0s) infinite alternate; }
 .catalog-christmas-decorations[data-animated="true"] .catalog-christmas-decorations__bulb-glass { filter: drop-shadow(0 0 5px var(--bulb-glow)); }
 
