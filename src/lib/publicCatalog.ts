@@ -30,9 +30,50 @@ const normalizePublicProduct = (payload: PublicProductPayload): PublicCatalogPro
 });
 
 export async function getPublicCatalogProducts(slug: string): Promise<PublicCatalogProduct[]> {
-  const { data, error } = await supabase.rpc('get_public_catalog_products', { p_slug: slug });
-  if (error) throw new Error(`[get_public_catalog_products] ${error.message}`);
-  return (Array.isArray(data) ? data : []).map((product) => normalizePublicProduct(product as PublicProductPayload));
+  const PAGE_SIZE = 40;
+  const products: PublicCatalogProduct[] = [];
+  const seenCursors = new Set<string>();
+  let cursor: { createdAt: string; name: string; id: string } | null = null;
+
+  while (true) {
+    const { data, error } = await supabase.rpc('get_public_catalog_products_page', {
+      p_slug: slug,
+      p_limit: PAGE_SIZE,
+      p_after_created_at: cursor?.createdAt ?? null,
+      p_after_name: cursor?.name ?? null,
+      p_after_id: cursor?.id ?? null,
+    });
+    if (error) throw new Error(`[get_public_catalog_products_page] ${error.message}`);
+
+    const page = data as unknown as {
+      items?: unknown;
+      hasMore?: unknown;
+      nextCursor?: unknown;
+    } | null;
+    if (!page || !Array.isArray(page.items)) {
+      throw new Error('[get_public_catalog_products_page] invalid response');
+    }
+
+    products.push(...page.items.map((product) => normalizePublicProduct(product as PublicProductPayload)));
+    if (page.hasMore !== true) return products;
+
+    const nextCursor = page.nextCursor as { createdAt?: unknown; name?: unknown; id?: unknown } | null;
+    if (
+      !nextCursor
+      || typeof nextCursor.createdAt !== 'string'
+      || typeof nextCursor.name !== 'string'
+      || typeof nextCursor.id !== 'string'
+    ) {
+      throw new Error('[get_public_catalog_products_page] missing next cursor');
+    }
+
+    const cursorKey = `${nextCursor.createdAt}\u0000${nextCursor.name}\u0000${nextCursor.id}`;
+    if (seenCursors.has(cursorKey)) {
+      throw new Error('[get_public_catalog_products_page] repeated cursor');
+    }
+    seenCursors.add(cursorKey);
+    cursor = { createdAt: nextCursor.createdAt, name: nextCursor.name, id: nextCursor.id };
+  }
 }
 
 export async function resolvePublicCatalogSlug(slug: string): Promise<string | null> {
