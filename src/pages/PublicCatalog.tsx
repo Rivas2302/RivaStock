@@ -1,11 +1,11 @@
 import { lazyWithRetry } from '../lib/lazyWithRetry';
 import React, { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { db, invalidateDbCache } from '../lib/db';
+import { invalidateDbCache } from '../lib/db';
 import { TOAST_DURATION_MS } from '../lib/constants';
 import type { CatalogChannel, CatalogConfig, Category, PublicCatalogProduct, PublicResellerCatalog, PublicResellerSupplierRound } from '../types';
 import { formatCurrency, cn, roundPrice } from '../lib/utils';
-import { notifyPublicOrderOwner, createPublicCatalogOrder, createPublicResellerSupplierRoundOrder, getPublicCatalogProducts, getPublicResellerBuyingPolicy, getPublicResellerSupplierRounds, getResellerCatalogStatus, resolvePublicCatalogSlug, unlockResellerCatalog } from '../lib/publicCatalog';
+import { notifyPublicOrderOwner, createPublicCatalogOrder, createPublicResellerSupplierRoundOrder, getPublicCatalogCategories, getPublicCatalogConfig, getPublicCatalogProducts, getPublicResellerBuyingPolicy, getPublicResellerSupplierRounds, getResellerCatalogStatus, resolvePublicCatalogSlug, unlockResellerCatalog } from '../lib/publicCatalog';
 import { createPublicSuperOfferOrder, getPublicSuperOffer, type PublicSuperOfferProduct, type PublicSuperOfferResponse } from '../lib/superOffersApi';
 import { calculateSuperOfferShipping, getSuperOfferCountdown, getSuperOfferNoticeTextColor, resolveSuperOfferNoticeColor } from '../lib/superOffers';
 import { getResellerBuyingPolicyLines } from '../lib/resellerBuyingPolicy';
@@ -534,12 +534,11 @@ useEffect(() => {
         }
 
         // 1. Find catalog config by slug
-        const configs = await withTimeout(
-          db.find<CatalogConfig>('catalog_configs', 'slug', slug),
+        const foundConfig = await withTimeout(
+          getPublicCatalogConfig(slug),
           'find catalog_config',
         );
         if (cancelled) return;
-        const foundConfig = configs[0];
 
         if (!foundConfig) {
           const canonicalSlug = await withTimeout(resolvePublicCatalogSlug(slug), 'resolve previous catalog link');
@@ -594,7 +593,7 @@ useEffect(() => {
         const [allProducts, cats, hasResellerCatalog] = await withTimeout(
           Promise.all([
             getPublicCatalogProducts(slug),
-            db.list<Category>('categories', foundConfig.ownerUid),
+            getPublicCatalogCategories(foundConfig.ownerUid),
             getResellerCatalogStatus(slug),
           ]),
           'load products+categories',

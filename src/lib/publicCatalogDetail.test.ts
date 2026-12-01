@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
-vi.mock('./supabase', () => ({ supabase: { rpc } }));
+vi.mock('./supabase', () => ({ supabase: { rpc }, publicSupabase: { rpc } }));
 import { getPublicCatalogProduct } from './publicCatalog';
 
 beforeEach(() => rpc.mockReset());

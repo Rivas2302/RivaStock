@@ -24,7 +24,18 @@ if (!supabaseProjectUrl || !supabasePublicApiKey) {
 declare global {
   // eslint-disable-next-line no-var
   var __rivastock_supabase__: SupabaseClient | undefined;
+  // eslint-disable-next-line no-var
+  var __rivastock_public_supabase__: SupabaseClient | undefined;
 }
+
+const supabaseFetch: typeof fetch = (input, init) => {
+  const headers = new Headers(input instanceof Request ? input.headers : undefined);
+  new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
+  return fetchWithDeadline(input, {
+    ...init,
+    headers: headersWithoutOpaqueApiKeyBearer(headers, supabasePublicApiKey),
+  });
+};
 
 export const supabase: SupabaseClient =
   globalThis.__rivastock_supabase__ ??
@@ -41,17 +52,23 @@ export const supabase: SupabaseClient =
       flowType: 'implicit',
     },
     global: {
-      fetch: (input, init) => {
-        const headers = new Headers(input instanceof Request ? input.headers : undefined);
-        new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
-        return fetchWithDeadline(input, {
-          ...init,
-          headers: headersWithoutOpaqueApiKeyBearer(headers, supabasePublicApiKey),
-        });
-      },
+      fetch: supabaseFetch,
     },
+  });
+
+/** Public catalog reads and actions must not wait on an admin session refresh. */
+export const publicSupabase: SupabaseClient =
+  globalThis.__rivastock_public_supabase__ ??
+  createClient(supabaseProjectUrl, supabasePublicApiKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+    global: { fetch: supabaseFetch },
   });
 
 if (typeof window !== 'undefined') {
   globalThis.__rivastock_supabase__ = supabase;
+  globalThis.__rivastock_public_supabase__ = publicSupabase;
 }

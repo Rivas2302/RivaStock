@@ -1,11 +1,14 @@
 import type {
+  CatalogConfig,
   CatalogChannel,
+  Category,
   PublicCatalogProduct,
   PublicResellerCatalog,
   PublicResellerSupplierRound,
 } from '../types';
 import { getCatalogOrderAnalyticsContext } from './catalogAnalytics';
-import { supabase } from './supabase';
+import { fromDb } from './db';
+import { publicSupabase, supabase } from './supabase';
 import { shouldNotifyPublicOrderOwner } from './publicCatalogNotification';
 
 type PublicProductPayload = Partial<PublicCatalogProduct> & Pick<PublicCatalogProduct, 'id' | 'name'>;
@@ -29,6 +32,52 @@ const normalizePublicProduct = (payload: PublicProductPayload): PublicCatalogPro
   availability: payload.availability ?? 'out_of_stock',
 });
 
+const PUBLIC_CATALOG_CONFIG_COLUMNS = [
+  'id', 'user_id', 'slug', 'enabled', 'allow_orders', 'business_name', 'tagline', 'about_text',
+  'logo_url', 'primary_color', 'accent_color', 'banner_color', 'announcement_color', 'font_style',
+  'layout', 'show_prices', 'show_stock', 'show_stock_quantity', 'show_out_of_stock',
+  'whatsapp_number', 'contact_email', 'instagram_url', 'facebook_url', 'welcome_message',
+  'presentation', 'category_photo_overrides', 'category_photos_enabled', 'reseller_category_settings', 'updated_at',
+].join(',');
+
+export async function getPublicCatalogConfig(slug: string): Promise<CatalogConfig | null> {
+  const { data, error } = await publicSupabase
+    .from('catalog_config')
+    .select(PUBLIC_CATALOG_CONFIG_COLUMNS)
+    .eq('slug', slug)
+    .limit(1);
+  if (error) throw new Error(`[getPublicCatalogConfig] ${error.message}`);
+
+  const row = data?.[0] as Record<string, unknown> | undefined;
+  if (!row) return null;
+  const config = fromDb<CatalogConfig>(row);
+
+  // New presentation settings already carry the cover. Avoid reading the legacy duplicate.
+  if (!config.presentation?.heroImageUrl) {
+    const { data: legacyRows, error: legacyError } = await publicSupabase
+      .from('catalog_config')
+      .select('banner_url')
+      .eq('slug', slug)
+      .limit(1);
+    if (legacyError) throw new Error(`[getPublicCatalogConfig:legacyCover] ${legacyError.message}`);
+    const legacyBannerUrl = legacyRows?.[0]?.banner_url;
+    config.bannerUrl = typeof legacyBannerUrl === 'string' ? legacyBannerUrl : undefined;
+  }
+
+  return config;
+}
+
+export async function getPublicCatalogCategories(ownerUid: string): Promise<Category[]> {
+  const { data, error } = await publicSupabase
+    .from('categories')
+    .select('*')
+    .eq('user_id', ownerUid)
+    .order('id', { ascending: true })
+    .limit(1_000);
+  if (error) throw new Error(`[getPublicCatalogCategories] ${error.message}`);
+  return (data ?? []).map(row => fromDb<Category>(row as Record<string, unknown>));
+}
+
 export async function getPublicCatalogProducts(slug: string): Promise<PublicCatalogProduct[]> {
   const PAGE_SIZE = 40;
   const products: PublicCatalogProduct[] = [];
@@ -36,7 +85,7 @@ export async function getPublicCatalogProducts(slug: string): Promise<PublicCata
   let cursor: { createdAt: string; name: string; id: string } | null = null;
 
   while (true) {
-    const { data, error } = await supabase.rpc('get_public_catalog_products_page', {
+    const { data, error } = await publicSupabase.rpc('get_public_catalog_products_page', {
       p_slug: slug,
       p_limit: PAGE_SIZE,
       p_after_created_at: cursor?.createdAt ?? null,
@@ -77,13 +126,13 @@ export async function getPublicCatalogProducts(slug: string): Promise<PublicCata
 }
 
 export async function resolvePublicCatalogSlug(slug: string): Promise<string | null> {
-  const { data, error } = await supabase.rpc('resolve_public_catalog_slug', { p_slug: slug });
+  const { data, error } = await publicSupabase.rpc('resolve_public_catalog_slug', { p_slug: slug });
   if (error) throw new Error(`[resolve_public_catalog_slug] ${error.message}`);
   return typeof data === 'string' && data.trim() ? data : null;
 }
 
 export async function getPublicCatalogProduct(slug: string, productId: string): Promise<PublicCatalogProduct | null> {
-  const { data, error } = await supabase.rpc('get_public_catalog_product', {
+  const { data, error } = await publicSupabase.rpc('get_public_catalog_product', {
     p_slug: slug, p_product_id: productId,
   });
   // Permit frontend-first deployment; only a missing RPC uses the legacy
@@ -96,13 +145,13 @@ export async function getPublicCatalogProduct(slug: string, productId: string): 
 }
 
 export async function getResellerCatalogStatus(slug: string): Promise<boolean> {
-  const { data, error } = await supabase.rpc('get_reseller_catalog_status', { p_slug: slug });
+  const { data, error } = await publicSupabase.rpc('get_reseller_catalog_status', { p_slug: slug });
   if (error) throw new Error(`[get_reseller_catalog_status] ${error.message}`);
   return Boolean((data as { enabled?: boolean } | null)?.enabled);
 }
 
 export async function unlockResellerCatalog(slug: string, accessCode: string): Promise<PublicResellerCatalog> {
-  const { data, error } = await supabase.rpc('unlock_reseller_catalog', {
+  const { data, error } = await publicSupabase.rpc('unlock_reseller_catalog', {
     p_slug: slug,
     p_access_code: accessCode,
   });
@@ -117,7 +166,7 @@ export async function unlockResellerCatalog(slug: string, accessCode: string): P
 }
 
 export async function getPublicResellerBuyingPolicy(slug: string, accessCode: string): Promise<string> {
-  const { data, error } = await supabase.rpc('get_public_reseller_buying_policy', {
+  const { data, error } = await publicSupabase.rpc('get_public_reseller_buying_policy', {
     p_slug: slug,
     p_access_code: accessCode,
   });
@@ -130,7 +179,7 @@ export async function getPublicResellerSupplierRounds(
   slug: string,
   accessCode: string,
 ): Promise<PublicResellerSupplierRound[]> {
-  const { data, error } = await supabase.rpc('get_public_reseller_supplier_rounds', {
+  const { data, error } = await publicSupabase.rpc('get_public_reseller_supplier_rounds', {
     p_slug: slug,
     p_access_code: accessCode,
   });
