@@ -19,6 +19,15 @@
 .catalog-announcement__track { display: flex; width: max-content; min-width: 100%; justify-content: space-around; gap: 6rem; will-change: transform; animation: catalog-announcement-scroll 28s linear infinite; }
 .public-catalog[data-document-hidden="true"] .catalog-announcement__track { animation-play-state: paused !important; }
 .catalog-announcement__track span { flex: 0 0 auto; }
+.catalog-announcement--christmas {
+  min-height: 3.6rem;
+  align-items: flex-end;
+  padding: 0 1rem .35rem;
+  background: linear-gradient(180deg, #101512 0%, #171b19 100%);
+  color: #fff8de;
+  text-shadow: 0 1px 5px #000;
+}
+.catalog-announcement--christmas .catalog-announcement__track { position: relative; z-index: 2; }
 
 @keyframes catalog-announcement-scroll { to { transform: translate3d(-50%, 0, 0); } }
 

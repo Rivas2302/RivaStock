@@ -4,23 +4,41 @@
   top: 0;
   left: 0;
   width: 100%;
-  height: clamp(2.75rem, 6vw, 4rem);
+  height: clamp(3.25rem, 7vw, 5rem);
   overflow: hidden;
   pointer-events: none;
 }
-.catalog-christmas-decorations--below-announcement { top: 2rem; }
+.catalog-christmas-decorations--card {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 1.8rem;
+  height: 1.8rem;
+  margin: 0 .35rem;
+  overflow: visible;
+}
+.catalog-christmas-decorations--card .catalog-christmas-decorations__garland {
+  width: 200%;
+  height: 1.8rem;
+  margin-left: -50%;
+}
+.catalog-christmas-decorations--announcement {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  height: 100%;
+}
 
 .catalog-christmas-decorations__garland { display: block; width: 100%; height: 100%; overflow: visible; }
-.catalog-christmas-decorations__wire { fill: none; stroke: #234b37; stroke-width: 4; stroke-linecap: round; }
-.catalog-christmas-decorations__socket { fill: none; stroke: #234b37; stroke-width: 3; stroke-linecap: round; }
+.catalog-christmas-decorations__wire { fill: none; stroke: #171b19; stroke-width: 5; stroke-linecap: round; }
+.catalog-christmas-decorations__socket { fill: none; stroke: #171b19; stroke-width: 4; stroke-linecap: round; }
 .catalog-christmas-decorations__bulb { transform-box: fill-box; transform-origin: center; }
 .catalog-christmas-decorations__bulb--gold { --bulb-color: #f1c75b; --bulb-glow: #ffe59a; }
 .catalog-christmas-decorations__bulb--red { --bulb-color: #dc5260; --bulb-glow: #ff9a9a; }
 .catalog-christmas-decorations__bulb--green { --bulb-color: #39a96b; --bulb-glow: #8bf0ac; }
 .catalog-christmas-decorations__bulb--warm { --bulb-color: #fff0b3; --bulb-glow: #fff8d9; }
-.catalog-christmas-decorations__bulb circle { fill: var(--bulb-color); stroke: color-mix(in srgb, var(--bulb-color), white 50%); stroke-width: 2; }
+.catalog-christmas-decorations__bulb-glass { fill: var(--bulb-color); stroke: color-mix(in srgb, var(--bulb-color), white 60%); stroke-width: 2; }
 .catalog-christmas-decorations[data-animated="true"] .catalog-christmas-decorations__bulb { animation: catalog-christmas-bulb-glow 2.1s ease-in-out var(--bulb-delay, 0s) infinite alternate; }
-.catalog-christmas-decorations[data-animated="true"] .catalog-christmas-decorations__bulb circle { filter: drop-shadow(0 0 4px var(--bulb-glow)); }
+.catalog-christmas-decorations[data-animated="true"] .catalog-christmas-decorations__bulb-glass { filter: drop-shadow(0 0 5px var(--bulb-glow)); }
 
 .catalog-christmas-decorations__preview-snow {
   position: absolute;
@@ -33,30 +51,6 @@
 }
 .catalog-christmas-decorations[data-animated="true"] .catalog-christmas-decorations__preview-snow { animation: catalog-christmas-preview-snow 4.8s linear var(--snow-delay, 0s) infinite; }
 
-.catalog-product-image--festive::after {
-  position: absolute;
-  z-index: 2;
-  top: 0.35rem;
-  right: 0.4rem;
-  left: 0.4rem;
-  height: 0.75rem;
-  content: "";
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 7% 65%, #f1c75b 0 3px, transparent 4px),
-    radial-gradient(circle at 23% 38%, #dc5260 0 3px, transparent 4px),
-    radial-gradient(circle at 39% 70%, #39a96b 0 3px, transparent 4px),
-    radial-gradient(circle at 56% 42%, #fff0b3 0 3px, transparent 4px),
-    radial-gradient(circle at 73% 68%, #dc5260 0 3px, transparent 4px),
-    radial-gradient(circle at 91% 40%, #f1c75b 0 3px, transparent 4px),
-    linear-gradient(177deg, transparent 42%, #234b37 44% 56%, transparent 58%);
-  background-repeat: no-repeat;
-  filter: drop-shadow(0 0 3px rgb(255 225 153 / .35));
-  opacity: 0.92;
-}
-.catalog-product-image--animated::after { animation: catalog-product-christmas-lights 2.5s ease-in-out infinite alternate; }
-.public-catalog[data-document-hidden="true"] .catalog-product-image--animated::after { animation-play-state: paused; }
-
 @keyframes catalog-christmas-bulb-glow {
   from { opacity: 0.72; transform: scale(0.92); }
   to { opacity: 1; transform: scale(1.04); }
@@ -64,12 +58,6 @@
 @keyframes catalog-christmas-preview-snow {
   to { transform: translate3d(1.5rem, 11rem, 0); }
 }
-@keyframes catalog-product-christmas-lights {
-  from { filter: drop-shadow(0 0 2px rgb(255 225 153 / .22)); opacity: 0.72; }
-  to { filter: drop-shadow(0 0 4px rgb(255 225 153 / .48)); opacity: 1; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .catalog-christmas-decorations *,
-  .catalog-product-image--animated::after { animation: none !important; }
+  .catalog-christmas-decorations * { animation: none !important; }
 }

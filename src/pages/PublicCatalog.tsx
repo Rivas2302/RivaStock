@@ -17,6 +17,7 @@ import { CATALOG_SECTION_LABELS, CATALOG_THEME_OPTIONS, defaultCatalogPresentati
 import CatalogCountdown from '../components/catalog/CatalogCountdown';
 import CatalogAnnouncement from '../components/catalog/CatalogAnnouncement';
 import CatalogChristmasDecorations from '../components/catalog/CatalogChristmasDecorations';
+import CatalogSantaFlyby from '../components/catalog/CatalogSantaFlyby';
 import '../components/catalog/catalogInteractions.css';
 import '../components/catalog/superOffers.css';
 
@@ -1489,7 +1490,8 @@ if (loading) {
       {rows.map((product, index) => {
         const discount = sectionId === 'offers' ? presentation.offerDiscountPercentByProduct?.[product.id] ?? 0 : 0;
         const offerPrice = getCatalogOfferPrice(product.salePrice, discount);
-        return <article key={product.id} data-catalog-reveal="true" data-catalog-reveal-index={index} className="catalog-product-card w-40 shrink-0 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-raised)] sm:w-52">
+        return <article key={product.id} data-catalog-reveal="true" data-catalog-reveal-index={index} className="catalog-product-card flex w-40 shrink-0 flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-raised)] sm:w-52">
+          {activeTheme === 'christmas' && presentation.ambience.productDecoration && <CatalogChristmasDecorations animated={presentation.ambience.animatedEffects && !motionPaused} variant="card"/>}
           {product.images?.[0] || product.imageUrl ? <div className="catalog-product-image overflow-hidden"><img src={product.images?.[0] ?? product.imageUrl} alt={product.name} loading="lazy" className="aspect-square w-full object-cover"/></div> : <div className="aspect-square bg-[var(--surface-muted)]"/>}
           <div className="space-y-2 p-3"><h3 className="line-clamp-2 text-sm font-semibold">{product.name}</h3>{config.showPrices && <p className="font-bold">{offerPrice !== null ? <><span className="mr-2 hidden text-xs font-medium text-[var(--ink-muted)] line-through sm:inline">{formatCurrency(roundPrice(product.salePrice))}</span>{formatCurrency(offerPrice)} <span className="hidden text-xs text-[var(--danger-ink)] sm:inline">−{discount}%</span></> : formatCurrency(roundPrice(product.salePrice))}</p>}<button type="button" onClick={event => addToCart(product, offerPrice ?? undefined, event.currentTarget)} disabled={!isProductOrderable(product)} className="catalog-add-to-cart min-h-11 w-full rounded-xl text-sm font-semibold text-white disabled:opacity-50" style={{ backgroundColor: accentColor }}>Agregar</button></div>
         </article>;
@@ -1507,7 +1509,7 @@ if (loading) {
       presentation.ambience.themedFont && activeTheme === 'children-day' && 'catalog-theme-font--children-day',
       presentation.ambience.themedFont && activeTheme === 'new-year' && 'catalog-theme-font--new-year',
       darkMode ? "bg-[#080808] text-white" : "bg-white text-slate-900"
-    )} data-motion-paused={motionPaused} data-seasonal-paused={documentHidden || prefersReducedMotion || Boolean(selectedProductForLightbox)} data-document-hidden={documentHidden} data-reduced-motion={prefersReducedMotion} style={{ '--catalog-announcement-height': presentation.ambience.announcementText.trim() ? '2rem' : '0rem' } as React.CSSProperties}>
+    )} data-motion-paused={motionPaused} data-seasonal-paused={documentHidden || prefersReducedMotion || Boolean(selectedProductForLightbox)} data-document-hidden={documentHidden} data-reduced-motion={prefersReducedMotion} style={{ '--catalog-announcement-height': (activeTheme === 'christmas' && presentation.ambience.headerDecoration) ? '3.6rem' : ((isSuperOffersRoute ? superOfferAnnouncement : presentation.ambience.announcementText).trim() ? '2rem' : '0rem') } as React.CSSProperties}>
       <Suspense fallback={null}><CatalogThemeEffects theme={activeTheme} ambience={presentation.ambience} motionPaused={documentHidden || prefersReducedMotion || Boolean(selectedProductForLightbox)}/></Suspense>
       <AnimatePresence>
         {message && (
@@ -1686,6 +1688,8 @@ if (loading) {
           text={isSuperOffersRoute ? superOfferAnnouncement : presentation.ambience.announcementText}
           backgroundColor={isSuperOffersRoute ? superOfferBannerColor : announcementBackgroundColor}
           textColor={isSuperOffersRoute ? superOfferBannerTextColor : announcementTextColor}
+          christmas={activeTheme === 'christmas' && presentation.ambience.headerDecoration}
+          animated={presentation.ambience.animatedEffects && !motionPaused}
         />
       </header>
 
@@ -1763,7 +1767,7 @@ if (loading) {
               : "from-black/10 via-black/5 to-transparent"
           )} style={heroVideoConfig ? { background: `linear-gradient(to bottom, rgb(0 0 0 / ${heroVideoOverlayOpacity * 0.72}) 0%, rgb(0 0 0 / ${heroVideoOverlayOpacity}) 65%, ${darkMode ? 'rgb(8 8 8)' : 'rgb(0 0 0 / 0)'} 100%)` } : undefined} />
 
-          {activeTheme === 'christmas' && presentation.ambience.headerDecoration && <CatalogChristmasDecorations animated={presentation.ambience.animatedEffects && !motionPaused}/>}
+          {activeTheme === 'christmas' && presentation.ambience.headerDecoration && <CatalogSantaFlyby animated={presentation.ambience.animatedEffects && !motionPaused}/>}
           <div className="absolute inset-0 z-[3] flex flex-col items-center justify-center space-y-6 px-6 text-center">
             <motion.div
               key={`${heroSlide.id}-${heroSlideIndex}`}
@@ -1989,6 +1993,7 @@ if (loading) {
                     : "bg-white border-slate-100 hover:border-slate-200 hover:shadow-2xl hover:shadow-slate-200/50"
                 )}
               >
+                {activeTheme === 'christmas' && presentation.ambience.productDecoration && <CatalogChristmasDecorations animated={presentation.ambience.animatedEffects && !motionPaused} variant="card"/>}
                 <div className="relative aspect-square overflow-hidden p-2 sm:p-6">
                   <div className={cn(
                     "w-full h-full rounded-2xl overflow-hidden relative",
@@ -1998,11 +2003,7 @@ if (loading) {
                       <button
                         type="button"
                         aria-label={`Vista rápida de ${product.name}`}
-                        className={cn(
-                          'catalog-product-image relative block h-full w-full cursor-pointer overflow-hidden text-left',
-                          activeTheme === 'christmas' && presentation.ambience.productDecoration && 'catalog-product-image--festive',
-                          activeTheme === 'christmas' && presentation.ambience.productDecoration && presentation.ambience.animatedEffects && !prefersReducedMotion && 'catalog-product-image--animated',
-                        )}
+                        className="catalog-product-image relative block h-full w-full cursor-pointer overflow-hidden text-left"
                         onClick={() => openProduct(product)}
                       >
                         <img

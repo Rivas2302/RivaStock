@@ -126,7 +126,7 @@ export default function CatalogCustomizer({ config, categories, products, canEdi
   } | null>(null);
   const baseline = useMemo(() => catalogConfigSignature(config, normalize(config)), [config]);
   const current = catalogConfigSignature(draftConfig, draft);
-  const dirty = baseline !== current;
+  const dirty = !saved && baseline !== current;
   useEffect(() => registerDirtyCheck('catalog-customizer', () => dirty && !saving), [dirty, saving]);
   useEffect(() => () => {
     if (copyFeedbackTimerRef.current !== null) window.clearTimeout(copyFeedbackTimerRef.current);
