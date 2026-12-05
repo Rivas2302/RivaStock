@@ -1509,7 +1509,7 @@ if (loading) {
       presentation.ambience.themedFont && activeTheme === 'children-day' && 'catalog-theme-font--children-day',
       presentation.ambience.themedFont && activeTheme === 'new-year' && 'catalog-theme-font--new-year',
       darkMode ? "bg-[#080808] text-white" : "bg-white text-slate-900"
-    )} data-motion-paused={motionPaused} data-seasonal-paused={documentHidden || prefersReducedMotion || Boolean(selectedProductForLightbox)} data-document-hidden={documentHidden} data-reduced-motion={prefersReducedMotion} style={{ '--catalog-announcement-height': (activeTheme === 'christmas' && presentation.ambience.headerDecoration) ? '3.6rem' : ((isSuperOffersRoute ? superOfferAnnouncement : presentation.ambience.announcementText).trim() ? '2rem' : '0rem') } as React.CSSProperties}>
+    )} data-motion-paused={motionPaused} data-seasonal-paused={documentHidden || prefersReducedMotion || Boolean(selectedProductForLightbox)} data-document-hidden={documentHidden} data-reduced-motion={prefersReducedMotion} style={{ '--catalog-announcement-height': (activeTheme === 'christmas' && presentation.ambience.headerDecoration) ? '2.75rem' : ((isSuperOffersRoute ? superOfferAnnouncement : presentation.ambience.announcementText).trim() ? '2rem' : '0rem') } as React.CSSProperties}>
       <Suspense fallback={null}><CatalogThemeEffects theme={activeTheme} ambience={presentation.ambience} motionPaused={documentHidden || prefersReducedMotion || Boolean(selectedProductForLightbox)}/></Suspense>
       <AnimatePresence>
         {message && (

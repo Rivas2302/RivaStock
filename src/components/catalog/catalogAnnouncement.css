@@ -20,7 +20,7 @@
 .public-catalog[data-document-hidden="true"] .catalog-announcement__track { animation-play-state: paused !important; }
 .catalog-announcement__track span { flex: 0 0 auto; }
 .catalog-announcement--christmas {
-  min-height: 3.6rem;
+  min-height: 2.75rem;
   align-items: flex-end;
   padding: 0 1rem .35rem;
 
