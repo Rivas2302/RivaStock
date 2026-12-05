@@ -19,7 +19,7 @@ export function createCatalogPreviewHandler(fetcher = fetch) {
     }
 
     const userAgent = firstHeader(request.headers['user-agent']) ?? '';
-    if (!/(whatsapp|facebookexternalhit|meta-externalagent|instagram|twitterbot|linkedinbot)/i.test(userAgent)) {
+    if (!/(whatsapp|facebookexternalhit|meta-externalagent|twitterbot|linkedinbot)/i.test(userAgent)) {
       response.status(404).end('Not found');
       return;
     }
