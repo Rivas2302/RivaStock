@@ -23,9 +23,9 @@ import { showToast } from '../lib/toast';
 import '../styles/catalog-analytics.css';
 
 const RANGE_OPTIONS: Array<{ value: CatalogAnalyticsRange; label: string }> = [
-  { value: 7, label: '7 d�as' },
-  { value: 30, label: '30 d�as' },
-  { value: 90, label: '90 d�as' },
+  { value: 7, label: '7 días' },
+  { value: 30, label: '30 días' },
+  { value: 90, label: '90 días' },
   { value: 365, label: '12 meses' },
 ];
 
@@ -123,7 +123,7 @@ function buildTrendPoints(rows: CatalogAnalyticsDaily[], range: CatalogAnalytics
     const bucket = rows.slice(start, start + 7);
     if (!bucket.length) continue;
     points.push({
-      label: `${formatDateLabel(bucket[0].date)}-${formatDateLabel(bucket[bucket.length - 1].date)}`,
+      label: `${formatDateLabel(bucket[0].date)}–${formatDateLabel(bucket[bucket.length - 1].date)}`,
       visits: bucket.reduce((sum, row) => sum + row.visits, 0),
       products: bucket.reduce((sum, row) => sum + row.productViews, 0),
     });
@@ -155,7 +155,7 @@ function Metric({
       <p className="ca-metric-meta">
         {isPositive && <ArrowUpRight size={14} aria-hidden="true" />}
         {isNegative && <ArrowDownRight size={14} aria-hidden="true" />}
-        <span>{trend} vs. per�odo anterior</span>
+        <span>{trend} vs. período anterior</span>
       </p>
       {detail && <p className="ca-metric-detail">{detail}</p>}
     </div>
@@ -222,23 +222,23 @@ function IsometricBars({
           <p>{description}</p>
         </div>
         {series.length > 1 && (
-          <div className="ca-legend" aria-label="Referencias del gr�fico">
+          <div className="ca-legend" aria-label="Referencias del gráfico">
             {series.map((item) => <span key={item.key}><i className={`ca-legend-mark ${item.color}`} />{item.label}</span>)}
           </div>
         )}
       </div>
       <div ref={containerRef} className="ca-chart-frame">
         {rows.length === 0 ? (
-          <div className="ca-chart-empty">Las visitas aparecer�n ac� cuando el seguimiento est� activo.</div>
+          <div className="ca-chart-empty">Las visitas aparecerán acá cuando el seguimiento esté activo.</div>
         ) : (
           <svg
             className="ca-chart-svg"
             viewBox={`0 0 ${width} ${height}`}
             role="img"
-            aria-label={`${title}. ${rows.length} per�odos representados.`}
+            aria-label={`${title}. ${rows.length} períodos representados.`}
           >
             <title>{title}</title>
-            <desc>{description}. Cada columna muestra un valor con profundidad isom�trica.</desc>
+            <desc>{description}. Cada columna muestra un valor con profundidad isométrica.</desc>
             {[0, 1, 2, 3, 4].map((tick) => {
               const y = top + plotHeight - (plotHeight * tick / 4);
               const value = Math.round(maxValue * tick / 4);
@@ -287,46 +287,46 @@ function makeInsight(data: CatalogAnalyticsData | null): { title: string; detail
   const topCategory = data?.categories[0];
   if (!summary.visitors) {
     return {
-      title: 'Compart� el enlace para empezar a medir',
-      detail: 'Publicalo en tus redes y envi�selo a tus clientes. El panel va a mostrar qu� canales y productos despiertan inter�s.',
+      title: 'Compartí el enlace para empezar a medir',
+      detail: 'Publicalo en tus redes y enviáselo a tus clientes. El panel va a mostrar qué canales y productos despiertan interés.',
     };
   }
   if (summary.visitors >= 8 && summary.orders === 0 && summary.addToCart === 0) {
     return {
-      title: 'Hay visitas, pero todav�a no se convierten en pedidos',
-      detail: 'Revis� que los productos m�s vistos tengan precio, fotos claras y disponibilidad actualizada.',
+      title: 'Hay visitas, pero todavía no se convierten en pedidos',
+      detail: 'Revisá que los productos más vistos tengan precio, fotos claras y disponibilidad actualizada.',
     };
   }
   if (topProduct && topProduct.views >= 3 && topProduct.orders === 0) {
     return {
-      title: `"${topProduct.name}" concentra el inter�s`,
-      detail: 'Prob� destacarlo en una publicaci�n y revis� su precio y disponibilidad para facilitar la consulta.',
+      title: `“${topProduct.name}” concentra el interés`,
+      detail: 'Probá destacarlo en una publicación y revisá su precio y disponibilidad para facilitar la consulta.',
     };
   }
   if (topCategory && topCategory.productViews + topCategory.productOpens >= 3 && topCategory.orders === 0) {
     return {
-      title: `"${topCategory.name}" es la categor�a m�s explorada`,
-      detail: 'Revis� las fotos y los precios de esos productos, y destac� el que mejor represente la categor�a en tus publicaciones.',
+      title: `“${topCategory.name}” es la categoría más explorada`,
+      detail: 'Revisá las fotos y los precios de esos productos, y destacá el que mejor represente la categoría en tus publicaciones.',
     };
   }
   if (summary.whatsappClicks > summary.orders && summary.whatsappClicks > 0) {
     return {
-      title: 'WhatsApp genera m�s consultas que pedidos',
-      detail: 'Manten� el n�mero de contacto visible y respond� r�pido las consultas que llegan desde el cat�logo.',
+      title: 'WhatsApp genera más consultas que pedidos',
+      detail: 'Mantené el número de contacto visible y respondé rápido las consultas que llegan desde el catálogo.',
     };
   }
   return {
-    title: 'Segu� compartiendo los productos que generan inter�s',
-    detail: 'Us� el ranking para elegir qu� mostrar y compar� el resultado con el pr�ximo per�odo.',
+    title: 'Seguí compartiendo los productos que generan interés',
+    detail: 'Usá el ranking para elegir qué mostrar y compará el resultado con el próximo período.',
   };
 }
 
 function downloadCsv(data: CatalogAnalyticsData): void {
   const rows: Array<Array<string | number>> = [
-    ['Secci�n', 'Fecha / origen / categor�a / producto', 'Visitas o vistas', 'Aperturas / filtros', 'WhatsApp', 'Compartidos', 'Agregados al carrito', 'Pedidos', 'Monto de pedidos'],
-    ...data.daily.map((row) => ['D�a', row.date, row.visits, row.productViews, '', '', row.addToCart, row.orders, '']),
+    ['Sección', 'Fecha / origen / categoría / producto', 'Visitas o vistas', 'Aperturas / filtros', 'WhatsApp', 'Compartidos', 'Agregados al carrito', 'Pedidos', 'Monto de pedidos'],
+    ...data.daily.map((row) => ['Día', row.date, row.visits, row.productViews, '', '', row.addToCart, row.orders, '']),
     ...data.sources.map((row) => ['Origen', row.source, row.visits, '', '', '', '', row.orders, '']),
-    ...data.categories.map((row) => ['Categor�a', row.name, row.productViews + row.productOpens, row.filterSelections, row.whatsappClicks, row.shares, row.cartAdds, row.orders, row.orderValue]),
+    ...data.categories.map((row) => ['Categoría', row.name, row.productViews + row.productOpens, row.filterSelections, row.whatsappClicks, row.shares, row.cartAdds, row.orders, row.orderValue]),
     ...data.products.map((row) => ['Producto', `${row.name} (${row.category})`, row.views + row.opens, row.opens, row.whatsappClicks, row.shares, row.cartAdds, row.orders, row.orderValue]),
   ];
   const csv = `\uFEFF${rows.map((row) => row.map((value) => `"${String(value ?? '').replaceAll('"', '""')}"`).join(';')).join('\r\n')}`;
@@ -360,7 +360,7 @@ export default function CatalogAnalytics({ embedded = false }: { embedded?: bool
       .catch((reason: unknown) => {
         if (cancelled) return;
         console.error('[catalog analytics] load failed:', reason);
-        setError('No se pudieron cargar las estad�sticas. Reintent� en unos segundos.');
+        setError('No se pudieron cargar las estadísticas. Reintentá en unos segundos.');
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
@@ -378,14 +378,14 @@ export default function CatalogAnalytics({ embedded = false }: { embedded?: bool
     const url = `${window.location.origin}/catalogo/${data.slug}`;
     try {
       await navigator.clipboard.writeText(url);
-      showToast('Enlace del cat�logo copiado.', 'success');
+      showToast('Enlace del catálogo copiado.', 'success');
     } catch {
-      showToast('No se pudo copiar el enlace. Abr� el cat�logo y copi� la direcci�n desde el navegador.', 'error');
+      showToast('No se pudo copiar el enlace. Abrí el catálogo y copiá la dirección desde el navegador.', 'error');
     }
   };
 
   if (!canRead) {
-    return <div className="ca-page"><p className="ca-error">No ten�s permiso para ver las estad�sticas del cat�logo.</p></div>;
+    return <div className="ca-page"><p className="ca-error">No tenés permiso para ver las estadísticas del catálogo.</p></div>;
   }
 
   return (
@@ -393,8 +393,8 @@ export default function CatalogAnalytics({ embedded = false }: { embedded?: bool
       <header className="ca-header">
         <div>
           {!embedded && <Link to="/reportes" className="ca-back-link"><ArrowLeft size={16} aria-hidden="true" />Reportes</Link>}
-          <h1>Rendimiento del cat�logo</h1>
-          <p>Entend� qu� atrae visitas y qu� las convierte en consultas y pedidos.</p>
+          <h1>Rendimiento del catálogo</h1>
+          <p>Entendé qué atrae visitas y qué las convierte en consultas y pedidos.</p>
         </div>
         <div className="ca-header-actions">
           <button type="button" className="ca-button secondary" onClick={() => setRefreshKey((key) => key + 1)} disabled={loading}>
@@ -406,42 +406,42 @@ export default function CatalogAnalytics({ embedded = false }: { embedded?: bool
         </div>
       </header>
 
-      <div className="ca-controls" role="group" aria-label="Filtros de estad�sticas">
-        <div className="ca-segment" role="group" aria-label="Per�odo">
+      <div className="ca-controls" role="group" aria-label="Filtros de estadísticas">
+        <div className="ca-segment" role="group" aria-label="Período">
           {RANGE_OPTIONS.map((option) => (
             <button key={option.value} type="button" aria-pressed={range === option.value} onClick={() => setRange(option.value)}>
               {option.label}
             </button>
           ))}
         </div>
-        <div className="ca-segment" role="group" aria-label="Canal del cat�logo">
+        <div className="ca-segment" role="group" aria-label="Canal del catálogo">
           {CHANNEL_OPTIONS.map((option) => (
             <button key={option.value} type="button" aria-pressed={channel === option.value} onClick={() => setChannel(option.value)}>
               {option.label}
             </button>
           ))}
         </div>
-        <span className="ca-range-label">{formatDateLabel(dates.from, { day: 'numeric', month: 'short', year: 'numeric' })} - {formatDateLabel(dates.to, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+        <span className="ca-range-label">{formatDateLabel(dates.from, { day: 'numeric', month: 'short', year: 'numeric' })} – {formatDateLabel(dates.to, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
       </div>
 
       {error && !data && (
         <div className="ca-error-state" role="alert">
-          <p>No se pudieron cargar las estad�sticas.</p>
+          <p>No se pudieron cargar las estadísticas.</p>
           <span>{error}</span>
           <button type="button" className="ca-button secondary" onClick={() => setRefreshKey((key) => key + 1)}>Reintentar</button>
         </div>
       )}
 
       {loading && !data ? (
-        <div className="ca-loading" role="status" aria-label="Cargando estad�sticas">
+        <div className="ca-loading" role="status" aria-label="Cargando estadísticas">
           <div /><div /><div /><div />
         </div>
       ) : data ? (
         <>
-          <section className="ca-metrics" aria-label="Resumen del per�odo">
-            <Metric label="Visitas" value={formatNumber(summary.visits)} current={summary.visits} previous={previous.visits} detail="Aperturas del cat�logo" />
-            <Metric label="Visitantes estimados" value={formatNumber(summary.visitors)} current={summary.visitors} previous={previous.visitors} detail="Sesiones an�nimas" />
-            <Metric label="Vistas de producto" value={formatNumber(summary.productViews)} current={summary.productViews} previous={previous.productViews} detail={`${formatNumber(summary.productOpens)} aperturas r�pidas`} />
+          <section className="ca-metrics" aria-label="Resumen del período">
+            <Metric label="Visitas" value={formatNumber(summary.visits)} current={summary.visits} previous={previous.visits} detail="Aperturas del catálogo" />
+            <Metric label="Visitantes estimados" value={formatNumber(summary.visitors)} current={summary.visitors} previous={previous.visitors} detail="Sesiones anónimas" />
+            <Metric label="Vistas de producto" value={formatNumber(summary.productViews)} current={summary.productViews} previous={previous.productViews} detail={`${formatNumber(summary.productOpens)} aperturas rápidas`} />
             <Metric label="Pedidos recibidos" value={formatNumber(summary.orders)} current={summary.orders} previous={previous.orders} detail={`${formatPercent(conversionRate)} de visitantes hicieron un pedido`} />
           </section>
 
@@ -449,21 +449,21 @@ export default function CatalogAnalytics({ embedded = false }: { embedded?: bool
             <span><strong>{formatNumber(summary.whatsappClicks)}</strong> clics a WhatsApp</span>
             <span><strong>{formatNumber(summary.addToCart)}</strong> productos agregados</span>
             <span><strong>{formatNumber(summary.checkoutStarts)}</strong> inicios de pedido</span>
-            <span><strong>{formatNumber(summary.searches)}</strong> b�squedas</span>
+            <span><strong>{formatNumber(summary.searches)}</strong> búsquedas</span>
             <span><strong>{formatNumber(summary.shares)}</strong> veces compartido</span>
             <span><strong>{formatNumber(summary.botQuestions)}</strong> consultas al asistente</span>
-            <span><strong>{formatNumber(summary.categoryFilters)}</strong> filtros de categor�a</span>
+            <span><strong>{formatNumber(summary.categoryFilters)}</strong> filtros de categoría</span>
             <span><strong>{formatMoney(summary.orderValue)}</strong> monto pedido</span>
             <span><strong>{formatMoney(averageOrder)}</strong> promedio por pedido</span>
           </div>
 
           <div className="ca-primary-chart">
             <IsometricBars
-              title="Visitas y exploraci�n"
-              description="Evoluci�n del cat�logo y de las visitas a productos"
+              title="Visitas y exploración"
+              description="Evolución del catálogo y de las visitas a productos"
               rows={trendPoints}
               series={[
-                { key: 'visits', label: 'Visitas al cat�logo', color: 'primary' },
+                { key: 'visits', label: 'Visitas al catálogo', color: 'primary' },
                 { key: 'products', label: 'Vistas de producto', color: 'secondary' },
               ]}
             />
@@ -476,17 +476,17 @@ export default function CatalogAnalytics({ embedded = false }: { embedded?: bool
             </div>
             <div className="ca-insight-actions">
               {data.slug && <button type="button" className="ca-button secondary" onClick={handleCopyLink}><Copy size={15} aria-hidden="true" />Copiar enlace</button>}
-              {data.slug && <a className="ca-text-link" href={`/catalogo/${data.slug}`} target="_blank" rel="noreferrer">Ver cat�logo<ExternalLink size={14} aria-hidden="true" /></a>}
+              {data.slug && <a className="ca-text-link" href={`/catalogo/${data.slug}`} target="_blank" rel="noreferrer">Ver catálogo<ExternalLink size={14} aria-hidden="true" /></a>}
             </div>
           </section>
 
           <div className="ca-two-column">
             <section className="ca-chart-section">
               <IsometricBars
-                title="De d�nde llegan"
-                description="Visitas por origen del tr�fico"
+                title="De dónde llegan"
+                description="Visitas por origen del tráfico"
                 rows={data.sources.slice(0, 8).map((source) => ({
-                  label: source.source.length > 14 ? `${source.source.slice(0, 12)}.` : source.source,
+                  label: source.source.length > 14 ? `${source.source.slice(0, 12)}…` : source.source,
                   tooltip: source.source,
                   visits: source.visits,
                 }))}
@@ -522,23 +522,23 @@ export default function CatalogAnalytics({ embedded = false }: { embedded?: bool
                     </div>
                   );
                 })}
-                {!data.funnel.some((step) => step.sessions > 0) && <p className="ca-empty-inline">El recorrido se completa a medida que las personas usan el cat�logo.</p>}
+                {!data.funnel.some((step) => step.sessions > 0) && <p className="ca-empty-inline">El recorrido se completa a medida que las personas usan el catálogo.</p>}
               </div>
-              <p className="ca-footnote">La conversi�n cuenta sesiones, no datos personales ni clientes identificados.</p>
+              <p className="ca-footnote">La conversión cuenta sesiones, no datos personales ni clientes identificados.</p>
             </section>
           </div>
 
           <section className="ca-section">
             <div className="ca-section-heading">
-              <div><h2>Categor�as m�s exploradas</h2><p>Aperturas de productos y filtros elegidos por categor�a</p></div>
+              <div><h2>Categorías más exploradas</h2><p>Aperturas de productos y filtros elegidos por categoría</p></div>
             </div>
             {data.categories.length ? (
               <>
                 <IsometricBars
-                  title="Inter�s por categor�a"
-                  description="Comparaci�n entre aperturas de productos y filtros elegidos"
+                  title="Interés por categoría"
+                  description="Comparación entre aperturas de productos y filtros elegidos"
                   rows={data.categories.slice(0, 8).map((category) => ({
-                    label: category.name.length > 14 ? `${category.name.slice(0, 12)}.` : category.name,
+                    label: category.name.length > 14 ? `${category.name.slice(0, 12)}…` : category.name,
                     tooltip: category.name,
                     explorations: category.productViews + category.productOpens,
                     filters: category.filterSelections,
@@ -550,14 +550,14 @@ export default function CatalogAnalytics({ embedded = false }: { embedded?: bool
                 />
                 <div className="ca-table-wrap">
                   <table className="ca-table ca-category-table">
-                    <thead><tr><th>Categor�a</th><th>Productos</th><th>Vistas</th><th>Filtros</th><th>Carrito</th><th>WhatsApp</th><th>Compartidos</th><th>Pedidos</th><th>Monto</th></tr></thead>
+                    <thead><tr><th>Categoría</th><th>Productos</th><th>Vistas</th><th>Filtros</th><th>Carrito</th><th>WhatsApp</th><th>Compartidos</th><th>Pedidos</th><th>Monto</th></tr></thead>
                     <tbody>{data.categories.map((category) => (
                       <tr key={category.categoryId ?? category.name}>
                         <td>{category.name}</td>
                         <td>{formatNumber(category.products)}</td>
                         <td>
                           {formatNumber(category.productViews + category.productOpens)}
-                          <small className="ca-table-detail">{formatNumber(category.productViews)} directas � {formatNumber(category.productOpens)} aperturas</small>
+                          <small className="ca-table-detail">{formatNumber(category.productViews)} directas · {formatNumber(category.productOpens)} aperturas</small>
                         </td>
                         <td>{formatNumber(category.filterSelections)}</td>
                         <td>{formatNumber(category.cartAdds)}</td>
@@ -573,12 +573,12 @@ export default function CatalogAnalytics({ embedded = false }: { embedded?: bool
                   </table>
                 </div>
               </>
-            ) : <p className="ca-empty-inline">El ranking aparece cuando alguien elige una categor�a o abre alguno de sus productos.</p>}
+            ) : <p className="ca-empty-inline">El ranking aparece cuando alguien elige una categoría o abre alguno de sus productos.</p>}
           </section>
 
           <section className="ca-section">
             <div className="ca-section-heading">
-              <div><h2>Productos m�s visitados</h2><p>Vistas directas, aperturas desde el cat�logo y acciones por producto</p></div>
+              <div><h2>Productos más visitados</h2><p>Vistas directas, aperturas desde el catálogo y acciones por producto</p></div>
             </div>
             {data.products.length ? (
               <div className="ca-table-wrap">
@@ -587,7 +587,7 @@ export default function CatalogAnalytics({ embedded = false }: { embedded?: bool
                   <tbody>{data.products.map((product) => (
                     <tr key={product.productId}>
                       <td><span className="ca-product-name">{product.name}</span><small className="ca-product-category">{product.category}</small></td>
-                      <td>{formatNumber(product.views + product.opens)}<small className="ca-table-detail">{formatNumber(product.views)} directas � {formatNumber(product.opens)} aperturas</small></td>
+                      <td>{formatNumber(product.views + product.opens)}<small className="ca-table-detail">{formatNumber(product.views)} directas · {formatNumber(product.opens)} aperturas</small></td>
                       <td>{formatNumber(product.whatsappClicks)}</td>
                       <td>{formatNumber(product.shares)}</td>
                       <td>{formatNumber(product.cartAdds)}</td>
@@ -612,40 +612,40 @@ export default function CatalogAnalytics({ embedded = false }: { embedded?: bool
                     <div className="ca-track"><div style={{ width: `${Math.min(100, percent)}%` }} /></div>
                   </div>;
                 })}
-                {!data.devices.length && <p className="ca-empty-inline">A�n no hay visitas registradas.</p>}
+                {!data.devices.length && <p className="ca-empty-inline">Aún no hay visitas registradas.</p>}
               </div>
             </section>
 
             <section className="ca-chart-section">
-              <div className="ca-section-heading"><div><h2>Cu�ndo te visitan</h2><p>Distribuci�n por hora local de Argentina</p></div></div>
-              <div className="ca-hours" role="img" aria-label="Visitas por hora del d�a">
+              <div className="ca-section-heading"><div><h2>Cuándo te visitan</h2><p>Distribución por hora local de Argentina</p></div></div>
+              <div className="ca-hours" role="img" aria-label="Visitas por hora del día">
                 {data.hours.map((hour) => {
                   const max = Math.max(1, ...data.hours.map((item) => item.visits));
                   const height = hour.visits ? Math.max(4, hour.visits / max * 100) : 0;
-                  return <div className="ca-hour" key={hour.hour} title={`${String(hour.hour).padStart(2, '0')}:00 � ${formatNumber(hour.visits)} visitas`}>
+                  return <div className="ca-hour" key={hour.hour} title={`${String(hour.hour).padStart(2, '0')}:00 · ${formatNumber(hour.visits)} visitas`}>
                     <span style={{ height: `${height}%` }} />
                     {hour.hour % 4 === 0 && <small>{String(hour.hour).padStart(2, '0')}</small>}
                   </div>;
                 })}
               </div>
-              <div className="ca-weekdays" role="img" aria-label="Visitas por d�a de la semana">
+              <div className="ca-weekdays" role="img" aria-label="Visitas por día de la semana">
                 {data.weekdays.map((day) => {
                   const max = Math.max(1, ...data.weekdays.map((item) => item.visits));
                   const height = day.visits ? Math.max(4, day.visits / max * 100) : 0;
-                  const label = ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'S�'][day.weekday] ?? '';
-                  return <div className="ca-weekday" key={day.weekday} title={`${label} � ${formatNumber(day.visits)} visitas`}>
+                  const label = ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá'][day.weekday] ?? '';
+                  return <div className="ca-weekday" key={day.weekday} title={`${label} · ${formatNumber(day.visits)} visitas`}>
                     <b>{formatChartNumber(day.visits)}</b>
                     <span style={{ height: `${height}%` }} />
                     <small>{label}</small>
                   </div>;
                 })}
               </div>
-              <p className="ca-footnote">Los per�odos sin visitas tambi�n se muestran para comparar horarios.</p>
+              <p className="ca-footnote">Los períodos sin visitas también se muestran para comparar horarios.</p>
             </section>
           </div>
 
           <section className="ca-section ca-event-section">
-            <div className="ca-section-heading"><div><h2>Interacciones del cat�logo</h2><p>Detalle de eventos medidos en el per�odo</p></div></div>
+            <div className="ca-section-heading"><div><h2>Interacciones del catálogo</h2><p>Detalle de eventos medidos en el período</p></div></div>
             <div className="ca-event-list">
               {data.eventTotals.map((event) => <div className="ca-event-row" key={event.event_key}>
                 <span>{event.label}</span><strong>{formatNumber(event.events)}</strong><small>{formatNumber(event.sessions)} sesiones</small>
@@ -654,15 +654,14 @@ export default function CatalogAnalytics({ embedded = false }: { embedded?: bool
           </section>
 
           <footer className="ca-footer">
-            <span>{data.trackedSince ? `Seguimiento activo desde ${formatDateLabel(data.trackedSince, { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'El seguimiento empieza con la primera visita posterior a la activaci�n.'}</span>
-            <span>Visitantes aproximados por sesi�n. No se guardan IP ni t�rminos buscados.</span>
+            <span>{data.trackedSince ? `Seguimiento activo desde ${formatDateLabel(data.trackedSince, { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'El seguimiento empieza con la primera visita posterior a la activación.'}</span>
+            <span>Visitantes aproximados por sesión. No se guardan IP ni términos buscados.</span>
           </footer>
         </>
       ) : null}
 
-      {loading && data && <p className="ca-refreshing" role="status">Actualizando estad�sticas.</p>}
-      {error && data && <p className="ca-inline-error" role="status">No se pudo actualizar el panel. Reintent� en unos segundos.</p>}
+      {loading && data && <p className="ca-refreshing" role="status">Actualizando estadísticas…</p>}
+      {error && data && <p className="ca-inline-error" role="status">No se pudo actualizar el panel. Reintentá en unos segundos.</p>}
     </div>
   );
 }
-
