@@ -37,7 +37,6 @@ const ResetPassword = lazyWithRetry('src/pages/ResetPassword.tsx', () => import(
 const AuthConfirm = lazyWithRetry('src/pages/AuthConfirm.tsx', () => import('./pages/AuthConfirm'));
 const POS = lazyWithRetry('src/pages/POS.tsx', () => import('./pages/POS'));
 const Reports = lazyWithRetry('src/pages/Reports.tsx', () => import('./pages/Reports'));
-const CatalogAnalytics = lazyWithRetry('src/pages/CatalogAnalytics.tsx', () => import('./pages/CatalogAnalytics'));
 const AuditTrail = lazyWithRetry('src/pages/AuditTrail.tsx', () => import('./pages/AuditTrail'));
 const QuickPrice = lazyWithRetry('src/pages/QuickPrice.tsx', () => import('./pages/QuickPrice'));
 const ProductPhotos = lazyWithRetry('src/pages/ProductPhotosRoute.tsx', () => import('./pages/ProductPhotosRoute'));
@@ -88,8 +87,8 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
           <h2 className="text-lg font-bold">No pudimos conectar con tu cuenta</h2>
           <p className="mt-2 text-sm">{authError}</p>
           <div className="mt-4 flex gap-3">
-            <button type="button" onClick={refetchData} className="rounded-lg bg-indigo-600 px-4 py-2 text-white">Reintentar conexión</button>
-            <button type="button" onClick={() => void logout()} className="rounded-lg border border-slate-300 px-4 py-2 dark:border-slate-600">Cerrar sesión</button>
+            <button type="button" onClick={refetchData} className="rounded-lg bg-indigo-600 px-4 py-2 text-white">Reintentar conexi�n</button>
+            <button type="button" onClick={() => void logout()} className="rounded-lg border border-slate-300 px-4 py-2 dark:border-slate-600">Cerrar sesi�n</button>
           </div>
         </section>
       </div>
@@ -138,7 +137,7 @@ function AppRoutes() {
           <Route path="super-ofertas" element={withSuspense(<RequireBusinessModule module="resellers"><RequirePermission module="stock"><Stock /></RequirePermission></RequireBusinessModule>)} />
           <Route path="ventas" element={withSuspense(<RequireBusinessModule module="sales"><RequirePermission module="ventas"><Sales /></RequirePermission></RequireBusinessModule>)} />
           <Route path="reportes" element={withSuspense(<RequireBusinessModule module="reports"><RequirePermission module="ventas" action="read"><Reports /></RequirePermission></RequireBusinessModule>)} />
-          <Route path="reportes/catalogo" element={withSuspense(<RequireBusinessModule module="reports"><RequirePermission module="ventas" action="read"><CatalogAnalytics /></RequirePermission></RequireBusinessModule>)} />
+          <Route path="reportes/catalogo" element={<RequireBusinessModule module="reports"><RequirePermission module="ventas" action="read"><Navigate to="/catalogo-online?view=analytics" replace /></RequirePermission></RequireBusinessModule>} />
           <Route path="pos" element={withSuspense(<RequireBusinessModule module="sales"><RequirePermission module="ventas" action="write"><POS /></RequirePermission></RequireBusinessModule>)} />
           <Route path="presupuestos" element={withSuspense(<RequireBusinessModule module="quotes"><RequirePermission module="presupuestos"><Quotes /></RequirePermission></RequireBusinessModule>)} />
           <Route path="clientes" element={withSuspense(<RequireBusinessModule module="customers"><RequirePermission module="clientes"><Customers /></RequirePermission></RequireBusinessModule>)} />
@@ -222,7 +221,7 @@ function AppShell() {
     <>
       {!isOnline && !publicRoute && (
         <div className="bg-rose-600 text-white text-center py-2 text-sm font-bold z-[100] relative">
-          Estás trabajando sin conexión. {pendingSyncCount > 0 ? `${pendingSyncCount} cambio${pendingSyncCount === 1 ? '' : 's'} pendiente${pendingSyncCount === 1 ? '' : 's'} de sincronización.` : 'Los cambios nuevos se sincronizarán al recuperar la conexión.'}
+          Est�s trabajando sin conexi�n. {pendingSyncCount > 0 ? `${pendingSyncCount} cambio${pendingSyncCount === 1 ? '' : 's'} pendiente${pendingSyncCount === 1 ? '' : 's'} de sincronizaci�n.` : 'Los cambios nuevos se sincronizar�n al recuperar la conexi�n.'}
         </div>
       )}
       <div className={`fixed ${isOnline ? 'top-[max(1rem,env(safe-area-inset-top))]' : 'top-[max(5rem,calc(env(safe-area-inset-top)_+_5rem))]'} left-[max(1rem,env(safe-area-inset-left))] right-[max(1rem,env(safe-area-inset-right))] sm:left-auto sm:w-[min(30rem,calc(100vw_-_2rem))] z-[100] flex flex-col gap-2 pointer-events-none`}>
@@ -230,12 +229,12 @@ function AppShell() {
       </div>
       <ChunkRecoveryNotice />
       {availableBuild && <div className="fixed left-1/2 top-[max(.75rem,env(safe-area-inset-top))] z-[190] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-full border border-slate-200 bg-white/95 px-4 py-2 text-xs font-semibold text-slate-700 shadow-lg dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-100">
-        <span>Hay una versión nueva</span>
+        <span>Hay una versi�n nueva</span>
         <button type="button" className="font-bold text-indigo-700 underline dark:text-indigo-300" onClick={() => {
           if (hasUnsavedAppChanges()) { setUpdateBlockedByDraft(true); return; }
           reloadCurrentPage();
         }}>Actualizar</button>
-        {updateBlockedByDraft && <span className="max-w-40 text-[10px]">Guardá o cerrá el formulario antes de actualizar.</span>}
+        {updateBlockedByDraft && <span className="max-w-40 text-[10px]">Guard� o cerr� el formulario antes de actualizar.</span>}
       </div>}
       <PWAInstallProvider allowInstallPrompt={location.pathname !== '/catalogo' && !location.pathname.startsWith('/catalogo/') && !location.pathname.startsWith('/p/')}><AppRoutes /></PWAInstallProvider>
     </>
@@ -249,3 +248,4 @@ export default function App() {
     </BrowserRouter>
   );
 }
+
