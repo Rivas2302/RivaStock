@@ -5,7 +5,7 @@ interface CatalogChristmasDecorationsProps {
   animated: boolean;
   showSnow?: boolean;
   showLights?: boolean;
-  variant?: 'hero' | 'card' | 'announcement';
+  variant?: 'hero' | 'card' | 'announcement' | 'product-preview';
   className?: string;
 }
 
@@ -24,9 +24,11 @@ const LIGHTS = [
   { x: 1140, y: 18, color: 'warm' },
 ] as const;
 
-const SNOW = Array.from({ length: 6 }, (_, index) => index);
+const DEFAULT_SNOW = Array.from({ length: 6 }, (_, index) => index);
+const PRODUCT_PREVIEW_SNOW = Array.from({ length: 18 }, (_, index) => index);
 
 export default function CatalogChristmasDecorations({ animated, showSnow = false, showLights = true, variant = 'hero', className = '' }: CatalogChristmasDecorationsProps) {
+  const snow = variant === 'product-preview' ? PRODUCT_PREVIEW_SNOW : DEFAULT_SNOW;
   return <div aria-hidden="true" className={['catalog-christmas-decorations', `catalog-christmas-decorations--${variant}`, className].filter(Boolean).join(' ')} data-animated={animated ? 'true' : 'false'}>
     {showLights && <svg className="catalog-christmas-decorations__garland" viewBox="0 0 1200 120" preserveAspectRatio="none">
       <path className="catalog-christmas-decorations__wire" d="M0 10 C120 44 205 3 300 23 S485 49 600 27 S780 5 900 28 S1080 43 1200 16"/>
@@ -35,6 +37,6 @@ export default function CatalogChristmasDecorations({ animated, showSnow = false
         <path className="catalog-christmas-decorations__bulb-glass" d={`M${x - 3} ${y + 6}C${x - 4.5} ${y + 12} ${x - 6} ${y + 20} ${x - 6} ${y + 26}a6 6 0 0 0 12 0c0-6-1.5-14-3-20z`}/>
       </g>)}
     </svg>}
-    {showSnow && SNOW.map(index => <i key={index} className="catalog-christmas-decorations__preview-snow" style={{ left: String(8 + index * 16) + '%', '--snow-delay': String(index * -0.7) + 's' } as CSSProperties}/>) }
+    {showSnow && snow.map((index) => <i key={index} className="catalog-christmas-decorations__preview-snow" style={{ left: (variant === 'product-preview' ? 4 + index * 5.4 : 8 + index * 16) + '%', '--snow-delay': String(index * (variant === 'product-preview' ? -0.42 : -0.7)) + 's' } as CSSProperties}/>) }
   </div>;
 }
