@@ -339,7 +339,7 @@ function downloadCsv(data: CatalogAnalyticsData): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function CatalogAnalytics() {
+export default function CatalogAnalytics({ embedded = false }: { embedded?: boolean }) {
   const { user } = useAuth();
   const canRead = usePermission('ventas', 'read');
   const [range, setRange] = useState<CatalogAnalyticsRange>(30);
@@ -392,7 +392,7 @@ export default function CatalogAnalytics() {
     <div className="ca-page">
       <header className="ca-header">
         <div>
-          <Link to="/reportes" className="ca-back-link"><ArrowLeft size={16} aria-hidden="true" />Reportes</Link>
+          {!embedded && <Link to="/reportes" className="ca-back-link"><ArrowLeft size={16} aria-hidden="true" />Reportes</Link>}
           <h1>Rendimiento del catálogo</h1>
           <p>Entendé qué atrae visitas y qué las convierte en consultas y pedidos.</p>
         </div>
