@@ -21,6 +21,25 @@
   height: 1.8rem;
   margin-left: -50%;
 }
+.catalog-christmas-decorations--product-preview {
+  height: 100%;
+  z-index: 3;
+}
+.catalog-christmas-decorations--product-preview .catalog-christmas-decorations__garland {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 2.5rem;
+}
+.catalog-christmas-decorations--product-preview .catalog-christmas-decorations__preview-snow {
+  --snow-fall-distance: min(88dvh, 48rem);
+  width: .18rem;
+  height: .18rem;
+  opacity: .82;
+}
+.catalog-christmas-decorations--product-preview[data-animated="true"] .catalog-christmas-decorations__preview-snow {
+  animation: catalog-christmas-preview-snow 7s linear var(--snow-delay, 0s) infinite;
+}
 .catalog-christmas-decorations--announcement {
   position: absolute;
   z-index: 1;
@@ -57,7 +76,7 @@
   to { opacity: 1; transform: scale(1.04); }
 }
 @keyframes catalog-christmas-preview-snow {
-  to { transform: translate3d(1.5rem, 11rem, 0); }
+  to { transform: translate3d(1.5rem, var(--snow-fall-distance, 11rem), 0); }
 }
 @media (prefers-reduced-motion: reduce) {
   .catalog-christmas-decorations * { animation: none !important; }
