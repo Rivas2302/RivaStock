@@ -12,7 +12,7 @@
 }
 .catalog-santa-flyby[data-animated="true"] { animation: catalog-santa-flight 24s linear infinite; }
 .catalog-santa-flyby--preview { top: 12%; right: 5%; font-size: 1.75rem; }
-.public-catalog[data-seasonal-paused="true"] .catalog-santa-flyby { animation-play-state: paused !important; }
+.public-catalog[data-seasonal-paused="true"] .catalog-santa-flyby:not(.catalog-santa-flyby--preview) { animation-play-state: paused !important; }
 
 @keyframes catalog-santa-flight {
   0% { transform: translate3d(0, 0, 0) rotate(2deg); }
