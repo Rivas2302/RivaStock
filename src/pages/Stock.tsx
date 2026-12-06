@@ -299,7 +299,7 @@ export default function Stock() {
     supplierProductCreationContext, setSupplierProductCreationContext,
     promotingCatalogProduct, setPromotingCatalogProduct, returnToResellerList,
     setReturnToResellerList, productIntentRef, productSubmitInFlightRef,
-    validationErrors, setValidationErrors,
+    validationErrors, setValidationErrors, saveError,
     openProductEditor, handleSave, closeProductEditor,
   } = productEditor;
   useEffect(() => {
@@ -1212,6 +1212,7 @@ export default function Stock() {
           qaPublishAllowedError={qaPublishAllowedError}
           isUploadingImage={isUploadingImage}
           saving={saving}
+          saveError={saveError}
           onSave={handleSave}
           onClose={closeProductEditor}
           onDiscard={discardProductEditor}
@@ -1736,7 +1737,7 @@ export default function Stock() {
                 <th className="px-6 py-4">Stock</th>
                 <th className="px-6 py-4">Estado</th>
                 <th className="px-6 py-4">Catálogo</th>
-                <th className="px-6 py-4 text-right">Acciones</th>
+                <th className="sticky right-0 z-20 min-w-[220px] bg-slate-50 px-4 py-4 text-right dark:bg-slate-800/50">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1826,7 +1827,7 @@ export default function Stock() {
                       {p.showInCatalog ? <Eye size={18} /> : <EyeOff size={18} />}
                     </button>
                   </td>
-                  <td className="px-6 py-4 text-right">
+                  <td className="sticky right-0 z-10 bg-white px-4 py-4 text-right dark:bg-slate-900">
                     <div className="flex items-center justify-end gap-2">
                       <button type="button" title="Compartir producto" aria-label={'Compartir ' + p.name} onClick={() => setShareProduct(p)} className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-emerald-50 hover:text-emerald-700 dark:text-slate-400 dark:hover:bg-emerald-950/30 dark:hover:text-emerald-300">Compartir</button>
                       {hasBarcode ? (
@@ -1929,6 +1930,7 @@ export default function Stock() {
             : 'Agregar Nuevo Producto'}
       >
         <form noValidate onSubmit={handleDesktopProductSave} className="operational-page space-y-6">
+          {saveError && <p role="alert" className="break-words rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900 dark:border-rose-900/70 dark:bg-rose-950/30 dark:text-rose-100">{saveError}</p>}
           {creatingProductForReseller && (
             <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900 dark:border-indigo-800 dark:bg-indigo-950/30 dark:text-indigo-200">
               Este producto existirá solamente en el catálogo revendedor como <strong>Por pedido</strong>. No aparecerá en Stock ni en el catálogo minorista hasta que elijas “Agregar al stock”.

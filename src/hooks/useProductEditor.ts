@@ -74,6 +74,7 @@ export default function useProductEditor({
   const [holdingDrafts, setHoldingDrafts] = useState<InventoryHoldingDraft[]>([]);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [creatingProductForReseller, setCreatingProductForReseller] = useState(false);
   const [supplierProductCreationContext, setSupplierProductCreationContext] = useState<SupplierProductCreationContext | null>(null);
   const [promotingCatalogProduct, setPromotingCatalogProduct] = useState(false);
@@ -120,6 +121,7 @@ export default function useProductEditor({
     )) return;
     if (user?.uid) clearMobileProductDraft(user.uid);
     setValidationErrors({});
+    setSaveError(null);
     const promoteToStock = Boolean(product?.catalogOnly && options?.promoteToStock);
     const forReseller = Boolean(options?.forReseller || (product?.catalogOnly && !promoteToStock));
     const next = product ? {
@@ -189,6 +191,7 @@ export default function useProductEditor({
       return;
     }
     setValidationErrors({});
+    setSaveError(null);
     if (!beginSubmission(productSubmitInFlightRef)) return;
     setSaving(true);
     let pendingSupplierPhotoUrl: string | null = null;
@@ -350,6 +353,10 @@ export default function useProductEditor({
         showToast('Producto incorporado al stock y separado de la lista por pedido.', 'success');
       }
 
+      if (!saveAndAddAnother && !promotingCatalogProduct && !(creatingProductForReseller && !editingProduct)) {
+        showToast(editingProduct ? 'Producto actualizado correctamente.' : 'Producto creado correctamente.', 'success');
+      }
+
       if (saveAndAddAnother && savedProduct) {
         const nextCategoryId = formData.categoryId ?? '';
         const nextCategory = formData.category ?? categories.find((category) => category.id === nextCategoryId)?.name ?? '';
@@ -388,7 +395,13 @@ export default function useProductEditor({
         notes: '', images: [], inventoryOwnerId: primaryOwner?.id,
       });
       if (isMobile && savedProduct && !returnToResellerList) {
-        navigate(`/stock?producto=${encodeURIComponent(savedProduct.id)}`, { replace: true, state: { fromMobileStock: true, productJustSaved: true } });
+        const params = new URLSearchParams(location.search);
+        params.delete('editar');
+        params.delete('nuevo');
+        params.delete('ajustar');
+        params.set('producto', savedProduct.id);
+        const query = params.toString();
+        navigate({ pathname: '/stock', search: query ? `?${query}` : '' }, { replace: true, state: { fromMobileStock: true, productJustSaved: true } });
       } else if (isMobile && returnToResellerList) {
         navigate('/stock', { replace: true, state: {} });
       }
@@ -400,7 +413,9 @@ export default function useProductEditor({
         await Promise.allSettled([pendingSupplierPhotoUrl, getProductThumbnailUrl(pendingSupplierPhotoUrl)].map(deleteFromStorage));
       }
       console.error('[Stock] save product error:', error);
-      showToast(error instanceof Error ? error.message : 'No se pudo guardar el producto.', 'error');
+      const message = error instanceof Error ? error.message : 'No se pudo guardar el producto.';
+      setSaveError(message);
+      showToast(message, 'error');
     } finally {
       endSubmission(productSubmitInFlightRef);
       setSaving(false);
@@ -411,6 +426,7 @@ export default function useProductEditor({
     if (productSubmitInFlightRef.current) return;
     if (user?.uid) clearMobileProductDraft(user.uid);
     productIntentRef.current = null;
+    setSaveError(null);
     setIsDesktopModalOpen(false);
     setCreatingProductForReseller(false);
     setPromotingCatalogProduct(false);
@@ -446,6 +462,7 @@ export default function useProductEditor({
     isUploadingImage,
     setIsUploadingImage,
     saving,
+    saveError,
     setSaving,
     creatingProductForReseller,
     setCreatingProductForReseller,

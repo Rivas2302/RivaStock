@@ -115,6 +115,7 @@ interface Props {
   qaPublishAllowedError: string;
   isUploadingImage: boolean;
   saving: boolean;
+  saveError: string | null;
   onSave: (event: FormEvent<HTMLFormElement>) => void | Promise<void>;
   onClose: () => void;
   onDiscard: () => void;
@@ -151,6 +152,7 @@ export default function MobileProductForm({
   qaPublishAllowedError,
   isUploadingImage,
   saving,
+  saveError,
   onSave,
   onClose,
   onDiscard,
@@ -304,6 +306,7 @@ export default function MobileProductForm({
 
       <form ref={formRef} onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col" noValidate>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 pb-6">
+          {saveError && <div role="alert" className="break-words rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900 dark:border-rose-900/70 dark:bg-rose-950/30 dark:text-rose-100">{saveError}</div>}
           {creatingProductForReseller && (
             <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-3 text-sm text-[var(--ink-subtle)]">
               Este producto quedará en la lista de revendedores como “Por pedido”{supplierListName ? ` para ${supplierListName}` : ''}.
