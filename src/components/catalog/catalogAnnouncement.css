@@ -20,11 +20,12 @@
 .public-catalog[data-document-hidden="true"] .catalog-announcement__track { animation-play-state: paused !important; }
 .catalog-announcement__track span { flex: 0 0 auto; }
 .catalog-announcement--christmas {
-  min-height: 2.75rem;
+  min-height: 1.8rem;
   align-items: flex-end;
-  padding: 0 1rem .35rem;
+  padding: 0 .75rem .2rem;
 
   color: #fff8de;
+  font-size: .68rem;
   text-shadow: 0 1px 5px #000;
 }
 .catalog-announcement--christmas .catalog-announcement__track { position: relative; z-index: 2; }
