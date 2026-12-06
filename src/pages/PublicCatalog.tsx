@@ -1807,7 +1807,7 @@ if (loading) {
       )}
 
       {/* Search & Filters */}
-      {(!isSuperOffersRoute || superOfferActive) && <div className={cn("relative z-30 px-6", isSuperOffersRoute ? 'mt-4' : '-mt-12')}>
+      {(!isSuperOffersRoute || superOfferActive) && <div className={cn("relative z-30 px-6", isSuperOffersRoute ? 'mt-4' : activeTheme === 'christmas' && themeCountdown ? '-mt-6' : '-mt-12')}>
         <div className={cn(
           "max-w-5xl mx-auto p-6 rounded-3xl shadow-2xl border transition-all duration-500",
           darkMode 
