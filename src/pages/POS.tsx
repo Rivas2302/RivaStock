@@ -2,7 +2,7 @@ import { lazyWithRetry } from '../lib/lazyWithRetry';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  Plus, Minus, Trash2, ScanLine, Search, X, ShoppingCart, UserCheck, ArrowLeft, AlertTriangle, CheckCircle2,
+  Plus, Minus, Trash2, ScanLine, Search, X, ShoppingCart, UserCheck, ArrowLeft, AlertTriangle, CheckCircle2, Package, Keyboard,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useAuth } from '../AuthContext';
@@ -50,7 +50,11 @@ export default function POS() {
   const [loading, setLoading]     = useState(true);
 
   const [search, setSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('Todas');
+  const [activeProductIndex, setActiveProductIndex] = useState(0);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const productResultsRef = useRef<HTMLDivElement>(null);
 
   const [isCreditSale, setIsCreditSale] = useState(false);
   const [customerSearch, setCustomerSearch] = useState('');
@@ -109,6 +113,16 @@ export default function POS() {
       : product.stock
   );
 
+  const addProductToCart = (product: Product, clearSearch = true) => {
+    cart.addProduct({
+      id: product.id,
+      name: product.name,
+      salePrice: product.salePrice,
+      stock: visibleStockForProduct(product),
+    });
+    if (clearSearch) setSearch('');
+  };
+
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const productId = params.get('producto');
@@ -155,18 +169,40 @@ export default function POS() {
     setScannerOpen(false);
   };
 
+  const categories = useMemo(() => {
+    const names = new Set(products.map((product) => product.category.trim()).filter(Boolean));
+    if (products.some((product) => !product.category.trim())) names.add('Sin categoría');
+    names.delete('Todas');
+    return ['Todas', ...Array.from(names).sort((a, b) => a.localeCompare(b, 'es'))];
+  }, [products]);
+
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return [];
-    return products
-      .filter((p) =>
-        p.name.toLowerCase().includes(q)
-        || p.category.toLowerCase().includes(q)
-        || getInventoryOwnerName(p, inventoryOwners).toLowerCase().includes(q)
-        || normalizeBarcode(p.barcode ?? '').includes(q.toUpperCase()),
-      )
-      .slice(0, 8);
-  }, [inventoryOwners, products, search]);
+    return products.filter((product) =>
+      (selectedCategory === 'Todas' || (product.category.trim() || 'Sin categoría') === selectedCategory)
+      && (!q
+        || product.name.toLowerCase().includes(q)
+        || product.category.toLowerCase().includes(q)
+        || getInventoryOwnerName(product, inventoryOwners).toLowerCase().includes(q)
+        || normalizeBarcode(product.barcode ?? '').includes(q.toUpperCase())),
+    );
+  }, [inventoryOwners, products, search, selectedCategory]);
+
+  useEffect(() => {
+    setActiveProductIndex(0);
+  }, [search, selectedCategory]);
+
+  useEffect(() => {
+    productResultsRef.current
+      ?.querySelector<HTMLElement>('[aria-selected="true"]')
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [activeProductIndex]);
+
+  useEffect(() => {
+    if (window.matchMedia('(min-width: 1024px)').matches) {
+      searchInputRef.current?.focus({ preventScroll: true });
+    }
+  }, []);
 
   const filteredCustomers = useMemo(() => {
     const q = customerSearch.trim().toLowerCase();
@@ -286,6 +322,31 @@ export default function POS() {
     }
   };
 
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if (event.key === 'F2' && !scannerOpen && !unknownCode && !confirmOpen) {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      } else if (event.key === 'F3' && !scannerOpen && !unknownCode && !confirmOpen) {
+        event.preventDefault();
+        setScannerOpen(true);
+      } else if (event.key === 'F4' && !scannerOpen && !unknownCode && !confirmOpen) {
+        event.preventDefault();
+        void handleCobrar();
+      } else if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !scannerOpen && !unknownCode && !confirmOpen) {
+        const target = event.target as HTMLElement | null;
+        const isTyping = target?.matches('input, textarea, select, [contenteditable="true"]');
+        if (!isTyping) {
+          event.preventDefault();
+          searchInputRef.current?.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [confirmOpen, handleCobrar, scannerOpen, unknownCode]);
+
   return (
     <div className="pos-surface fixed inset-0 h-[100dvh] z-30 flex flex-col bg-slate-100 dark:bg-slate-950">
       {/* Header */}
@@ -304,65 +365,125 @@ export default function POS() {
         </div>
       )}
 
-      {/* Search */}
-      <div className="px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-          <input
-            type="text"
-            placeholder="Buscar por nombre, categoría o código…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-9 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#365fad] dark:text-white"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600"
-              aria-label="Limpiar"
-            >
-              <X size={16} />
-            </button>
-          )}
-        </div>
-        {filteredProducts.length > 0 && (
-          <div className="mt-2 max-h-60 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-            {filteredProducts.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => {
-                  cart.addProduct({
-                    id: p.id,
-                    name: p.name,
-                    salePrice: p.salePrice,
-                    stock: visibleStockForProduct(p),
-                  });
+      <main className="pos-main flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[minmax(18rem,0.9fr)_minmax(0,1.1fr)]">
+      <section aria-label="Catálogo de productos" className="pos-product-panel max-h-[32dvh] shrink-0 lg:max-h-none lg:shrink min-h-0 flex flex-col bg-white dark:bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800">
+        <div className="px-3 pt-3 pb-2 shrink-0">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
+            <input
+              ref={searchInputRef}
+              type="search"
+              autoComplete="off"
+              aria-label="Buscar productos"
+              aria-controls="pos-product-results"
+              placeholder="Buscar producto, categoría o código"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowDown' && filteredProducts.length > 0) {
+                  event.preventDefault();
+                  setActiveProductIndex((index) => Math.min(index + 1, filteredProducts.length - 1));
+                } else if (event.key === 'ArrowUp' && filteredProducts.length > 0) {
+                  event.preventDefault();
+                  setActiveProductIndex((index) => Math.max(index - 1, 0));
+                } else if (event.key === 'Enter' && filteredProducts.length > 0) {
+                  event.preventDefault();
+                  addProductToCart(filteredProducts[Math.min(activeProductIndex, filteredProducts.length - 1)], false);
+                  searchInputRef.current?.focus();
+                  searchInputRef.current?.select();
+                } else if (event.key === 'Escape' && search) {
+                  event.preventDefault();
                   setSearch('');
-                }}
-                className="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 border-b last:border-0 border-slate-100 dark:border-slate-800"
+                }
+              }}
+              className="w-full pl-10 pr-10 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#365fad] dark:text-white"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => { setSearch(''); searchInputRef.current?.focus(); }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-slate-400 hover:text-slate-600"
+                aria-label="Limpiar búsqueda"
               >
-                <div className="flex min-w-0 items-center gap-2">
-                  <ProductThumbnail product={p} sizeClassName="size-10" />
-                  <div className="min-w-0">
-                    <p className="font-semibold text-slate-900 dark:text-white text-sm truncate">{p.name}</p>
-                    <p className="text-[11px] text-slate-400">
-                      {!holdingsEnabled && getInventoryOwnerName(p, inventoryOwners)
-                        ? `${getInventoryOwnerName(p, inventoryOwners)} · `
-                        : ''}{p.category} · stock {visibleStockForProduct(p)}
-                    </p>
-                  </div>
-                </div>
-                <span className="text-sm font-semibold text-[#365fad] dark:text-[#9fb4df] ml-2 shrink-0">
-                  {formatCurrency(roundPrice(p.salePrice))}
-                </span>
+                <X size={16} />
+              </button>
+            )}
+          </div>
+          <div className="mt-2 flex items-center gap-2 overflow-x-auto pb-1" aria-label="Filtrar por categoría">
+            {categories.map((category) => (
+              <button
+                key={category}
+                type="button"
+                onClick={() => setSelectedCategory(category)}
+                aria-pressed={selectedCategory === category}
+                className={cn(
+                  'shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
+                  selectedCategory === category
+                    ? 'border-[#365fad] bg-[#365fad] text-white'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300',
+                )}
+              >
+                {category}
               </button>
             ))}
           </div>
-        )}
-      </div>
+          <div className="hidden lg:flex items-center gap-1.5 pt-1 text-[11px] text-slate-400">
+            <Keyboard size={13} />
+            <span>F2 buscar · ↑↓ elegir · Enter agregar · F3 escanear · F4 cobrar</span>
+          </div>
+        </div>
 
+        <div ref={productResultsRef} id="pos-product-results" role="listbox" aria-label="Productos" className="pos-product-results flex-1 min-h-0 overflow-y-auto px-2 pb-2">
+          {loading ? (
+            <p className="px-3 py-5 text-center text-sm text-slate-400">Cargando productos…</p>
+          ) : filteredProducts.length === 0 ? (
+            <div className="px-3 py-7 text-center text-sm text-slate-400">
+              <Package size={24} className="mx-auto mb-2 opacity-50" />
+              {products.length === 0 ? 'Todavía no hay productos para vender.' : 'No hay productos en esta categoría.'}
+            </div>
+          ) : (
+            filteredProducts.map((product, index) => {
+              const ownerName = !holdingsEnabled ? getInventoryOwnerName(product, inventoryOwners) : '';
+              const stock = visibleStockForProduct(product);
+              return (
+                <button
+                  key={product.id}
+                  type="button"
+                  role="option"
+                  aria-selected={index === activeProductIndex}
+                  onMouseEnter={() => setActiveProductIndex(index)}
+                  onClick={() => addProductToCart(product)}
+                  className={cn(
+                    'w-full min-h-14 flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition-colors',
+                    index === activeProductIndex
+                      ? 'bg-blue-50 dark:bg-blue-950/40'
+                      : 'hover:bg-slate-50 dark:hover:bg-slate-800',
+                  )}
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <ProductThumbnail product={product} sizeClassName="size-10" />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{product.name}</p>
+                      <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                        {[ownerName, product.category || 'Sin categoría', 'Stock ' + stock].filter(Boolean).join(' · ')}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-sm font-bold text-[#365fad] dark:text-[#9fb4df]">
+                    {formatCurrency(roundPrice(product.salePrice))}
+                  </span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      </section>
+
+      <section aria-label="Venta actual" className="pos-sale-panel flex-1 min-h-0 flex flex-col">
+      <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2 dark:border-slate-800">
+        <h2 className="text-sm font-bold text-slate-700 dark:text-slate-200">Carrito</h2>
+        <span className="text-xs text-slate-400">{cart.items.length} producto{cart.items.length === 1 ? '' : 's'} · {totals.itemCount} unidad{totals.itemCount === 1 ? '' : 'es'}</span>
+      </div>
       {/* Cart list */}
       <div className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-2">
         {cart.items.length === 0 ? (
@@ -504,7 +625,7 @@ export default function POS() {
 
       {/* Bottom bar */}
       <div className="relative shrink-0">
-        <div className="max-h-[min(58dvh,34rem)] overflow-y-auto overscroll-contain bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-2">
+        <div className="max-h-[min(32dvh,22rem)] lg:max-h-[min(48dvh,34rem)] overflow-y-auto overscroll-contain bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-2">
         {/* Credit toggle */}
         <button
           type="button"
@@ -571,14 +692,14 @@ export default function POS() {
 
         {/* Payment method (only when NOT credit) */}
         {!isCreditSale && (
-          <div className="flex gap-1 overflow-x-auto -mx-1 px-1">
+          <div className="grid grid-cols-3 gap-1">
             {PAYMENT_METHODS.map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => cart.setPaymentMethod(m)}
                 className={cn(
-                  'shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors',
+                  'w-full px-1.5 py-2 rounded-lg text-[11px] font-bold border transition-colors',
                   cart.paymentMethod === m
                     ? 'bg-[#365fad] border-[#365fad] text-white'
                     : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-500',
@@ -655,12 +776,14 @@ export default function POS() {
                   : 'bg-emerald-600 hover:bg-emerald-700 shadow-slate-900/15',
               )}
             >
-              {saving ? 'Cobrando…' : 'Cobrar'}
+              {saving ? 'Cobrando…' : <>Cobrar <span className="hidden lg:inline text-xs font-medium opacity-80">F4</span></>}
             </button>
           </div>
         </div>
         </div>
       </div>
+      </section>
+      </main>
 
       {/* Scanner overlay (continuous in POS) */}
       <BarcodeScannerOverlay
