@@ -40,7 +40,18 @@ const PUBLIC_CATALOG_CONFIG_COLUMNS = [
   'presentation', 'category_photo_overrides', 'category_photos_enabled', 'reseller_category_settings', 'updated_at',
 ].join(',');
 
-export async function getPublicCatalogConfig(slug: string): Promise<CatalogConfig | null> {
+function sharePendingRead<T>(read: (key: string) => Promise<T>): (key: string) => Promise<T> {
+  const pending = new Map<string, Promise<T>>();
+  return key => {
+    const current = pending.get(key);
+    if (current) return current;
+    const request = read(key).finally(() => { pending.delete(key); });
+    pending.set(key, request);
+    return request;
+  };
+}
+
+export const getPublicCatalogConfig = sharePendingRead(async (slug): Promise<CatalogConfig | null> => {
   const { data, error } = await publicSupabase
     .from('catalog_config')
     .select(PUBLIC_CATALOG_CONFIG_COLUMNS)
@@ -65,9 +76,9 @@ export async function getPublicCatalogConfig(slug: string): Promise<CatalogConfi
   }
 
   return config;
-}
+});
 
-export async function getPublicCatalogCategories(ownerUid: string): Promise<Category[]> {
+export const getPublicCatalogCategories = sharePendingRead(async (ownerUid): Promise<Category[]> => {
   const { data, error } = await publicSupabase
     .from('categories')
     .select('*')
@@ -76,22 +87,22 @@ export async function getPublicCatalogCategories(ownerUid: string): Promise<Cate
     .limit(1_000);
   if (error) throw new Error(`[getPublicCatalogCategories] ${error.message}`);
   return (data ?? []).map(row => fromDb<Category>(row as Record<string, unknown>));
-}
+});
 
-export async function getPublicCatalogProducts(slug: string): Promise<PublicCatalogProduct[]> {
+async function* readPublicCatalogPages(slug: string, signal?: AbortSignal): AsyncGenerator<PublicCatalogProduct[]> {
   const PAGE_SIZE = 200;
-  const products: PublicCatalogProduct[] = [];
   const seenCursors = new Set<string>();
   let cursor: { createdAt: string; name: string; id: string } | null = null;
 
   while (true) {
-    const { data, error } = await publicSupabase.rpc('get_public_catalog_products_page', {
+    const request = publicSupabase.rpc('get_public_catalog_products_page', {
       p_slug: slug,
       p_limit: PAGE_SIZE,
       p_after_created_at: cursor?.createdAt ?? null,
       p_after_name: cursor?.name ?? null,
       p_after_id: cursor?.id ?? null,
     });
+    const { data, error } = await (signal ? request.abortSignal(signal) : request);
     if (error) throw new Error(`[get_public_catalog_products_page] ${error.message}`);
 
     const page = data as unknown as {
@@ -103,8 +114,8 @@ export async function getPublicCatalogProducts(slug: string): Promise<PublicCata
       throw new Error('[get_public_catalog_products_page] invalid response');
     }
 
-    products.push(...page.items.map((product) => normalizePublicProduct(product as PublicProductPayload)));
-    if (page.hasMore !== true) return products;
+    yield page.items.map((product) => normalizePublicProduct(product as PublicProductPayload));
+    if (page.hasMore !== true) return;
 
     const nextCursor = page.nextCursor as { createdAt?: unknown; name?: unknown; id?: unknown } | null;
     if (
@@ -123,6 +134,30 @@ export async function getPublicCatalogProducts(slug: string): Promise<PublicCata
     seenCursors.add(cursorKey);
     cursor = { createdAt: nextCursor.createdAt, name: nextCursor.name, id: nextCursor.id };
   }
+}
+
+export const getPublicCatalogProducts = sharePendingRead(async (slug): Promise<PublicCatalogProduct[]> => {
+  const products: PublicCatalogProduct[] = [];
+  for await (const page of readPublicCatalogPages(slug)) products.push(...page);
+  return products;
+});
+
+export async function getPublicRelatedProducts(
+  slug: string,
+  product: Pick<PublicCatalogProduct, 'id' | 'categoryId'>,
+  signal?: AbortSignal,
+): Promise<PublicCatalogProduct[]> {
+  const related: PublicCatalogProduct[] = [];
+  if (signal?.aborted) return related;
+  for await (const page of readPublicCatalogPages(slug, signal)) {
+    if (signal?.aborted) break;
+    for (const row of page) {
+      if (row.id === product.id || row.categoryId !== product.categoryId) continue;
+      related.push(row);
+      if (related.length === 4) return related;
+    }
+  }
+  return related;
 }
 
 export async function resolvePublicCatalogSlug(slug: string): Promise<string | null> {
@@ -144,11 +179,11 @@ export async function getPublicCatalogProduct(slug: string, productId: string): 
   return data ? normalizePublicProduct(data as PublicProductPayload) : null;
 }
 
-export async function getResellerCatalogStatus(slug: string): Promise<boolean> {
+export const getResellerCatalogStatus = sharePendingRead(async (slug): Promise<boolean> => {
   const { data, error } = await publicSupabase.rpc('get_reseller_catalog_status', { p_slug: slug });
   if (error) throw new Error(`[get_reseller_catalog_status] ${error.message}`);
   return Boolean((data as { enabled?: boolean } | null)?.enabled);
-}
+});
 
 export async function unlockResellerCatalog(slug: string, accessCode: string): Promise<PublicResellerCatalog> {
   const { data, error } = await publicSupabase.rpc('unlock_reseller_catalog', {
