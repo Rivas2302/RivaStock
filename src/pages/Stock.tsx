@@ -1101,7 +1101,8 @@ export default function Stock() {
       marginPercent: purchaseCost !== null && product.salePrice > 0 ? ((product.salePrice - purchaseCost) / product.salePrice) * 100 : null,
     }];
   }), [exportProducts, getScopedCost, getScopedStock, holdingsEnabled, inventoryOwners, inventoryOwnersById, visibleHoldingsByProduct]);
-  const pagination = usePagination(filteredProducts);
+  const paginationIdentity = useMemo(() => filteredProducts.map((product) => product.id).join('\u001f'), [filteredProducts]);
+  const pagination = usePagination(filteredProducts, 50, paginationIdentity);
   const allSelectableSelected = selectableIds.length > 0 &&
     selectableIds.every((id) => selectedIds.has(id));
   const toggleSelectAll = () => {

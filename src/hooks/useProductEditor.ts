@@ -82,6 +82,26 @@ export default function useProductEditor({
   const productIntentRef = useRef<IdempotencyIntent | null>(null);
   const productSubmitInFlightRef = useRef(false);
   const draftRestoreAttemptedRef = useRef(false);
+  const editorReturnScrollTopRef = useRef<number | null>(null);
+  const captureEditorReturnScroll = () => {
+    const scrollContainer = document.querySelector<HTMLElement>('.app-content');
+    editorReturnScrollTopRef.current = scrollContainer?.scrollTop ?? window.scrollY;
+  };
+  const restoreEditorReturnScroll = () => {
+    const savedScrollTop = editorReturnScrollTopRef.current;
+    editorReturnScrollTopRef.current = null;
+    if (savedScrollTop === null) return;
+
+    const restore = () => {
+      const scrollContainer = document.querySelector<HTMLElement>('.app-content');
+      if (scrollContainer) scrollContainer.scrollTop = savedScrollTop;
+      else window.scrollTo(0, savedScrollTop);
+    };
+    window.requestAnimationFrame(() => {
+      restore();
+      window.requestAnimationFrame(restore);
+    });
+  };
 
   useEffect(() => {
     const initialRoute = initialEditorRouteRef.current;
@@ -119,6 +139,7 @@ export default function useProductEditor({
       (!product && !editingProduct && params.has('nuevo') && formData.id)
       || (product && editingProduct?.id === product.id)
     )) return;
+    captureEditorReturnScroll();
     if (user?.uid) clearMobileProductDraft(user.uid);
     setValidationErrors({});
     setSaveError(null);
@@ -399,12 +420,13 @@ export default function useProductEditor({
         params.delete('editar');
         params.delete('nuevo');
         params.delete('ajustar');
-        params.set('producto', savedProduct.id);
+        params.delete('producto');
         const query = params.toString();
         navigate({ pathname: '/stock', search: query ? `?${query}` : '' }, { replace: true, state: { fromMobileStock: true, productJustSaved: true } });
       } else if (isMobile && returnToResellerList) {
         navigate('/stock', { replace: true, state: {} });
       }
+      restoreEditorReturnScroll();
       if (returnToResellerList) setResellerPriceListOpen(true);
       setReturnToResellerList(false);
       if (user.uid) clearMobileProductDraft(user.uid);
@@ -445,6 +467,7 @@ export default function useProductEditor({
         navigate({ pathname: location.pathname, search: query ? `?${query}` : '' }, { replace: true, state: location.state });
       }
     }
+    restoreEditorReturnScroll();
   };
 
   return {
