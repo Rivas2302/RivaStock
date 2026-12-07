@@ -2009,7 +2009,7 @@ if (loading) {
                         className="catalog-product-image relative block h-full w-full cursor-pointer overflow-hidden text-left"
                         onClick={() => openProduct(product)}
                       >
-                        <img
+                        <ProductPreviewImage
                           src={product.images?.[0] ?? product.imageUrl}
                           width={640}
                           height={640}
