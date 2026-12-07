@@ -252,7 +252,7 @@
   border-color: rgb(255 255 255 / 18%) !important;
 }
 .riva-holiday-catalog .catalog-theme-effects { display: none !important; }
-.riva-holiday-catalog .riva-holiday-hero > div.relative.h-\\[60vh\\] {
+.riva-holiday-catalog .riva-holiday-hero > div.relative.h-\[60vh\] {
   height: clamp(31rem, 42vw, 42rem) !important;
   min-height: 31rem !important;
 }
@@ -363,7 +363,7 @@
 }
 .riva-holiday-catalog .riva-holiday-whatsapp { display: none !important; }
 @media (max-width: 700px) {
-  .riva-holiday-catalog .riva-holiday-hero > div.relative.h-\\[60vh\\] {
+  .riva-holiday-catalog .riva-holiday-hero > div.relative.h-\[60vh\] {
     height: 33rem !important;
     min-height: 33rem !important;
   }
