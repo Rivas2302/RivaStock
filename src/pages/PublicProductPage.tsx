@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
-import { fromDb } from '../lib/db';
+import { ProductPreviewImage } from '../components/ProductPreviewImage';
 import type { CatalogConfig, PublicCatalogProduct } from '../types';
 import { formatCurrency, cn, roundPrice } from '../lib/utils';
-import { getPublicCatalogProduct, getPublicCatalogProducts } from '../lib/publicCatalog';
+import { getPublicCatalogConfig, getPublicCatalogProduct, getPublicRelatedProducts } from '../lib/publicCatalog';
 import { getCatalogShareUrl } from '../lib/catalogShare';
 import { defaultCatalogPresentation, formatCatalogWhatsAppMessage, getCatalogOfferPrice } from '../lib/catalogPresentation';
 import {
@@ -30,6 +29,7 @@ export default function PublicProductPage() {
   const [relatedProducts, setRelatedProducts] = useState<PublicCatalogProduct[]>([]);
 
   useEffect(() => {
+    const relatedRequest = new AbortController();
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -42,27 +42,18 @@ export default function PublicProductPage() {
         return;
       }
 
-      const [catalogRes, publicProduct, catalogProducts] = await Promise.all([
-        supabase
-          .from('catalog_config')
-          .select('*')
-          .eq('slug', slug)
-          .eq('enabled', true)
-          .limit(1),
+      const [catalogConfig, publicProduct] = await Promise.all([
+        getPublicCatalogConfig(slug),
         getPublicCatalogProduct(slug, productId),
-        getPublicCatalogProducts(slug),
       ]);
       if (cancelled) return;
 
-      const catalogRow = catalogRes.data?.[0];
-
-      const catalogConfig = catalogRow ? fromDb<CatalogConfig>(catalogRow) : null;
       const isHiddenOutOfStock = publicProduct
         && publicProduct.stock <= 0
         && publicProduct.availability !== 'on_order'
         && !(catalogConfig?.showOutOfStock ?? false);
 
-      if (!catalogRow || !publicProduct || isHiddenOutOfStock) {
+      if (!catalogConfig?.enabled || !publicProduct || isHiddenOutOfStock) {
         setError('Producto no encontrado');
         setLoading(false);
         return;
@@ -70,8 +61,13 @@ export default function PublicProductPage() {
 
       setConfig(catalogConfig);
       setProduct(publicProduct);
-      setRelatedProducts(catalogProducts.filter(row => row.id !== publicProduct.id && row.categoryId === publicProduct.categoryId).slice(0,4));
+      setRelatedProducts([]);
       setLoading(false);
+      void getPublicRelatedProducts(slug, publicProduct, relatedRequest.signal).then(rows => {
+        if (!cancelled) setRelatedProducts(rows);
+      }).catch(() => {
+        // Recommendations are optional; a failed request leaves the product usable.
+      });
     };
 
     init().catch(() => {
@@ -79,7 +75,10 @@ export default function PublicProductPage() {
       setError('Error al cargar el producto');
       setLoading(false);
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      relatedRequest.abort();
+    };
   }, [slug, productId]);
 
   useEffect(() => {
@@ -241,7 +240,7 @@ export default function PublicProductPage() {
                       i === imageIndex ? 'border-indigo-500' : 'border-transparent opacity-60 hover:opacity-100',
                     )}
                   >
-                    <img
+                    <ProductPreviewImage
                       src={img}
                       alt=""
                       className="w-full h-full object-cover"
@@ -316,7 +315,7 @@ export default function PublicProductPage() {
         {relatedProducts.length > 0 && <section className="mt-8 border-t border-slate-100 pb-8 pt-5">
           <h2 className="mb-3 text-lg font-bold">Productos relacionados</h2>
           <div className="flex gap-3 overflow-x-auto pb-2">{relatedProducts.map(item => <Link key={item.id} to={`/catalogo/${slug}/${item.id}`} className="w-32 shrink-0 rounded-xl border border-slate-100 p-2">
-            <span className="block aspect-square overflow-hidden rounded-lg bg-slate-50">{(item.images?.[0] ?? item.imageUrl) && <img src={item.images?.[0] ?? item.imageUrl ?? ''} alt="" loading="lazy" className="size-full object-cover"/>}</span>
+            <span className="block aspect-square overflow-hidden rounded-lg bg-slate-50">{(item.images?.[0] ?? item.imageUrl) && <ProductPreviewImage src={item.images?.[0] ?? item.imageUrl ?? ''} alt="" loading="lazy" className="size-full object-cover"/>}</span>
             <span className="mt-2 block truncate text-sm font-semibold">{item.name}</span>
             {config.showPrices && <span className="block text-sm font-bold">{formatCurrency(roundPrice(item.salePrice))}</span>}
           </Link>)}</div>
