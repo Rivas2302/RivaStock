@@ -185,21 +185,6 @@
 }
 .riva-holiday-catalog .catalog-product-card .catalog-add-to-cart:hover:not(:disabled) { filter: brightness(1.1); }
 
-.riva-holiday-catalog .riva-holiday-product-modal {
-  border-color: rgb(105 255 79 / 72%) !important;
-  border-radius: 1.5rem !important;
-  background: radial-gradient(ellipse at 50% 0%, #123b20 0%, #06170d 44%, #031008 100%) !important;
-  color: #fff !important;
-  box-shadow: 0 0 28px rgb(57 255 20 / 20%), 0 30px 90px rgb(0 0 0 / 70%);
-}
-.riva-holiday-catalog .riva-holiday-product-modal > header {
-  color: #fff;
-  background: rgb(3 22 12 / 78%);
-}
-.riva-holiday-catalog .riva-holiday-product-modal h2,
-.riva-holiday-catalog .riva-holiday-product-modal h3 { color: #fff; }
-.riva-holiday-catalog .riva-holiday-product-modal p { color: rgb(255 255 255 / 78%); }
-.riva-holiday-catalog .riva-holiday-product-modal [style*="--surface-muted"] { background-color: #10251a !important; }
 .riva-holiday-catalog .riva-holiday-product-primary {
   border: 2px solid #fa2430;
   border-radius: 999px !important;
@@ -237,7 +222,6 @@
   .riva-holiday-catalog .catalog-category-button { width: 4.7rem; }
   .riva-holiday-catalog .catalog-category-avatar { width: 4.35rem; height: 4.35rem; }
   .riva-holiday-catalog .riva-holiday-product-main { padding-inline: 1rem !important; }
-  .riva-holiday-catalog .riva-holiday-product-modal { border-radius: 1.25rem 1.25rem 0 0 !important; }
 }
 @media (prefers-reduced-motion: reduce) {
   .riva-holiday-catalog .riva-holiday-channel-buttons button,
@@ -361,7 +345,6 @@
   color: var(--riva-holiday-green) !important;
   filter: drop-shadow(0 0 6px rgb(57 255 20 / 58%));
 }
-.riva-holiday-catalog .riva-holiday-whatsapp { display: none !important; }
 @media (max-width: 700px) {
   .riva-holiday-catalog .riva-holiday-hero > div.relative.h-\[60vh\] {
     height: 33rem !important;
@@ -395,15 +378,7 @@
   }
   .riva-holiday-catalog .riva-holiday-visible-search { margin-bottom: 1rem; }
   .riva-holiday-catalog .riva-holiday-visible-search .catalog-search-shell { min-height: 3rem; }
-  .riva-holiday-catalog .riva-holiday-whatsapp {
-    width: 3.4rem;
-    min-width: 3.4rem;
-    height: 3.4rem;
-    min-height: 3.4rem;
-    justify-content: center;
-    padding: 0 !important;
-  }
-  .riva-holiday-catalog .riva-holiday-whatsapp span { display: none; }
+
 }
 @media (prefers-reduced-motion: reduce) {
   .riva-holiday-catalog .riva-holiday-light-glow { animation: none; }
@@ -471,26 +446,6 @@
   border-color: rgb(255 255 255 / 23%) !important;
   box-shadow: 0 8px 24px rgb(0 0 0 / 30%), inset 0 0 0 1px rgb(57 255 20 / 8%);
 }
-.riva-holiday-catalog .riva-holiday-product-card::before {
-  position: absolute;
-  inset: .35rem .6rem auto;
-  z-index: 5;
-  height: .55rem;
-  border-radius: 999px;
-  background:
-    radial-gradient(circle at 3% 50%, #fff4bd 0 2px, #ffcf47 3px 4px, transparent 9px),
-    radial-gradient(circle at 16% 50%, #fff4bd 0 2px, #ff3544 3px 4px, transparent 9px),
-    radial-gradient(circle at 29% 50%, #fff4bd 0 2px, #39ff14 3px 4px, transparent 9px),
-    radial-gradient(circle at 42% 50%, #fff4bd 0 2px, #ffcf47 3px 4px, transparent 9px),
-    radial-gradient(circle at 55% 50%, #fff4bd 0 2px, #ff3544 3px 4px, transparent 9px),
-    radial-gradient(circle at 68% 50%, #fff4bd 0 2px, #39ff14 3px 4px, transparent 9px),
-    radial-gradient(circle at 81% 50%, #fff4bd 0 2px, #ffcf47 3px 4px, transparent 9px),
-    radial-gradient(circle at 94% 50%, #fff4bd 0 2px, #ff3544 3px 4px, transparent 9px);
-  filter: drop-shadow(0 0 5px rgb(255 215 80 / 56%));
-  opacity: .8;
-  pointer-events: none;
-  content: "";
-}
 .riva-holiday-catalog .riva-holiday-product-card > .relative.aspect-square {
   padding: .55rem !important;
 }
@@ -526,82 +481,6 @@
   filter: drop-shadow(0 0 10px rgb(57 255 20 / 22%));
 }
 
-/* The product detail receives the full holiday frame without changing cart/share behavior. */
-.riva-holiday-catalog .riva-holiday-product-modal {
-  isolation: isolate;
-  border: 1px solid rgb(144 255 113 / 76%) !important;
-  background: radial-gradient(ellipse at 50% 0%, #123b20 0%, #06170d 44%, #031008 100%) !important;
-}
-.riva-holiday-catalog .riva-holiday-modal-frame {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  width: 100%;
-  height: 100%;
-  object-fit: fill;
-  pointer-events: none;
-  user-select: none;
-}
-.riva-holiday-catalog .riva-holiday-modal-frame-mobile { display: none; }
-.riva-holiday-catalog .riva-holiday-product-modal > header {
-  min-height: 5rem;
-  justify-content: center;
-  padding: 2rem 4rem .55rem !important;
-  border-bottom-color: rgb(105 255 79 / 40%) !important;
-  background: rgb(3 22 12 / 74%) !important;
-}
-.riva-holiday-catalog .riva-holiday-product-modal > header > span {
-  position: absolute;
-  left: 50%;
-  width: min(72%, 34rem);
-  transform: translateX(-50%);
-  color: #fff;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.05rem;
-  font-weight: 900;
-  text-align: center;
-  text-shadow: 0 2px 12px #000;
-}
-.riva-holiday-catalog .riva-holiday-product-modal > header > button:first-child {
-  order: 3;
-  width: 3rem;
-  height: 3rem;
-  margin-left: auto;
-  border: 2px solid #ff3140;
-  border-radius: 50%;
-  color: #fff;
-  background: linear-gradient(#f52a37, #a6000b);
-  box-shadow: 0 0 14px rgb(255 30 48 / 58%);
-}
-.riva-holiday-catalog .riva-holiday-product-modal > header > button:last-child {
-  order: 1;
-  margin-right: auto;
-  border: 1px solid rgb(255 255 255 / 22%);
-  color: #fff;
-  background: rgb(0 0 0 / 26%);
-}
-.riva-holiday-catalog .riva-holiday-modal-body { z-index: 6 !important; }
-.riva-holiday-catalog .riva-holiday-product-copy h2 {
-  color: #fff !important;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(1.55rem, 3vw, 2.1rem);
-  letter-spacing: -.035em;
-}
-.riva-holiday-catalog .riva-holiday-brand-chip {
-  display: inline-flex;
-  width: fit-content;
-  align-items: center;
-  padding: .28rem .9rem;
-  border: 1px solid var(--riva-holiday-green);
-  border-radius: 999px;
-  color: #fff;
-  background: rgb(57 255 20 / 11%);
-  box-shadow: 0 0 10px rgb(57 255 20 / 16%);
-  font-size: .7rem;
-  font-weight: 900;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
 .riva-holiday-catalog .riva-holiday-product-price {
   color: var(--riva-holiday-green) !important;
   font-size: 2rem !important;
@@ -613,7 +492,6 @@
   background: linear-gradient(180deg, #08a969, #047b4c) !important;
   box-shadow: 0 0 12px rgb(0 201 118 / 24%);
 }
-.riva-holiday-catalog .riva-holiday-modal-frame-mobile { pointer-events: none; }
 .riva-holiday-catalog .riva-holiday-whatsapp {
   display: flex !important;
   min-height: 3.15rem;
@@ -633,109 +511,109 @@
   .riva-holiday-catalog .riva-holiday-product-card .flex-1.space-y-2 { gap: .25rem !important; }
   .riva-holiday-catalog .riva-holiday-product-card button.min-h-11 { font-size: .92rem !important; }
   .riva-holiday-catalog .riva-holiday-product-card .catalog-add-to-cart { min-height: 2.55rem !important; }
-  .riva-holiday-catalog .riva-holiday-modal-frame { display: none; }
-  .riva-holiday-catalog .riva-holiday-modal-frame-mobile {
-    position: absolute;
-    inset: 0;
-    z-index: 5;
-    display: block;
-    overflow: hidden;
-  }
-  .riva-holiday-catalog .riva-holiday-mobile-garland {
-    position: absolute;
-    top: .12rem;
-    left: .25rem;
-    right: .25rem;
-    display: block;
-    height: 2.4rem;
-    border-top: 2px solid rgb(255 225 139 / 52%);
-    border-radius: 50%;
-    color: #fff1a8;
-    font-size: 1.15rem;
-    letter-spacing: .12rem;
-    line-height: 2.25rem;
-    text-align: center;
-    text-shadow: 0 0 8px #ffc849;
-    white-space: nowrap;
-  }
-  .riva-holiday-catalog .riva-holiday-mobile-sleigh {
-    position: absolute;
-    top: 3.4rem;
-    right: .7rem;
-    font-size: 1.05rem;
-    filter: drop-shadow(0 0 8px #ffc849);
-    animation: riva-holiday-mobile-flight 18s linear infinite;
-  }
-  .riva-holiday-catalog .riva-holiday-mobile-gifts {
-    position: absolute;
-    right: .75rem;
-    bottom: .1rem;
-    font-size: 1.35rem;
-    filter: drop-shadow(0 0 6px rgb(255 210 64 / 42%));
-  }
-  .riva-holiday-catalog .riva-holiday-product-modal {
-    max-height: 92dvh !important;
-    border-radius: 1.25rem !important;
-  }
-  .riva-holiday-catalog .riva-holiday-product-modal > header {
-    min-height: 4rem;
-    justify-content: space-between;
-    padding: .7rem .5rem .35rem !important;
-  }
-  .riva-holiday-catalog .riva-holiday-product-modal > header > span {
-    position: static;
-    order: 2;
-    width: auto;
-    flex: 1;
-    transform: none;
-    overflow: hidden;
-    font-family: inherit;
-    font-size: .82rem;
-    text-align: center;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .riva-holiday-catalog .riva-holiday-product-modal > header > button:first-child {
-    order: 3;
-    width: 2.55rem;
-    height: 2.55rem;
-    flex: none;
-    margin-left: .2rem;
-  }
-  .riva-holiday-catalog .riva-holiday-product-modal > header > button:last-child {
-    order: 1;
-    width: 2.55rem;
-    height: 2.55rem;
-    flex: none;
-    margin-right: .2rem;
-  }
-  .riva-holiday-catalog .riva-holiday-modal-body { padding-bottom: .5rem; }
-  .riva-holiday-catalog .riva-holiday-product-copy h2 { font-size: 1.5rem; }
-  .riva-holiday-catalog .riva-holiday-product-price { font-size: 1.7rem !important; }
-  .riva-holiday-catalog .riva-holiday-whatsapp {
-    width: 3.4rem;
-    min-width: 3.4rem;
-    height: 3.4rem;
-    min-height: 3.4rem;
-    padding: 0 !important;
-  }
-}
-@keyframes riva-holiday-mobile-flight {
-  from { transform: translateX(0); }
-  to { transform: translateX(-45vw); }
+
 }
 @media (prefers-reduced-motion: reduce) {
-  .riva-holiday-catalog .riva-holiday-product-photo,
-  .riva-holiday-catalog .riva-holiday-mobile-sleigh { transition: none !important; animation: none !important; }
+  .riva-holiday-catalog .riva-holiday-product-photo { transition: none !important; }
 }
 
-/* Keep the fixed WhatsApp shortcut clear of the first mobile category. */
+/* Keep the product detail focused on the photo and purchase controls. */
+.riva-holiday-catalog .riva-holiday-product-modal {
+  --surface-raised: #101b15 !important;
+  --surface-muted: #17231b !important;
+  --ink-muted: #b9c9bf !important;
+  color: #f4f8f5;
+  background: #0c1510;
+  border-color: #33463a;
+}
+.riva-holiday-catalog .riva-holiday-product-modal > header {
+  flex-shrink: 0;
+  background: #101b15 !important;
+}
+.riva-holiday-catalog .riva-holiday-product-modal > header button:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+.riva-holiday-catalog .riva-holiday-product-modal .riva-holiday-product-primary,
+.riva-holiday-catalog .riva-holiday-product-modal .riva-holiday-product-buy {
+  border: 1px solid transparent;
+  border-radius: .75rem !important;
+  box-shadow: none;
+}
+.riva-holiday-catalog .riva-holiday-product-modal .riva-holiday-product-primary {
+  background: #c51829 !important;
+}
+.riva-holiday-catalog .riva-holiday-product-modal .riva-holiday-product-buy {
+  background: #1b3b29 !important;
+  border-color: #50775d;
+}
+
+.riva-holiday-catalog .riva-holiday-catalog-shortcuts {
+  display: contents;
+}
+@media (max-width: 767px) {
+  .riva-holiday-catalog .riva-holiday-catalog-shortcuts {
+    order: -20;
+    display: flex;
+    gap: .6rem;
+    margin-bottom: 1.2rem;
+  }
+  .riva-holiday-catalog .riva-holiday-catalog-shortcuts > * {
+    position: static;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .riva-holiday-catalog .riva-holiday-whatsapp,
+  .riva-holiday-catalog .riva-holiday-cart-shortcut > button {
+    width: 100%;
+    min-height: 2.75rem;
+    height: auto;
+    gap: .45rem;
+    border: 1px solid #42664e;
+    border-radius: .75rem;
+    box-shadow: none !important;
+    font-size: .875rem;
+    font-weight: 700;
+  }
+  .riva-holiday-catalog .riva-holiday-whatsapp {
+    background: #105338 !important;
+  }
+  .riva-holiday-catalog .riva-holiday-cart-shortcut > button {
+    background: #172a1e !important;
+  }
+  .riva-holiday-catalog .riva-holiday-visible-search { margin-bottom: .65rem; }
+  .riva-holiday-catalog .riva-holiday-product-main > .riva-holiday-category-section { margin-bottom: .55rem !important; }
+  .riva-holiday-catalog .riva-holiday-category-section > h2 { margin-bottom: .5rem; }
+  .riva-holiday-catalog .catalog-category-strip {
+    width: 100%;
+    gap: .5rem;
+    scroll-padding-inline: .25rem;
+  }
+  .riva-holiday-catalog .riva-holiday-detail-photo {
+    width: 100%;
+    max-height: 34dvh;
+  }
+  .riva-holiday-catalog .riva-holiday-detail-actions > button {
+    min-height: 2.75rem;
+    font-size: .875rem;
+  }
+  .riva-holiday-catalog .riva-holiday-detail-actions > div button {
+    min-height: 2.75rem;
+  }
+}
 @media (max-width: 700px) {
-  .riva-holiday-catalog .riva-holiday-category-section .catalog-category-strip {
-    width: calc(100% - 9.25rem) !important;
-    margin-left: 4.25rem !important;
-    padding-left: .25rem !important;
-    padding-right: .25rem !important;
-    scroll-padding-inline: .5rem;
+  .riva-holiday-catalog .riva-holiday-hero-copy-stack {
+    width: 100%;
+    max-width: 27rem;
+  }
+  .riva-holiday-catalog .riva-holiday-hero .catalog-hero-title {
+    margin-inline: auto;
+    word-break: normal;
+    overflow-wrap: normal;
+  }
+  .riva-holiday-catalog .riva-holiday-channel-buttons button {
+    min-width: 0;
+    flex-basis: 0;
+    padding-inline: .35rem;
   }
 }
