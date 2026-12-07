@@ -728,3 +728,11 @@
   .riva-holiday-catalog .riva-holiday-product-photo,
   .riva-holiday-catalog .riva-holiday-mobile-sleigh { transition: none !important; animation: none !important; }
 }
+
+/* Keep the fixed WhatsApp shortcut clear of the first mobile category. */
+@media (max-width: 700px) {
+  .riva-holiday-catalog .riva-holiday-category-section .catalog-category-strip {
+    padding-left: 4.25rem !important;
+    scroll-padding-left: 4.25rem;
+  }
+}
