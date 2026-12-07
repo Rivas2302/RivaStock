@@ -1,0 +1,246 @@
+.riva-holiday-catalog {
+  --riva-holiday-green: #39ff14;
+  --riva-holiday-red: #e51020;
+  --brand: #39ff14;
+  --brand-strong: #39ff14;
+  --brand-soft: rgb(57 255 20 / 12%);
+  --surface: #03150c;
+  --surface-raised: #071d11;
+  --surface-muted: #10251a;
+  --line: rgb(143 255 119 / 28%);
+  --ink: #f8fafc;
+  --ink-muted: #c0ccc2;
+  --action-bg: #d90c19;
+  --action-ink: #fff;
+  background: #00130b !important;
+  color: #f8fafc !important;
+  overflow-x: clip;
+}
+.public-catalog.riva-holiday-catalog { background: #00130b !important; color: #f8fafc !important; }
+.riva-holiday-catalog header {
+  background: rgb(0 0 0 / 95%) !important;
+  border-color: rgb(255 255 255 / 14%) !important;
+}
+.riva-holiday-catalog header > .max-w-7xl {
+  height: 4.4rem !important;
+  padding-inline: clamp(1rem, 4vw, 2rem) !important;
+}
+.riva-holiday-catalog header > .max-w-7xl img { max-height: 2.8rem; }
+.riva-holiday-catalog header .absolute.left-1\/2 { display: block !important; }
+.riva-holiday-catalog header h1 {
+  color: #fff !important;
+  font-size: clamp(1.25rem, 3vw, 2.2rem) !important;
+  letter-spacing: -.07em !important;
+  line-height: 1;
+  white-space: nowrap;
+}
+.riva-holiday-catalog header h1 span { color: var(--riva-holiday-green); }
+.riva-holiday-catalog header a { color: #f8fafc !important; }
+.riva-holiday-catalog header > .max-w-7xl > div:last-child button {
+  color: var(--riva-holiday-green) !important;
+  background: transparent !important;
+}
+
+.riva-holiday-catalog .catalog-announcement--christmas {
+  height: 2.15rem;
+  border-block: 1px solid rgb(255 255 255 / 20%);
+  background: linear-gradient(90deg, #ad0611, #ef1623 50%, #ad0611) !important;
+  box-shadow: 0 4px 20px rgb(255 0 0 / 18%);
+}
+.riva-holiday-catalog .catalog-announcement__track { color: #fff !important; font-size: .82rem; font-weight: 900; letter-spacing: .02em; }
+.riva-holiday-catalog .catalog-announcement__track span { padding-inline: clamp(1rem, 5vw, 3rem); }
+
+.riva-holiday-catalog .riva-holiday-hero > div.relative.h-\[60vh\] {
+  height: clamp(31rem, 64vh, 42rem) !important;
+  min-height: 31rem !important;
+  background: radial-gradient(ellipse at center, #073b1b, #00130b 72%);
+}
+.riva-holiday-catalog .riva-holiday-hero img,
+.riva-holiday-catalog .riva-holiday-hero video { filter: saturate(1.1) brightness(.62); }
+.riva-holiday-catalog .riva-holiday-hero .catalog-hero-title {
+  max-width: 58rem;
+  color: #fff !important;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2.35rem, 6vw, 5rem) !important;
+  font-weight: 900;
+  letter-spacing: -.045em !important;
+  line-height: 1.04;
+  text-shadow: 0 4px 24px #000, 0 0 20px rgb(57 255 20 / 19%);
+  text-wrap: balance;
+}
+.riva-holiday-catalog .riva-holiday-hero-copy > div > p:not(.catalog-welcome-card):not(.catalog-countdown) {
+  color: rgb(255 255 255 / 90%) !important;
+  font-size: clamp(1rem, 2.2vw, 1.4rem);
+  font-weight: 600;
+}
+.riva-holiday-catalog .catalog-welcome-card {
+  min-width: 17rem;
+  border: 2px solid var(--riva-holiday-green) !important;
+  border-radius: 999px !important;
+  background: rgb(0 13 7 / 76%) !important;
+  box-shadow: 0 0 16px rgb(57 255 20 / 35%), inset 0 0 12px rgb(57 255 20 / 10%);
+  text-shadow: 0 2px 10px #000;
+}
+.riva-holiday-catalog .catalog-countdown {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .8rem;
+  min-width: min(22rem, 90vw);
+  border: 1px solid var(--riva-holiday-green);
+  border-radius: 1.1rem;
+  background: rgb(0 13 7 / 83%);
+  color: #fff;
+  box-shadow: 0 0 16px rgb(57 255 20 / 38%);
+  text-shadow: none;
+}
+.riva-holiday-catalog .catalog-countdown__eyebrow { color: #fff; font-size: .68rem; }
+.riva-holiday-catalog .catalog-countdown__time { color: var(--riva-holiday-green); font-size: 1.5rem; font-weight: 900; }
+.riva-holiday-channel-buttons { position: relative; z-index: 4; display: flex; justify-content: center; gap: .8rem; margin: .15rem auto 0; }
+.riva-holiday-channel-buttons button {
+  display: inline-flex;
+  min-width: 11rem;
+  min-height: 3.2rem;
+  align-items: center;
+  justify-content: center;
+  gap: .6rem;
+  padding: .7rem 1.2rem;
+  border: 2px solid #fa2430;
+  border-radius: 999px;
+  color: #fff;
+  background: linear-gradient(#ff2635, #b9000c);
+  box-shadow: 0 0 16px rgb(255 26 39 / 52%);
+  font-size: .92rem;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform .18s ease, filter .18s ease;
+}
+.riva-holiday-channel-buttons button + button {
+  border-color: rgb(255 255 255 / 42%);
+  background: rgb(5 18 10 / 88%);
+  box-shadow: 0 0 12px rgb(255 255 255 / 12%);
+}
+.riva-holiday-channel-buttons button:hover { transform: translateY(-2px); filter: brightness(1.08); }
+
+.riva-holiday-catalog .riva-holiday-search-shell { display: none !important; margin-top: -1.15rem; }
+.riva-holiday-catalog .riva-holiday-search-card {
+  max-width: 59rem;
+  padding: .35rem 1rem !important;
+  border: 2px solid rgb(117 255 87 / 88%) !important;
+  border-radius: 999px !important;
+  background: rgb(0 20 11 / 96%) !important;
+  box-shadow: 0 0 18px rgb(57 255 20 / 23%), 0 12px 34px rgb(0 0 0 / 48%);
+}
+.riva-holiday-catalog .riva-holiday-search-card .catalog-channel-switch { display: none !important; }
+.riva-holiday-catalog .catalog-search-shell {
+  min-height: 3rem;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: #fff !important;
+}
+.riva-holiday-catalog .catalog-search-input { color: #fff !important; font-size: 1rem; }
+.riva-holiday-catalog .catalog-search-input::placeholder { color: rgb(255 255 255 / 65%) !important; }
+
+.riva-holiday-catalog .riva-holiday-category-section { width: 100%; }
+.riva-holiday-catalog .riva-holiday-category-section > h2,
+.riva-holiday-catalog #catalog-section-all > h2 {
+  color: #fff;
+  font-size: clamp(1.25rem, 2.5vw, 1.65rem);
+  font-weight: 900;
+  letter-spacing: -.035em;
+}
+.riva-holiday-catalog .catalog-category-strip { gap: clamp(.85rem, 2.5vw, 1.5rem); }
+.riva-holiday-catalog .catalog-category-avatar {
+  border: 2px solid rgb(57 255 20 / 78%);
+  background-color: #04120a;
+  box-shadow: 0 0 10px rgb(57 255 20 / 36%), inset 0 0 14px rgb(57 255 20 / 12%);
+}
+.riva-holiday-catalog .catalog-category-button[aria-pressed="true"] .catalog-category-avatar {
+  border-color: var(--riva-holiday-green);
+  box-shadow: 0 0 17px rgb(57 255 20 / 76%), inset 0 0 15px rgb(57 255 20 / 20%);
+}
+.riva-holiday-catalog .catalog-category-button { color: #fff !important; }
+.riva-holiday-catalog .riva-holiday-product-main { padding-top: 1.2rem !important; }
+.riva-holiday-catalog .catalog-product-card.riva-holiday-product-card {
+  border-color: rgb(255 255 255 / 20%) !important;
+  border-radius: 1.2rem !important;
+  background: linear-gradient(150deg, #0b1c12, #06110b) !important;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+}
+.riva-holiday-catalog .catalog-product-card.riva-holiday-product-card:hover {
+  border-color: rgb(57 255 20 / 65%) !important;
+  box-shadow: 0 0 20px rgb(57 255 20 / 15%), 0 12px 28px rgb(0 0 0 / 36%);
+}
+.riva-holiday-catalog .catalog-product-category { border: 1px solid rgb(57 255 20 / 43%); background: rgb(57 255 20 / 10%) !important; color: #c8fdbd !important; }
+.riva-holiday-catalog .catalog-product-card h3,
+.riva-holiday-catalog .catalog-product-card button.text-left { color: #fff !important; }
+.riva-holiday-catalog .catalog-product-card p { color: rgb(255 255 255 / 76%); }
+.riva-holiday-catalog .catalog-product-card .catalog-add-to-cart {
+  border: 2px solid #fa2430;
+  border-radius: 999px !important;
+  background: linear-gradient(#ff2635, #b9000c) !important;
+  box-shadow: 0 0 14px rgb(255 0 18 / 36%);
+  font-weight: 900;
+}
+.riva-holiday-catalog .catalog-product-card .catalog-add-to-cart:hover:not(:disabled) { filter: brightness(1.1); }
+
+.riva-holiday-catalog .riva-holiday-product-modal {
+  border-color: rgb(105 255 79 / 72%) !important;
+  border-radius: 1.5rem !important;
+  background: radial-gradient(ellipse at 50% 0%, #123b20 0%, #06170d 44%, #031008 100%) !important;
+  color: #fff !important;
+  box-shadow: 0 0 28px rgb(57 255 20 / 20%), 0 30px 90px rgb(0 0 0 / 70%);
+}
+.riva-holiday-catalog .riva-holiday-product-modal > header {
+  color: #fff;
+  background: rgb(3 22 12 / 78%);
+}
+.riva-holiday-catalog .riva-holiday-product-modal h2,
+.riva-holiday-catalog .riva-holiday-product-modal h3 { color: #fff; }
+.riva-holiday-catalog .riva-holiday-product-modal p { color: rgb(255 255 255 / 78%); }
+.riva-holiday-catalog .riva-holiday-product-modal [style*="--surface-muted"] { background-color: #10251a !important; }
+.riva-holiday-catalog .riva-holiday-product-primary {
+  border: 2px solid #fa2430;
+  border-radius: 999px !important;
+  background: linear-gradient(#ff2635, #b9000c) !important;
+  box-shadow: 0 0 15px rgb(255 15 28 / 40%);
+}
+.riva-holiday-catalog .riva-holiday-product-buy {
+  border: 2px solid var(--riva-holiday-green);
+  border-radius: 999px !important;
+  background: linear-gradient(#47ed2c, #09871d) !important;
+  box-shadow: 0 0 16px rgb(57 255 20 / 44%);
+}
+.riva-holiday-catalog .riva-holiday-product-primary:hover:not(:disabled),
+.riva-holiday-catalog .riva-holiday-product-buy:hover:not(:disabled) { filter: brightness(1.08); }
+.riva-holiday-catalog .riva-holiday-product-primary:disabled,
+.riva-holiday-catalog .riva-holiday-product-buy:disabled { opacity: .45; }
+
+@media (max-width: 700px) {
+  .riva-holiday-catalog header > .max-w-7xl { height: 4rem !important; padding-inline: .7rem !important; }
+  .riva-holiday-catalog header > .max-w-7xl img { max-width: 5.8rem !important; max-height: 2.3rem; }
+  .riva-holiday-catalog header .absolute.left-1\/2 { display: block !important; }
+  .riva-holiday-catalog header h1 { font-size: clamp(1rem, 4vw, 1.45rem) !important; }
+  .riva-holiday-catalog header .hidden.sm\:flex { display: none !important; }
+  .riva-holiday-catalog header > .max-w-7xl > div:last-child { gap: .1rem !important; }
+  .riva-holiday-catalog header > .max-w-7xl > div:last-child button { padding: .3rem !important; }
+  .riva-holiday-catalog .riva-holiday-hero > div.relative.h-\[60vh\] { height: 33rem !important; min-height: 33rem !important; }
+  .riva-holiday-catalog .riva-holiday-hero-copy { gap: .72rem; padding-inline: 1rem; }
+  .riva-holiday-catalog .riva-holiday-hero .catalog-hero-title { max-width: 22rem; font-size: clamp(2.15rem, 9vw, 3.1rem) !important; }
+  .riva-holiday-catalog .riva-holiday-hero-copy > div > p:not(.catalog-welcome-card):not(.catalog-countdown) { max-width: 19rem; font-size: .98rem; }
+  .riva-holiday-channel-buttons { gap: .5rem; width: min(100%, 25rem); }
+  .riva-holiday-channel-buttons button { min-width: 0; min-height: 2.9rem; flex: 1; gap: .4rem; padding: .65rem; font-size: .75rem; }
+  .riva-holiday-catalog .catalog-countdown { min-width: min(21rem, 93vw); }
+  .riva-holiday-catalog .riva-holiday-search-shell { padding-inline: 1rem; }
+  .riva-holiday-catalog .catalog-category-strip { gap: .85rem; }
+  .riva-holiday-catalog .catalog-category-button { width: 4.7rem; }
+  .riva-holiday-catalog .catalog-category-avatar { width: 4.35rem; height: 4.35rem; }
+  .riva-holiday-catalog .riva-holiday-product-main { padding-inline: 1rem !important; }
+  .riva-holiday-catalog .riva-holiday-product-modal { border-radius: 1.25rem 1.25rem 0 0 !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .riva-holiday-catalog .riva-holiday-channel-buttons button,
+  .riva-holiday-catalog .riva-holiday-product-primary,
+  .riva-holiday-catalog .riva-holiday-product-buy { transition: none !important; }
+}
