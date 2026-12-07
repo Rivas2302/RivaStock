@@ -732,7 +732,10 @@
 /* Keep the fixed WhatsApp shortcut clear of the first mobile category. */
 @media (max-width: 700px) {
   .riva-holiday-catalog .riva-holiday-category-section .catalog-category-strip {
-    padding-left: 4.25rem !important;
-    scroll-padding-left: 4.25rem;
+    width: calc(100% - 9.25rem) !important;
+    margin-left: 4.25rem !important;
+    padding-left: .25rem !important;
+    padding-right: .25rem !important;
+    scroll-padding-inline: .5rem;
   }
 }
