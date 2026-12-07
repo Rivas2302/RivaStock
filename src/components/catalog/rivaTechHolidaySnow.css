@@ -1,0 +1,30 @@
+.riva-holiday-snow-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  contain: paint;
+}
+.riva-holiday-snowflake {
+  position: absolute;
+  top: var(--snow-top);
+  left: var(--snow-left);
+  width: var(--snow-size);
+  height: var(--snow-size);
+  border-radius: 50%;
+  background: #fff;
+  opacity: var(--snow-opacity);
+  box-shadow: 0 0 6px rgb(218 246 255 / 75%);
+}
+.riva-holiday-snow-layer[data-animated="true"] .riva-holiday-snowflake {
+  top: -8%;
+  animation: riva-holiday-snowfall var(--snow-duration) linear var(--snow-delay) infinite;
+}
+@keyframes riva-holiday-snowfall {
+  from { transform: translate3d(0, -2vh, 0); }
+  to { transform: translate3d(var(--snow-drift), 110vh, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .riva-holiday-snow-layer[data-animated="true"] .riva-holiday-snowflake { top: var(--snow-top); animation: none; }
+}
