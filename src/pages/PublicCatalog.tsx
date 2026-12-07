@@ -1641,7 +1641,7 @@ if (loading) {
           </div>
           
           <div className="flex items-center gap-1.5 sm:gap-4 shrink-0">
-            <div className="hidden sm:flex items-center gap-3 mr-2 border-r border-white/10 pr-4">
+            <div className={cn("hidden sm:flex items-center gap-3 mr-2 border-r border-white/10 pr-4", isRivaTechHolidayCatalog && "riva-holiday-social-links")}>
               {config.instagramUrl && (
                 <a href={config.instagramUrl} target="_blank" rel="noreferrer" aria-label="Instagram" className="text-slate-400 hover:text-white transition-colors">
                   <Instagram size={18} />
