@@ -2720,7 +2720,7 @@ if (loading) {
                   preview
                 />}
               </>}
-              {isRivaTechHolidayCatalog && <img src="/rivatech-holiday-product-frame.webp" alt="" aria-hidden="true" className="riva-holiday-modal-frame"/>}
+              {isRivaTechHolidayCatalog && <img src="/rivatech-holiday-product-frame.png" alt="" aria-hidden="true" className="riva-holiday-modal-frame"/>}
               {isRivaTechHolidayCatalog && <div className="riva-holiday-modal-frame-mobile" aria-hidden="true">
                 <span className="riva-holiday-mobile-garland">✨ 🎄 🔔 🎀 🔔 🎄 ✨</span>
                 <span className="riva-holiday-mobile-sleigh">🦌 🛷 🎅</span>
