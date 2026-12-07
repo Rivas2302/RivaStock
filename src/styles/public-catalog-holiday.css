@@ -357,20 +357,11 @@
   font-size: 1rem;
 }
 .riva-holiday-catalog .riva-holiday-visible-search .catalog-search-input::placeholder { color: rgb(255 255 255 / 72%) !important; }
-.riva-holiday-catalog .riva-holiday-whatsapp {
-  min-width: 3.5rem;
-  min-height: 3.5rem;
-  border: 2px solid rgb(181 255 179 / 85%);
-  background: linear-gradient(145deg, #12c765, #00843a) !important;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 42%), 0 0 16px rgb(34 255 122 / 25%) !important;
-  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+.riva-holiday-catalog header a[href*="wa.me"] {
+  color: var(--riva-holiday-green) !important;
+  filter: drop-shadow(0 0 6px rgb(57 255 20 / 58%));
 }
-.riva-holiday-catalog .riva-holiday-whatsapp:hover {
-  transform: translateY(-2px);
-  filter: brightness(1.08);
-  box-shadow: 0 10px 28px rgb(0 0 0 / 46%), 0 0 20px rgb(34 255 122 / 45%) !important;
-}
-.riva-holiday-catalog .riva-holiday-whatsapp svg { flex: none; }
+.riva-holiday-catalog .riva-holiday-whatsapp { display: none !important; }
 @media (max-width: 700px) {
   .riva-holiday-catalog .riva-holiday-hero > div.relative.h-\\[60vh\\] {
     height: 33rem !important;
