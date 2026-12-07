@@ -21,6 +21,7 @@ import CatalogChristmasDecorations from '../components/catalog/CatalogChristmasD
 import CatalogSantaFlyby from '../components/catalog/CatalogSantaFlyby';
 import '../components/catalog/catalogInteractions.css';
 import '../components/catalog/superOffers.css';
+import '../styles/public-catalog-holiday.css';
 
 const CatalogThemeEffects = lazyWithRetry('src/components/catalog/CatalogThemeEffects.tsx', () => import('../components/catalog/CatalogThemeEffects'));
 import {
@@ -57,6 +58,8 @@ import {
   Check,
   KeyRound,
   Store,
+  ShoppingBasket,
+  Users,
   Clock3,
   Percent,
   Sparkles,
@@ -1393,7 +1396,8 @@ if (loading) {
     ambience: { ...defaults.ambience, ...config.presentation?.ambience },
   };
   const activeTheme = getActiveCatalogTheme(presentation);
-  const themeCountdown = presentation.ambience.countdown ? getCatalogThemeCountdown(activeTheme) : null;
+  const isRivaTechHolidayCatalog = slug === 'rivatech-2' && activeTheme === 'christmas';
+  const themeCountdown = (presentation.ambience.countdown || isRivaTechHolidayCatalog) ? getCatalogThemeCountdown(activeTheme) : null;
   const activeThemeConfig = CATALOG_THEME_OPTIONS.find(theme => theme.id === activeTheme) ?? CATALOG_THEME_OPTIONS[0];
   const visibleSections = normalizeCatalogSections(presentation.sections);
   const sectionOrder = (id: string) => visibleSections.findIndex(section => section.id === id);
@@ -1403,8 +1407,10 @@ if (loading) {
   const announcementTextColor = getCatalogAnnouncementTextColor(announcementBackgroundColor);
   const heroColor = scheduledThemeActive ? activeThemeConfig.heroColor : presentation.heroColor || config.bannerColor || activeThemeConfig.heroColor;
   const heroTextTone = getCatalogHeroTextTone(heroColor);
-  const heroTitle = scheduledThemeActive ? activeThemeConfig.title : presentation.heroTitle;
-  const heroDescription = scheduledThemeActive ? activeThemeConfig.description : presentation.heroDescription;
+  const configuredHeroTitle = scheduledThemeActive ? activeThemeConfig.title : presentation.heroTitle;
+  const configuredHeroDescription = scheduledThemeActive ? activeThemeConfig.description : presentation.heroDescription;
+  const heroTitle = isRivaTechHolidayCatalog ? (configuredHeroTitle || 'Regalos para compartir') : configuredHeroTitle;
+  const heroDescription = isRivaTechHolidayCatalog ? (configuredHeroDescription || 'Encontrá algo especial para estas fiestas.') : configuredHeroDescription;
   const heroImageUrl = activeTheme === 'normal' && presentation.useBusinessCover
     ? presentation.heroImageUrl || config.bannerUrl
     : null;
@@ -1494,7 +1500,7 @@ if (loading) {
         const discount = sectionId === 'offers' ? presentation.offerDiscountPercentByProduct?.[product.id] ?? 0 : 0;
         const offerPrice = getCatalogOfferPrice(product.salePrice, discount);
         return <article key={product.id} data-catalog-reveal="true" data-catalog-reveal-index={index} className="catalog-product-card flex w-40 shrink-0 flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-raised)] sm:w-52">
-          {activeTheme === 'christmas' && presentation.ambience.productDecoration && <CatalogChristmasDecorations animated={presentation.ambience.animatedEffects && !motionPaused} variant="card"/>}
+          {activeTheme === 'christmas' && (presentation.ambience.productDecoration || isRivaTechHolidayCatalog) && <CatalogChristmasDecorations animated={presentation.ambience.animatedEffects && !motionPaused} variant="card"/>}
           {product.images?.[0] || product.imageUrl ? <div className="catalog-product-image overflow-hidden"><ProductPreviewImage src={product.images?.[0] ?? product.imageUrl} alt={product.name} loading="lazy" className="aspect-square w-full object-cover"/></div> : <div className="aspect-square bg-[var(--surface-muted)]"/>}
           <div className="space-y-2 p-3"><h3 className="line-clamp-2 text-sm font-semibold">{product.name}</h3>{config.showPrices && <p className="font-bold">{offerPrice !== null ? <><span className="mr-2 hidden text-xs font-medium text-[var(--ink-muted)] line-through sm:inline">{formatCurrency(roundPrice(product.salePrice))}</span>{formatCurrency(offerPrice)} <span className="hidden text-xs text-[var(--danger-ink)] sm:inline">−{discount}%</span></> : formatCurrency(roundPrice(product.salePrice))}</p>}<button type="button" onClick={event => addToCart(product, offerPrice ?? undefined, event.currentTarget)} disabled={!isProductOrderable(product)} className="catalog-add-to-cart min-h-11 w-full rounded-xl text-sm font-semibold text-white disabled:opacity-50" style={{ backgroundColor: accentColor }}>Agregar</button></div>
         </article>;
@@ -1507,12 +1513,13 @@ if (loading) {
     <div className={cn(
       "public-catalog min-h-[100dvh] font-sans selection:bg-indigo-500/30 relative transition-colors duration-500",
       `catalog-theme--${activeTheme}`,
+      isRivaTechHolidayCatalog && 'riva-holiday-catalog',
       presentation.ambience.productDecoration && 'catalog-product-decorations',
       presentation.ambience.themedFont && activeTheme === 'christmas' && 'catalog-theme-font--christmas',
       presentation.ambience.themedFont && activeTheme === 'children-day' && 'catalog-theme-font--children-day',
       presentation.ambience.themedFont && activeTheme === 'new-year' && 'catalog-theme-font--new-year',
       darkMode ? "bg-[#080808] text-white" : "bg-white text-slate-900"
-    )} data-motion-paused={motionPaused} data-seasonal-paused={documentHidden || prefersReducedMotion || Boolean(selectedProductForLightbox)} data-document-hidden={documentHidden} data-reduced-motion={prefersReducedMotion} style={{ '--catalog-announcement-height': (activeTheme === 'christmas' && presentation.ambience.headerDecoration) ? '1.8rem' : ((isSuperOffersRoute ? superOfferAnnouncement : presentation.ambience.announcementText).trim() ? '2rem' : '0rem') } as React.CSSProperties}>
+    )} data-motion-paused={motionPaused} data-seasonal-paused={documentHidden || prefersReducedMotion || Boolean(selectedProductForLightbox)} data-document-hidden={documentHidden} data-reduced-motion={prefersReducedMotion} style={{ '--catalog-announcement-height': isRivaTechHolidayCatalog ? '2.15rem' : (activeTheme === 'christmas' && presentation.ambience.headerDecoration) ? '1.8rem' : ((isSuperOffersRoute ? superOfferAnnouncement : presentation.ambience.announcementText).trim() ? '2rem' : '0rem') } as React.CSSProperties}>
       <Suspense fallback={null}><CatalogThemeEffects theme={activeTheme} ambience={presentation.ambience} motionPaused={documentHidden || prefersReducedMotion || Boolean(selectedProductForLightbox)}/></Suspense>
       <AnimatePresence>
         {message && (
@@ -1628,7 +1635,7 @@ if (loading) {
               "text-2xl font-extrabold tracking-tighter uppercase",
               darkMode ? "text-white" : "text-slate-900"
             )}>
-              {businessName}
+              {isRivaTechHolidayCatalog ? <>RIVA<span>STOCK</span></> : businessName}
             </h1>
           </div>
           
@@ -1688,10 +1695,10 @@ if (loading) {
           </div>
         </div>
         <CatalogAnnouncement
-          text={isSuperOffersRoute ? superOfferAnnouncement : presentation.ambience.announcementText}
+          text={isSuperOffersRoute ? superOfferAnnouncement : isRivaTechHolidayCatalog ? (presentation.ambience.announcementText || 'TECNOLOGÍA AL MEJOR PRECIO') : presentation.ambience.announcementText}
           backgroundColor={isSuperOffersRoute ? superOfferBannerColor : announcementBackgroundColor}
           textColor={isSuperOffersRoute ? superOfferBannerTextColor : announcementTextColor}
-          christmas={activeTheme === 'christmas' && presentation.ambience.headerDecoration}
+          christmas={activeTheme === 'christmas' && (presentation.ambience.headerDecoration || isRivaTechHolidayCatalog)}
           animated={presentation.ambience.animatedEffects && !motionPaused}
         />
       </header>
@@ -1730,7 +1737,7 @@ if (loading) {
           {superOfferActive && superOffer?.batch && <p data-testid="super-offer-shipping-notice" className="mx-auto mt-3 w-[calc(100%-2rem)] max-w-7xl text-center text-sm font-semibold text-[var(--ink-muted)]">Envío {superOffer.batch.shippingMode === 'fixed' ? `${formatCurrency(superOffer.batch.shippingValue)} por pedido` : `${superOffer.batch.shippingValue}% del subtotal`}, lleves 1 o varios productos.</p>}
         </>
       ) : (
-      <div className="relative" data-testid="public-catalog-hero">
+      <div className={cn("relative", isRivaTechHolidayCatalog && "riva-holiday-hero")} data-testid="public-catalog-hero">
         <div className="relative h-[60vh] min-h-[400px] w-full overflow-hidden">
           {heroFallbackImage ? (
             <img 
@@ -1770,8 +1777,8 @@ if (loading) {
               : "from-black/10 via-black/5 to-transparent"
           )} style={heroVideoConfig ? { background: `linear-gradient(to bottom, rgb(0 0 0 / ${heroVideoOverlayOpacity * 0.72}) 0%, rgb(0 0 0 / ${heroVideoOverlayOpacity}) 65%, ${darkMode ? 'rgb(8 8 8)' : 'rgb(0 0 0 / 0)'} 100%)` } : undefined} />
 
-          {activeTheme === 'christmas' && presentation.ambience.headerDecoration && <CatalogSantaFlyby animated={presentation.ambience.animatedEffects && !motionPaused}/>}
-          <div className="absolute inset-0 z-[3] flex flex-col items-center justify-center space-y-6 px-6 text-center">
+          {activeTheme === 'christmas' && (presentation.ambience.headerDecoration || isRivaTechHolidayCatalog) && <CatalogSantaFlyby animated={presentation.ambience.animatedEffects && !motionPaused}/>}
+          <div className={cn("absolute inset-0 z-[3] flex flex-col items-center justify-center space-y-6 px-6 text-center", isRivaTechHolidayCatalog && "riva-holiday-hero-copy")}>
             <motion.div
               key={heroSlide.id}
               initial={{ opacity: 0, y: 30 }}
@@ -1802,6 +1809,10 @@ if (loading) {
               )}
               {presentation.ambience.welcomeCard && <p className={cn('catalog-welcome-card mx-auto w-fit rounded-full border border-white/20 bg-black/55 px-4 py-2 text-sm font-semibold text-white', presentation.ambience.animatedEffects && !prefersReducedMotion && 'catalog-welcome-card--animated')}><span className="relative z-10">Bienvenidos a {businessName}</span></p>}
               {themeCountdown && <CatalogCountdown target={themeCountdown.target} label={themeCountdown.label}/>}
+              {isRivaTechHolidayCatalog && <div className="riva-holiday-channel-buttons">
+                <button type="button" onClick={selectRetailCatalog}><ShoppingBasket size={21}/>TIENDA</button>
+                {resellerAvailable && <button type="button" onClick={selectResellerCatalog}><Users size={21}/>REVENDEDORES</button>}
+              </div>}
             </motion.div>
           </div>
           {heroSlides.length > 1 && <div className="absolute bottom-4 left-0 right-0 z-10 flex justify-center gap-2" role="group" aria-label="Portadas del catálogo">{heroSlides.map((slide, index) => <button key={slide.id} type="button" aria-label={`Mostrar portada ${index + 1}`} aria-pressed={index === heroSlideIndex % heroSlides.length} onClick={() => setHeroSlideIndex(index)} className="min-h-11 min-w-11 rounded-full p-4"><span className="block size-3 rounded-full border border-white" style={{ backgroundColor: index === heroSlideIndex % heroSlides.length ? accentColor : 'transparent' }}/></button>)}</div>}
@@ -1810,9 +1821,10 @@ if (loading) {
       )}
 
       {/* Search & Filters */}
-      {(!isSuperOffersRoute || superOfferActive) && <div className={cn("relative z-30 px-6", isSuperOffersRoute ? 'mt-4' : activeTheme === 'christmas' && themeCountdown ? '-mt-6' : '-mt-12')}>
+      {(!isSuperOffersRoute || superOfferActive) && <div className={cn("relative z-30 px-6", isSuperOffersRoute ? 'mt-4' : activeTheme === 'christmas' && themeCountdown ? '-mt-6' : '-mt-12', isRivaTechHolidayCatalog && channel === 'retail' && 'riva-holiday-search-shell')}>
         <div className={cn(
           "max-w-5xl mx-auto p-6 rounded-3xl shadow-2xl border transition-all duration-500",
+          isRivaTechHolidayCatalog && "riva-holiday-search-card",
           darkMode 
             ? "bg-[#111111]/90 border-white/5 shadow-black/50" 
             : "bg-white/90 border-slate-100 shadow-slate-200/50"
@@ -1888,7 +1900,7 @@ if (loading) {
       </div>}
 
       {/* Product Grid */}
-      <main className="mx-auto flex w-full max-w-7xl flex-col px-4 py-12 sm:px-6 sm:py-24">
+      <main className={cn("mx-auto flex w-full max-w-7xl flex-col px-4 py-12 sm:px-6 sm:py-24", isRivaTechHolidayCatalog && "riva-holiday-product-main")}>
         {!isSuperOffersRoute && channel === 'reseller' && (
           <div className={cn(
             "mb-8 rounded-2xl border p-4 sm:mb-10 sm:rounded-[2rem] sm:p-6",
@@ -1955,7 +1967,7 @@ if (loading) {
           </label>
         </div>
         {!isSuperOffersRoute && ((channel !== 'reseller' && visibleSections.find(section => section.id === 'categories')?.visible)
-          || (channel === 'reseller' && config?.resellerCategorySettings?.mode === 'categories')) && <section aria-label={CATALOG_SECTION_LABELS.categories} style={{ order: sectionOrder('categories') }} className="mb-10">
+          || (channel === 'reseller' && config?.resellerCategorySettings?.mode === 'categories')) && <section aria-label={CATALOG_SECTION_LABELS.categories} style={{ order: sectionOrder('categories') }} className={cn("mb-10", isRivaTechHolidayCatalog && "riva-holiday-category-section")}>
           <h2 className="mb-4 text-xl font-bold sm:text-2xl">{CATALOG_SECTION_LABELS.categories}</h2>
           <div className="relative">
             {categoryCanScrollLeft && <button type="button" aria-label="Desplazar categorías a la izquierda" onClick={() => categoryStripRef.current?.scrollBy({ left: -Math.max(260, Math.floor((categoryStripRef.current?.clientWidth ?? 400) * 0.72)), behavior: 'smooth' })} className="absolute left-0 top-6 z-10 hidden size-10 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)]/95 text-2xl font-bold shadow-lg md:grid">‹</button>}
@@ -1991,12 +2003,13 @@ if (loading) {
                 data-catalog-reveal-index={productIndex}
                 className={cn(
                   "catalog-theme-card catalog-product-card group relative min-w-0 rounded-2xl border transition-all duration-300 flex flex-col overflow-hidden sm:rounded-[2rem]",
+                  isRivaTechHolidayCatalog && "riva-holiday-product-card",
                   darkMode 
                     ? "bg-[#141414] border-white/5 hover:border-white/20 hover:bg-[#1a1a1a]" 
                     : "bg-white border-slate-100 hover:border-slate-200 hover:shadow-2xl hover:shadow-slate-200/50"
                 )}
               >
-                {activeTheme === 'christmas' && presentation.ambience.productDecoration && <CatalogChristmasDecorations animated={presentation.ambience.animatedEffects && !motionPaused} variant="card"/>}
+                {activeTheme === 'christmas' && (presentation.ambience.productDecoration || isRivaTechHolidayCatalog) && <CatalogChristmasDecorations animated={presentation.ambience.animatedEffects && !motionPaused} variant="card"/>}
                 <div className="relative aspect-square overflow-hidden p-2 sm:p-6">
                   <div className={cn(
                     "w-full h-full rounded-2xl overflow-hidden relative",
@@ -2664,10 +2677,17 @@ if (loading) {
             }
             close();
           };
+          const buySelected = () => {
+            if (!isProductOrderable(product)) return;
+            for (let index = 0; index < detailQuantity; index += 1) addToCart(product, price);
+            close();
+            setIsCartOpen(false);
+            setIsCheckoutOpen(true);
+          };
           return <motion.div data-catalog-dialog="product" tabIndex={-1} data-testid="catalog-product-detail-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="fixed inset-0 z-[100] flex items-end justify-center md:items-center md:p-6" role="dialog" aria-modal="true" aria-label={product.name}>
             <motion.button type="button" aria-label="Cerrar ficha del producto" onClick={close} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="absolute inset-0 bg-black/80"/>
-            <motion.section data-testid="catalog-product-detail-modal" data-catalog-theme={activeTheme} initial={{ y: 36, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 36, opacity: 0 }} transition={{ duration: 0.22, ease: 'easeOut' }} className={cn('relative z-10 flex h-[90dvh] max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border border-[var(--line)] md:h-auto md:max-h-[94dvh] md:rounded-3xl', darkMode ? 'bg-[#111] text-white' : 'bg-[#fcfaf5] text-[#1d2026]')} style={{ '--line': darkMode ? 'rgb(255 255 255 / .12)' : '#ddd8ce', '--ink-muted': darkMode ? '#a8abb3' : '#72757d', '--surface-muted': darkMode ? '#292c33' : '#f0ede6', '--surface-raised': darkMode ? '#24272d' : '#fffdf9' } as React.CSSProperties}>
-              {activeTheme === 'christmas' && presentation.ambience.headerDecoration && <>
+            <motion.section data-testid="catalog-product-detail-modal" data-catalog-theme={activeTheme} initial={{ y: 36, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 36, opacity: 0 }} transition={{ duration: 0.22, ease: 'easeOut' }} className={cn('relative z-10 flex h-[90dvh] max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border border-[var(--line)] md:h-auto md:max-h-[94dvh] md:rounded-3xl', isRivaTechHolidayCatalog && 'riva-holiday-product-modal', darkMode ? 'bg-[#111] text-white' : 'bg-[#fcfaf5] text-[#1d2026]')} style={{ '--line': darkMode ? 'rgb(255 255 255 / .12)' : '#ddd8ce', '--ink-muted': darkMode ? '#a8abb3' : '#72757d', '--surface-muted': darkMode ? '#292c33' : '#f0ede6', '--surface-raised': darkMode ? '#24272d' : '#fffdf9' } as React.CSSProperties}>
+              {activeTheme === 'christmas' && (presentation.ambience.headerDecoration || isRivaTechHolidayCatalog) && <>
                 <CatalogChristmasDecorations
                   animated={presentation.ambience.animatedEffects && !documentHidden && !prefersReducedMotion}
                   showSnow
@@ -2683,10 +2703,10 @@ if (loading) {
               <header className="relative z-10 flex min-h-14 items-center gap-2 border-b border-[var(--line)] px-4"><button type="button" onClick={close} aria-label="Volver al catálogo" className="grid size-11 place-items-center rounded-full"><X size={21}/></button><span className="min-w-0 flex-1 truncate font-semibold">{product.name}</span><button type="button" onClick={() => void handleShareProduct(product,'copy')} aria-label="Compartir producto" className="grid size-11 place-items-center rounded-full"><Share2 size={18}/></button></header>
               <div className="relative z-[1] min-h-0 flex-1 overflow-y-auto"><div className="grid gap-5 p-4 md:grid-cols-2 md:p-6">
                 <div className="space-y-3"><div className="relative aspect-square overflow-hidden rounded-2xl bg-[var(--surface-muted)]">{images.length ? <img src={images[Math.min(lightboxImageIndex,images.length-1)]} alt={product.name} className="size-full object-contain"/> : <div className="grid size-full place-items-center"><ShoppingBag size={52}/></div>}{images.length>1&&<><button type="button" aria-label="Foto anterior" onClick={()=>setLightboxImageIndex(index=>(index-1+images.length)%images.length)} className="absolute left-2 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-white"><ChevronLeft/></button><button type="button" aria-label="Foto siguiente" onClick={()=>setLightboxImageIndex(index=>(index+1)%images.length)} className="absolute right-2 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-white"><ChevronRight/></button></>}</div><div className="flex gap-2 overflow-x-auto">{images.map((image,index)=><button key={`${image}-${index}`} type="button" aria-label={`Ver foto ${index+1}`} aria-pressed={lightboxImageIndex===index} onClick={()=>setLightboxImageIndex(index)} className={`size-14 shrink-0 overflow-hidden rounded-xl border-2 ${lightboxImageIndex===index?'border-[var(--brand)]':'border-transparent'}`}><ProductPreviewImage src={image} alt="" className="size-full object-cover"/></button>)}</div></div>
-                <div className="space-y-4"><p className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">{categories.find(category=>category.id===product.categoryId)?.name??product.category??'General'}</p><h2 className="text-2xl font-black leading-tight">{product.name}</h2>{(config.showPrices || (isSuperOffersRoute && superOfferActive))&&<p className="text-3xl font-black" style={{color:accentColor}}>{formatCurrency(price)}</p>}{product.description&&<div><h3 className="font-bold">Descripción</h3><p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-[var(--ink-muted)]">{product.description}</p></div>}<div className="flex min-h-12 items-center gap-3"><span className="flex-1 text-sm font-semibold">Cantidad</span><button type="button" aria-label="Quitar una unidad" onClick={()=>setDetailQuantity(value=>Math.max(1,value-1))} className="grid size-11 place-items-center rounded-xl border border-[var(--line)]"><Minus size={17}/></button><span aria-live="polite" className="min-w-8 text-center font-bold">{detailQuantity}</span><button type="button" aria-label="Agregar una unidad" onClick={()=>setDetailQuantity(value=>Math.min(9999,value+1))} className="grid size-11 place-items-center rounded-xl border border-[var(--line)]"><Plus size={17}/></button></div><div className="hidden grid-cols-2 gap-2 md:grid"><button type="button" aria-label="Copiar link" onClick={()=>void handleShareProduct(product,'copy')} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--line)] text-sm font-semibold"><Copy size={17}/>{shareCopied?'Copiado':'Copiar link'}</button>{presentation.showWhatsAppButton&&<button type="button" onClick={()=>void handleShareProduct(product,'whatsapp')} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-bold text-white"><MessageCircle size={18}/>WhatsApp</button>}</div><button type="button" onClick={event=>addSelected(event.currentTarget)} disabled={!isProductOrderable(product)} className="hidden min-h-14 w-full rounded-2xl text-base font-bold text-white disabled:opacity-50 md:block" style={{backgroundColor:accentColor}}>Agregar al carrito · {formatCurrency(price*detailQuantity)}</button></div>
+                <div className="space-y-4"><p className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">{categories.find(category=>category.id===product.categoryId)?.name??product.category??'General'}</p><h2 className="text-2xl font-black leading-tight">{product.name}</h2>{(config.showPrices || (isSuperOffersRoute && superOfferActive))&&<p className="text-3xl font-black" style={{color:accentColor}}>{formatCurrency(price)}</p>}{product.description&&<div><h3 className="font-bold">Descripción</h3><p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-[var(--ink-muted)]">{product.description}</p></div>}<div className="flex min-h-12 items-center gap-3"><span className="flex-1 text-sm font-semibold">Cantidad</span><button type="button" aria-label="Quitar una unidad" onClick={()=>setDetailQuantity(value=>Math.max(1,value-1))} className="grid size-11 place-items-center rounded-xl border border-[var(--line)]"><Minus size={17}/></button><span aria-live="polite" className="min-w-8 text-center font-bold">{detailQuantity}</span><button type="button" aria-label="Agregar una unidad" onClick={()=>setDetailQuantity(value=>Math.min(9999,value+1))} className="grid size-11 place-items-center rounded-xl border border-[var(--line)]"><Plus size={17}/></button></div><div className="hidden grid-cols-2 gap-2 md:grid"><button type="button" aria-label="Copiar link" onClick={()=>void handleShareProduct(product,'copy')} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--line)] text-sm font-semibold"><Copy size={17}/>{shareCopied?'Copiado':'Copiar link'}</button>{presentation.showWhatsAppButton&&<button type="button" onClick={()=>void handleShareProduct(product,'whatsapp')} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-bold text-white"><MessageCircle size={18}/>WhatsApp</button>}</div><button type="button" onClick={event=>addSelected(event.currentTarget)} disabled={!isProductOrderable(product)} className="riva-holiday-product-primary hidden min-h-14 w-full rounded-2xl text-base font-bold text-white disabled:opacity-50 md:block" style={{backgroundColor:accentColor}}>Agregar al carrito · {formatCurrency(price*detailQuantity)}</button>{isRivaTechHolidayCatalog && <button type="button" onClick={buySelected} disabled={!isProductOrderable(product)} className="riva-holiday-product-buy hidden min-h-14 w-full rounded-2xl text-base font-bold text-white disabled:opacity-50 md:block">Comprar ahora</button></div>
               </div>{related.length>0&&<section className="border-t border-[var(--line)] p-4 pb-8"><h3 className="mb-3 font-bold">Productos relacionados</h3><div className="flex gap-3 overflow-x-auto">{related.map(row=><button key={row.id} type="button" onClick={()=>openProduct(row,true)} className="w-28 shrink-0 text-left"><span className="block aspect-square overflow-hidden rounded-xl bg-[var(--surface-muted)]">{(row.images?.[0]??row.imageUrl)&&<ProductPreviewImage src={row.images?.[0]??row.imageUrl} alt="" loading="lazy" className="size-full object-cover"/>}</span><span className="mt-1 block truncate text-xs font-semibold">{row.name}</span></button>)}</div></section>}</div>
               <footer className="relative z-10 grid shrink-0 gap-2 border-t border-[var(--line)] bg-[var(--surface-raised)] p-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] md:hidden">
-                <button type="button" onClick={event=>addSelected(event.currentTarget)} disabled={!isProductOrderable(product)} className="min-h-14 w-full rounded-2xl text-base font-bold text-white disabled:opacity-50" style={{backgroundColor:accentColor}}>Agregar al carrito · {formatCurrency(price*detailQuantity)}</button>
+                <button type="button" onClick={event=>addSelected(event.currentTarget)} disabled={!isProductOrderable(product)} className="riva-holiday-product-primary min-h-14 w-full rounded-2xl text-base font-bold text-white disabled:opacity-50" style={{backgroundColor:accentColor}}>Agregar al carrito · {formatCurrency(price*detailQuantity)}</button>{isRivaTechHolidayCatalog && <button type="button" onClick={buySelected} disabled={!isProductOrderable(product)} className="riva-holiday-product-buy min-h-14 w-full rounded-2xl text-base font-bold text-white disabled:opacity-50">Comprar ahora</button>
                 <div className="grid grid-cols-2 gap-2"><button type="button" aria-label="Copiar link" onClick={() => void handleShareProduct(product,'copy')} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--line)] text-sm font-semibold"><Copy size={17}/>{shareCopied?'Copiado':'Copiar link'}</button>{presentation.showWhatsAppButton&&<button type="button" onClick={() => void handleShareProduct(product,'whatsapp')} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-bold text-white"><MessageCircle size={18}/>WhatsApp</button>}</div>
               </footer>
               </motion.section>
