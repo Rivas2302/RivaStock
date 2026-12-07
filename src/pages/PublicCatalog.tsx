@@ -19,6 +19,7 @@ import CatalogCountdown from '../components/catalog/CatalogCountdown';
 import CatalogAnnouncement from '../components/catalog/CatalogAnnouncement';
 import CatalogChristmasDecorations from '../components/catalog/CatalogChristmasDecorations';
 import CatalogSantaFlyby from '../components/catalog/CatalogSantaFlyby';
+import RivaTechHolidaySnow from '../components/catalog/RivaTechHolidaySnow';
 import '../components/catalog/catalogInteractions.css';
 import '../components/catalog/superOffers.css';
 import '../styles/public-catalog-holiday.css';
@@ -1739,7 +1740,19 @@ if (loading) {
       ) : (
       <div className={cn("relative", isRivaTechHolidayCatalog && "riva-holiday-hero")} data-testid="public-catalog-hero">
         <div className="relative h-[60vh] min-h-[400px] w-full overflow-hidden">
-          {heroFallbackImage ? (
+          {isRivaTechHolidayCatalog ? (
+            <picture className="riva-holiday-hero-picture absolute inset-0 block h-full w-full" aria-hidden="true">
+              <source media="(max-width: 700px)" srcSet="/rivatech-holiday-scene-mobile.png"/>
+              <img
+                src="/rivatech-holiday-scene-desktop.png"
+                alt=""
+                aria-hidden="true"
+                fetchPriority="high"
+                decoding="async"
+                className="riva-holiday-hero-background h-full w-full"
+              />
+            </picture>
+          ) : heroFallbackImage ? (
             <img 
               src={heroFallbackImage}
               alt={heroVideoConfig ? '' : heroSlide.id === 'cover' ? 'Portada del catálogo' : heroSlide.title}
@@ -1754,7 +1767,7 @@ if (loading) {
             />
           )}
 
-          {heroVideoConfig && failedHeroVideoUrl !== heroVideoUrl && <video
+          {heroVideoConfig && !isRivaTechHolidayCatalog && failedHeroVideoUrl !== heroVideoUrl && <video
             ref={heroVideoRef}
             key={heroVideoUrl}
             src={heroVideoShouldPlay ? heroVideoUrl : undefined}
@@ -1772,19 +1785,23 @@ if (loading) {
           {/* Gradient Overlay */}
           <div className={cn(
             "absolute inset-0 bg-gradient-to-b",
-            heroVideoConfig ? '' : darkMode
-              ? "from-black/50 via-black/70 to-[#080808]"
-              : "from-black/10 via-black/5 to-transparent"
-          )} style={heroVideoConfig ? { background: `linear-gradient(to bottom, rgb(0 0 0 / ${heroVideoOverlayOpacity * 0.72}) 0%, rgb(0 0 0 / ${heroVideoOverlayOpacity}) 65%, ${darkMode ? 'rgb(8 8 8)' : 'rgb(0 0 0 / 0)'} 100%)` } : undefined} />
+            isRivaTechHolidayCatalog
+              ? "from-black/10 via-transparent to-black/10"
+              : heroVideoConfig ? '' : darkMode
+                ? "from-black/50 via-black/70 to-[#080808]"
+                : "from-black/10 via-black/5 to-transparent"
+          )} style={!isRivaTechHolidayCatalog && heroVideoConfig ? { background: `linear-gradient(to bottom, rgb(0 0 0 / ${heroVideoOverlayOpacity * 0.72}) 0%, rgb(0 0 0 / ${heroVideoOverlayOpacity}) 65%, ${darkMode ? 'rgb(8 8 8)' : 'rgb(0 0 0 / 0)'} 100%)` } : undefined} />
 
-          {activeTheme === 'christmas' && (presentation.ambience.headerDecoration || isRivaTechHolidayCatalog) && <CatalogSantaFlyby animated={presentation.ambience.animatedEffects && !motionPaused}/>}
+          {isRivaTechHolidayCatalog && <div className="riva-holiday-light-glow" aria-hidden="true"/>}
+          {isRivaTechHolidayCatalog && <RivaTechHolidaySnow animated={presentation.ambience.animatedEffects && !motionPaused}/>}
+          {activeTheme === 'christmas' && (presentation.ambience.headerDecoration || isRivaTechHolidayCatalog) && !isRivaTechHolidayCatalog && <CatalogSantaFlyby animated={presentation.ambience.animatedEffects && !motionPaused}/>}
           <div className={cn("absolute inset-0 z-[3] flex flex-col items-center justify-center space-y-6 px-6 text-center", isRivaTechHolidayCatalog && "riva-holiday-hero-copy")}>
             <motion.div
               key={heroSlide.id}
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, ease: "easeOut" }}
-              className="space-y-4"
+              className={cn("space-y-4", isRivaTechHolidayCatalog && "riva-holiday-hero-copy-stack")}
             >
               <h2 className={cn(
                 "catalog-hero-title text-3xl md:text-6xl font-black tracking-tight leading-tight",
@@ -1808,7 +1825,7 @@ if (loading) {
                 </p>
               )}
               {presentation.ambience.welcomeCard && <p className={cn('catalog-welcome-card mx-auto w-fit rounded-full border border-white/20 bg-black/55 px-4 py-2 text-sm font-semibold text-white', presentation.ambience.animatedEffects && !prefersReducedMotion && 'catalog-welcome-card--animated')}><span className="relative z-10">Bienvenidos a {businessName}</span></p>}
-              {themeCountdown && <CatalogCountdown target={themeCountdown.target} label={themeCountdown.label}/>}
+              {themeCountdown && <CatalogCountdown target={themeCountdown.target} label={themeCountdown.label} className={isRivaTechHolidayCatalog ? 'riva-holiday-countdown' : undefined} showCalendarIcon={isRivaTechHolidayCatalog}/>}
               {isRivaTechHolidayCatalog && <div className="riva-holiday-channel-buttons">
                 <button type="button" onClick={selectRetailCatalog}><ShoppingBasket size={21}/>TIENDA</button>
                 {resellerAvailable && <button type="button" onClick={selectResellerCatalog}><Users size={21}/>REVENDEDORES</button>}
@@ -1960,7 +1977,7 @@ if (loading) {
           {featuredProducts.length > 0 && <a href="#catalog-section-all" className="flex min-h-24 flex-col justify-center rounded-2xl bg-[var(--brand-soft)] p-5 text-[var(--brand-strong)] transition-transform hover:-translate-y-0.5"><span className="text-xs font-bold uppercase tracking-wider">Selección de temporada</span><span className="mt-1 text-lg font-black">Elegidos para vos</span><span className="mt-1 text-sm">Descubrí los productos destacados.</span></a>}
           {offerProducts.length > 0 && <a href="#catalog-section-offers" className="flex min-h-24 flex-col justify-center rounded-2xl bg-[var(--action-bg)] p-5 text-[var(--action-ink)] transition-transform hover:-translate-y-0.5"><span className="text-xs font-bold uppercase tracking-wider">Por tiempo limitado</span><span className="mt-1 text-lg font-black">Ofertas relámpago</span><span className="mt-1 text-sm">Hasta {maxOfferDiscount}% de descuento.</span></a>}
         </section>}
-        <div className="mx-auto mb-5 w-full max-w-7xl" aria-label="Buscar productos del catálogo">
+        <div className={cn("mx-auto mb-5 w-full max-w-7xl", isRivaTechHolidayCatalog && "riva-holiday-visible-search")} aria-label="Buscar productos del catálogo">
           <label className={cn('catalog-search-shell flex min-h-12 items-center gap-3 rounded-xl border px-4', darkMode ? 'border-white/10 bg-white/5 text-white' : 'border-slate-200 bg-white text-slate-900')}>
             <Search size={18} className={darkMode ? 'text-white/50' : 'text-slate-500'}/>
             <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder={isSuperOffersRoute ? 'Buscar en Súper ofertas' : 'Buscar productos'} className="catalog-search-input min-w-0 flex-1 bg-transparent py-3 text-sm outline-none placeholder:text-slate-500"/>
@@ -2210,7 +2227,7 @@ if (loading) {
       </footer>
 
       {/* Floating Cart Button (Mobile) */}
-      {presentation.showWhatsAppButton && config.whatsappNumber && <a href={`https://wa.me/${config.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent(formatCatalogWhatsAppMessage(presentation.whatsappCatalogMessageTemplate, { product: '', price: '', businessName, link: getCatalogShareUrl(window.location.origin, slug ?? '') }))}`} aria-label="Escribir por WhatsApp" onClick={() => void trackCatalogEvent({ slug: slug ?? '', event: CATALOG_ANALYTICS_EVENTS.whatsappClick, channel })} target="_blank" rel="noreferrer" data-testid="catalog-floating-whatsapp" className="catalog-floating-whatsapp fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-40 flex min-h-14 items-center gap-2 rounded-full bg-emerald-600 px-4 font-bold text-white shadow-xl"><MessageCircle size={21}/><span className="hidden sm:inline">WhatsApp</span></a>}
+      {presentation.showWhatsAppButton && config.whatsappNumber && <a href={`https://wa.me/${config.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent(formatCatalogWhatsAppMessage(presentation.whatsappCatalogMessageTemplate, { product: '', price: '', businessName, link: getCatalogShareUrl(window.location.origin, slug ?? '') }))}`} aria-label="Escribir por WhatsApp" onClick={() => void trackCatalogEvent({ slug: slug ?? '', event: CATALOG_ANALYTICS_EVENTS.whatsappClick, channel })} target="_blank" rel="noreferrer" data-testid="catalog-floating-whatsapp" className={cn("catalog-floating-whatsapp fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-40 flex min-h-14 items-center gap-2 rounded-full bg-emerald-600 px-4 font-bold text-white shadow-xl", isRivaTechHolidayCatalog && "riva-holiday-whatsapp")}><MessageCircle size={21}/><span className="hidden sm:inline">WhatsApp</span></a>}
       <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 md:hidden">
         <button 
           data-catalog-cart-button="floating"
@@ -2694,10 +2711,10 @@ if (loading) {
                   showLights
                   variant="product-preview"
                 />
-                <CatalogSantaFlyby
+                {!isRivaTechHolidayCatalog && <CatalogSantaFlyby
                   animated={presentation.ambience.animatedEffects && !documentHidden && !prefersReducedMotion}
                   preview
-                />
+                />}
               </>}
               <div data-testid="product-sheet-handle" aria-hidden="true" onPointerDown={handleProductSheetPointerDown} onPointerUp={handleProductSheetPointerUp} onPointerCancel={() => { productSheetDragStartY.current = null; }} className="flex h-6 shrink-0 touch-none select-none items-center justify-center md:hidden"><span className={cn('h-1.5 w-12 rounded-full', darkMode ? 'bg-white/35' : 'bg-slate-400/60')}/></div>
               <header className="relative z-10 flex min-h-14 items-center gap-2 border-b border-[var(--line)] px-4"><button type="button" onClick={close} aria-label="Volver al catálogo" className="grid size-11 place-items-center rounded-full"><X size={21}/></button><span className="min-w-0 flex-1 truncate font-semibold">{product.name}</span><button type="button" onClick={() => void handleShareProduct(product,'copy')} aria-label="Compartir producto" className="grid size-11 place-items-center rounded-full"><Share2 size={18}/></button></header>
