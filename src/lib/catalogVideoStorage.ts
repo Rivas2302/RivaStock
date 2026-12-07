@@ -50,7 +50,7 @@ export async function uploadCatalogHeroVideo(
       bucketName: CATALOG_VIDEO_BUCKET,
       objectName: path,
       contentType,
-      cacheControl: '3600',
+      cacheControl: '31536000',
     },
     chunkSize: 6 * 1024 * 1024,
     retryDelays: [0, 3000, 5000, 10000, 20000],
