@@ -59,6 +59,7 @@ describe('MobileProductForm', () => {
     qaPublishAllowedError: '',
     isUploadingImage: false,
     saving: false,
+    saveError: null,
     onSave: vi.fn(),
     onClose: vi.fn(),
     onDiscard: vi.fn(),

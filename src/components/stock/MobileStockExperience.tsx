@@ -1,5 +1,5 @@
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Modal from '../Modal';
 import BarcodeScannerOverlay from '../BarcodeScannerOverlay';
@@ -9,6 +9,7 @@ import { useAuth } from '../../AuthContext';
 import { getInventoryOwnerName } from '../../lib/inventoryOwners';
 import { getVisibleHoldingEconomics } from '../../lib/inventoryHoldings';
 import { normalizeBarcode } from '../../lib/barcode';
+import { getProductEditorRoute } from '../../lib/productEditorRoute';
 import './mobileStock.css';
 import type { MobileStockNotice } from './MobileStockList';
 import type { MobileStockSort, MobileStockStatusFilter } from '../../lib/mobileStockFilters';
@@ -19,6 +20,8 @@ const MobileProductDetail = lazyWithRetry('src/components/stock/MobileProductDet
 const MobileStockAdjustmentSheet = lazyWithRetry('src/components/stock/MobileStockAdjustmentSheet.tsx', () => import('./MobileStockAdjustmentSheet'));
 const MovementHistoryPanel = lazyWithRetry('src/components/inventory/MovementHistoryPanel.tsx', () => import('../inventory/MovementHistoryPanel'));
 const PAGE_SIZE = 30;
+
+type ListPosition = { scrollTop: number; visibleLimit: number };
 
 export function preloadMobileStockCriticalModules(): Promise<unknown[]> {
   return Promise.all([MobileStockList.preload(), MobileProductDetail.preload(), MobileStockAdjustmentSheet.preload()]);
@@ -107,97 +110,71 @@ export default function MobileStockExperience({
   const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const productId = new URLSearchParams(location.search).get('producto');
+  const params = new URLSearchParams(location.search);
+  const productId = params.get('producto');
   const product = productId ? products.find((item) => item.id === productId) ?? null : null;
-  const scrollTopRef = useRef<number | null>(null);
-  const openedEditorIdRef = useRef<string | null>(null);
-  const openedNewEditorRef = useRef(false);
+  const editorOpen = getProductEditorRoute(location.search).isOpen;
+  // Keep the position on the detail/editor history entry in case the phone reloads the tab.
+  const position = useRef<ListPosition | null>(location.state?.stockList ?? null);
   const openedAdjustmentInAppRef = useRef(false);
-  const adjustmentOpen = new URLSearchParams(location.search).get('ajustar') === '1';
-  const initialParams = new URLSearchParams(location.search);
-  const [search, setSearch] = useState(() => initialParams.get('q') ?? '');
-  const [category, setCategory] = useState(() => initialParams.get('cat') ?? 'all');
-  const [owner, setOwner] = useState(() => initialParams.get('titular') ?? 'all');
-  const [status, setStatus] = useState<MobileStockStatusFilter>(() => readStatus(initialParams.get('estado') ?? initialParams.get('status')));
-  const [sort, setSort] = useState<MobileStockSort>(() => readSort(initialParams.get('orden')));
-  const [catalogOnly, setCatalogOnly] = useState(() => initialParams.get('catalogo') === '1');
-  const [deferredSearch, setDeferredSearch] = useState(search);
-  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
+  const adjustmentOpen = params.get('ajustar') === '1';
+  const query = params.get('q') ?? '';
+  const category = params.get('cat') ?? 'all';
+  const owner = params.get('titular') ?? 'all';
+  const status = readStatus(params.get('estado') ?? params.get('status'));
+  const sort = readSort(params.get('orden'));
+  const catalogOnly = params.get('catalogo') === '1';
+  const [pendingSearch, setPendingSearch] = useState<string | null>(null);
+  const [visibleLimit, setVisibleLimit] = useState(() => position.current?.visibleLimit ?? PAGE_SIZE);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [unmatchedBarcode, setUnmatchedBarcode] = useState('');
   const [movementHistoryOpen, setMovementHistoryOpen] = useState(false);
 
+  // Only filter actions write the URL. A POP or an editor transition must never
+  // rewrite the destination with the filters from the previous render.
+  const changeFilters = useCallback((changes: Record<string, string>) => {
+    const next = new URLSearchParams(location.search);
+    if (pendingSearch !== null) {
+      if (pendingSearch) next.set('q', pendingSearch);
+      else next.delete('q');
+    }
+    for (const [key, value] of Object.entries(changes)) {
+      if (key === 'estado') next.delete('status');
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    setPendingSearch(null);
+    const serialized = next.toString();
+    const search = serialized ? `?${serialized}` : '';
+    if (search === location.search) return;
+    setVisibleLimit(PAGE_SIZE);
+    navigate({ pathname: location.pathname, search }, { replace: true, state: location.state });
+  }, [location, navigate, pendingSearch]);
+
   useEffect(() => {
-    const timer = window.setTimeout(() => setDeferredSearch(search), 150);
+    if (pendingSearch === null) return;
+    if (productId || editorOpen) {
+      setPendingSearch(null);
+      return;
+    }
+    const timer = window.setTimeout(() => changeFilters({}), 150);
     return () => window.clearTimeout(timer);
-  }, [search]);
+  }, [changeFilters, editorOpen, pendingSearch, productId]);
 
-  useEffect(() => setVisibleLimit(PAGE_SIZE), [category, catalogOnly, deferredSearch, owner, products, sort, status]);
-
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const requestedStatus = params.get('estado') ?? params.get('status');
-    setSearch(params.get('q') ?? '');
-    setCategory(params.get('cat') ?? 'all');
-    setOwner(params.get('titular') ?? 'all');
-    setStatus(readStatus(requestedStatus));
-    setSort(readSort(params.get('orden')));
-    setCatalogOnly(params.get('catalogo') === '1');
-  }, [location.search]);
-
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const setParam = (key: string, value: string, defaultValue: string) => {
-      if (value && value !== defaultValue) params.set(key, value);
-      else params.delete(key);
-    };
-    setParam('q', search.trim(), '');
-    setParam('cat', category, 'all');
-    setParam('estado', status, 'all');
-    params.delete('status');
-    setParam('titular', owner, 'all');
-    setParam('orden', sort, 'name');
-    if (catalogOnly) params.set('catalogo', '1'); else params.delete('catalogo');
-    const query = params.toString();
-    const nextSearch = query ? `?${query}` : '';
-    if (nextSearch !== location.search) {
-      navigate({ pathname: location.pathname, search: nextSearch }, { replace: true, state: location.state });
-    }
-  }, [catalogOnly, category, location.pathname, location.search, location.state, navigate, owner, search, sort, status]);
-
-  useEffect(() => {
-    const requestedId = new URLSearchParams(location.search).get('editar');
-    if (!requestedId) {
-      openedEditorIdRef.current = null;
-      return;
-    }
-    if (loading || openedEditorIdRef.current === requestedId) return;
-    const requestedProduct = products.find((item) => item.id === requestedId);
-    if (!requestedProduct) return;
-    openedEditorIdRef.current = requestedId;
-    onAction({ type: 'edit-product', product: requestedProduct });
-  }, [loading, location.search, onAction, products]);
-
-  useEffect(() => {
-    const requestedNewProduct = new URLSearchParams(location.search).get('nuevo') === '1';
-    if (!requestedNewProduct) {
-      openedNewEditorRef.current = false;
-      return;
-    }
-    if (loading || openedNewEditorRef.current) return;
-    openedNewEditorRef.current = true;
-    onAction({ type: 'add-product' });
-  }, [loading, location.search, onAction]);
-
-  useEffect(() => {
-    if (productId || scrollTopRef.current === null) return;
-    const scrollTop = scrollTopRef.current;
-    const frame = window.requestAnimationFrame(() => {
-      document.querySelector<HTMLElement>('.app-content')?.scrollTo({ top: scrollTop });
-      scrollTopRef.current = null;
+  const restoreListPosition = useCallback(() => {
+    const saved = position.current;
+    if (!saved) return;
+    const container = document.querySelector<HTMLElement>('.app-content');
+    if (!container) return;
+    container.scrollTop = saved.scrollTop;
+    // The mobile header and bottom bar come back after the editor unmounts.
+    const frame = requestAnimationFrame(() => {
+      if (position.current !== saved) return;
+      container.scrollTop = saved.scrollTop;
+      position.current = null;
     });
-    return () => window.cancelAnimationFrame(frame);
-  }, [location.search, productId]);
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   const stockByProduct = useMemo(() => new Map(products.map((item) => [
     item.id,
@@ -257,7 +234,7 @@ export default function MobileStockExperience({
   const activeFilterCount = Number(category !== 'all') + Number(owner !== 'all')
     + Number(status !== 'all') + Number(sort !== 'name') + Number(catalogOnly);
   const filterOptions = useMemo(() => ({
-    query: deferredSearch,
+    query,
     category,
     status: 'all' as const,
     sort,
@@ -268,7 +245,7 @@ export default function MobileStockExperience({
     ownerIdsByProduct,
     ownerTermsByProduct,
     restockProductIds,
-  }), [catalogOnly, category, deferredSearch, holdingsEnabled, owner, ownerIdsByProduct, ownerTermsByProduct, restockProductIds, sort, stockByProduct]);
+  }), [catalogOnly, category, query, holdingsEnabled, owner, ownerIdsByProduct, ownerTermsByProduct, restockProductIds, sort, stockByProduct]);
   const notice = useMemo<MobileStockNotice | undefined>(() => {
     if (pendingImageCleanupCount > 0) return {
       key: 'image-cleanup',
@@ -286,10 +263,10 @@ export default function MobileStockExperience({
       key: 'restock',
       message: `${restockCount} existencia${restockCount === 1 ? '' : 's'} necesita${restockCount === 1 ? '' : 'n'} atención.`,
       actionLabel: 'Ver reposición',
-      onAction: () => setStatus('reponer'),
+      onAction: () => changeFilters({ estado: 'reponer' }),
     };
     return undefined;
-  }, [holdingsEnabled, imageCleanupRetrying, navigate, onAction, pendingImageCleanupCount, restockCount]);
+  }, [changeFilters, holdingsEnabled, imageCleanupRetrying, navigate, onAction, pendingImageCleanupCount, restockCount]);
   const catalogLink = product?.showInCatalog && user?.catalogSlug
     ? `${window.location.origin}/catalogo/${encodeURIComponent(user.catalogSlug)}/${encodeURIComponent(product.id)}`
     : null;
@@ -314,15 +291,6 @@ export default function MobileStockExperience({
     navigate({ pathname: location.pathname, search: query ? `?${query}` : '' }, { replace: true, state: location.state });
   };
 
-  const clearFilters = () => {
-    setSearch('');
-    setCategory('all');
-    setOwner('all');
-    setStatus('all');
-    setSort('name');
-    setCatalogOnly(false);
-  };
-
   const handleScan = (value: string) => {
     const barcode = normalizeBarcode(value);
     const match = products.find((item) => normalizeBarcode(item.barcode ?? '') === barcode);
@@ -335,10 +303,10 @@ export default function MobileStockExperience({
     const params = new URLSearchParams(location.search);
     params.set('producto', item.id);
     const scrollContainer = document.querySelector<HTMLElement>('.app-content');
-    scrollTopRef.current = scrollContainer?.scrollTop ?? 0;
+    position.current = { scrollTop: scrollContainer?.scrollTop ?? 0, visibleLimit };
     const currentState = location.state && typeof location.state === 'object' ? location.state as Record<string, unknown> : {};
     navigate({ pathname: location.pathname, search: `?${params.toString()}` }, {
-      state: { ...currentState, fromMobileStock: true },
+      state: { ...currentState, fromMobileStock: true, stockList: position.current },
     });
   };
 
@@ -355,6 +323,9 @@ export default function MobileStockExperience({
     return true;
   };
 
+  // Stock owns the editor, including direct links and restored drafts.
+  if (editorOpen) return null;
+
   if (productId && !adjustmentOpen) {
     return <Suspense fallback={<div role="status" className="min-h-[60dvh] animate-pulse rounded-2xl bg-[var(--surface-muted)] lg:hidden" />}>
       <MobileProductDetail
@@ -369,11 +340,14 @@ export default function MobileStockExperience({
         onBack={() => {
           const state = location.state as { fromMobileStock?: boolean } | null;
           if (state?.fromMobileStock) navigate(-1);
-          else navigate('/stock', { replace: true });
+          else {
+            params.delete('producto');
+            navigate({ pathname: '/stock', search: params.toString() }, { replace: true });
+          }
         }}
         onSell={(item) => navigate(`/pos?producto=${encodeURIComponent(item.id)}`)}
         onShareProduct={(item) => { void onAction({ type: 'share-product', product: item }); }}
-        onEdit={(item) => navigate(`/stock?editar=${encodeURIComponent(item.id)}`)}
+        onEdit={(item) => { void onAction({ type: 'edit-product', product: item }); }}
         onAdjustStock={openStockAdjustment}
         onToggleCatalog={(item) => { void onAction({ type: 'toggle-catalog', product: item }); }}
         onPrintBarcode={(item) => { void onAction({ type: 'print-barcode', product: item }); }}
@@ -402,6 +376,7 @@ export default function MobileStockExperience({
 
   return <Suspense fallback={<div role="status" className="min-h-[60dvh] animate-pulse rounded-2xl bg-[var(--surface-muted)] lg:hidden" />}>
     <MobileStockList
+      onListReady={restoreListPosition}
       products={products}
       filterOptions={filterOptions}
       statusFilter={status}
@@ -418,20 +393,20 @@ export default function MobileStockExperience({
       stockByProduct={stockByProduct}
       ownerSummaryByProduct={ownerSummaryByProduct}
       activeFilterCount={activeFilterCount}
-      search={search}
+      search={pendingSearch ?? query}
       category={category}
       owner={owner}
       status={status}
       sort={sort}
       catalogOnly={catalogOnly}
       notice={notice}
-      onSearchChange={setSearch}
-      onCategoryChange={setCategory}
-      onOwnerChange={setOwner}
-      onStatusChange={setStatus}
-      onSortChange={setSort}
-      onCatalogOnlyChange={setCatalogOnly}
-      onClearFilters={clearFilters}
+      onSearchChange={setPendingSearch}
+      onCategoryChange={(value) => changeFilters({ cat: value === 'all' ? '' : value })}
+      onOwnerChange={(value) => changeFilters({ titular: value === 'all' ? '' : value })}
+      onStatusChange={(value) => changeFilters({ estado: value === 'all' ? '' : value })}
+      onSortChange={(value) => changeFilters({ orden: value === 'name' ? '' : value })}
+      onCatalogOnlyChange={(value) => changeFilters({ catalogo: value ? '1' : '' })}
+      onClearFilters={() => changeFilters({ q: '', cat: '', titular: '', estado: '', orden: '', catalogo: '' })}
       onOpenProduct={openProduct}
       onToggleSelect={onToggleSelect}
       onStartCodeSelection={() => { void onAction({ type: 'start-code-selection' }); }}

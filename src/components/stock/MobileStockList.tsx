@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import './MobileStockList.css';
 import {
   Barcode,
@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import type { InventoryOwner, Product } from '../../types';
 import { formatCurrency } from '../../lib/utils';
-import { countMobileStockStatuses, filterMobileStockProducts, type MobileStockFilterOptions, type MobileStockSort, type MobileStockStatusFilter } from '../../lib/mobileStockFilters';
+import { countMobileStockStatuses, filterMobileStockByStatus, filterMobileStockProducts, type MobileStockFilterOptions, type MobileStockSort, type MobileStockStatusFilter } from '../../lib/mobileStockFilters';
 import BottomSheet from '../mobile/BottomSheet';
 import ProductThumbnail from './ProductThumbnail';
 import StockBadge from './StockBadge';
@@ -31,6 +31,7 @@ export interface MobileStockNotice {
 }
 
 interface MobileStockListProps {
+  onListReady: () => void | (() => void);
   products: Product[];
   filterOptions: MobileStockFilterOptions;
   statusFilter: MobileStockStatusFilter;
@@ -96,6 +97,7 @@ function actionButtonClass(disabled = false): string {
 }
 
 export default function MobileStockList({
+  onListReady,
   products,
   filterOptions,
   statusFilter,
@@ -143,13 +145,17 @@ export default function MobileStockList({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [dismissedNotice, setDismissedNotice] = useState(readDismissedNotice);
 
+  useLayoutEffect(() => {
+    if (!loading) return onListReady();
+  }, [loading, onListReady]);
+
   const filterCandidates = useMemo(
     () => filterMobileStockProducts(products, { ...filterOptions, status: 'all' }),
     [filterOptions, products],
   );
   const filteredProducts = useMemo(
-    () => filterMobileStockProducts(products, { ...filterOptions, status: statusFilter }),
-    [filterOptions, products, statusFilter],
+    () => filterMobileStockByStatus(filterCandidates, { ...filterOptions, status: statusFilter }),
+    [filterCandidates, filterOptions, statusFilter],
   );
   const stockCounts = useMemo(
     () => countMobileStockStatuses(filterCandidates, filterOptions.stockByProduct),

@@ -368,6 +368,91 @@ test('mobile product form asks before browser back when it has unsaved changes',
   await page.getByRole('alertdialog', { name: '¿Descartar los cambios?' }).getByRole('button', { name: 'Descartar' }).click();
 });
 
+test('mobile stock returns to the expanded filtered list after consecutive price edits', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'chromium', 'Stock touch flows run in Android and iPhone projects.');
+  const rows = Array.from({ length: 85 }, (_, index) => product('edit-' + index, {
+    name: 'Producto ' + String(index + 1).padStart(2, '0'), inventory_owner_id: 'owner-default',
+  }));
+  await mockStock(page, [...rows, product('other', { category: 'Otra' })]);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const path = '/stock?q=producto&cat=General&estado=disponible&titular=owner-default&orden=stock_asc&catalogo=1';
+  await page.goto(path);
+  const list = page.getByRole('list', { name: 'Productos en stock' });
+  const container = page.locator('.app-content');
+  await expect(list.getByRole('listitem')).toHaveCount(30);
+  await page.getByRole('button', { name: 'Ver más (55)' }).click();
+  await expect(list.getByRole('listitem')).toHaveCount(60);
+  const open = (n: number) => list.getByRole('button', { name: 'Abrir ficha de Producto ' + n });
+  await open(43).evaluate((button) => button.scrollIntoView({ block: 'center' }));
+  const top = await container.evaluate((el) => el.scrollTop);
+  expect(top).toBeGreaterThan(0);
+
+  for (const n of [43, 44]) {
+    await open(n).click();
+    await page.getByRole('button', { name: 'Editar', exact: true }).click();
+    const form = page.getByTestId('mobile-product-form');
+    await expect(form).toBeVisible();
+    await form.getByLabel('Precio de venta').fill(String(500 + n));
+    await form.getByRole('button', { name: 'Guardar producto' }).click();
+    await expect(page).toHaveURL(path);
+    await expect(list.getByRole('listitem')).toHaveCount(60);
+    await expect(open(n)).toContainText(String(500 + n));
+    await expect.poll(() => container.evaluate((el) => el.scrollTop)).toBe(top);
+    await expect(open(n + 1)).toBeInViewport();
+    expect(rows[n - 1].sale_price).toBe(500 + n);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('mobile stock keeps the draft and filters when a price update fails and is retried', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'chromium', 'Stock touch flows run in Android and iPhone projects.');
+  await mockStock(page);
+  let rejectUpdate = true;
+  await page.route('**/rest/v1/products?*', async (route) => {
+    if (route.request().method() !== 'PATCH' || !rejectUpdate) return route.fallback();
+    rejectUpdate = false;
+    return route.fulfill({ status: 400, json: { message: 'Cambio rechazado' } });
+  });
+  const path = '/stock?q=producto&cat=General';
+  await page.goto(path);
+  const open = page.getByRole('button', { name: 'Abrir ficha de [QA] Producto 01' });
+  await open.click();
+  await page.getByRole('button', { name: 'Editar', exact: true }).click();
+  const form = page.getByTestId('mobile-product-form');
+  const save = form.getByRole('button', { name: 'Guardar producto' });
+  await form.getByLabel('Precio de venta').fill('825');
+  await save.click();
+  await expect(form.getByRole('alert')).toContainText('Cambio rechazado');
+  await expect(form.getByLabel('Precio de venta')).toHaveValue('825');
+  await save.click();
+  await expect(page).toHaveURL(path);
+  await expect(open).toContainText('825');
+});
+
+test('mobile stock returns through detail to the same filtered rows after cancelling an edit', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'chromium', 'Stock touch flows run in Android and iPhone projects.');
+  await mockStock(page);
+  const path = '/stock?q=producto&cat=General&estado=disponible';
+  await page.goto(path);
+  await page.getByRole('button', { name: 'Ver más (2)' }).click();
+  const item = page.getByRole('button', { name: 'Abrir ficha de [QA] Producto 31' });
+  await item.scrollIntoViewIfNeeded();
+  const scroll = () => page.locator('.app-content').evaluate((el) => el.scrollTop);
+  const top = await scroll();
+  await item.click();
+  await page.getByRole('button', { name: 'Editar', exact: true }).click();
+  const form = page.getByTestId('mobile-product-form');
+  await form.getByLabel('Nombre').fill('Cambio temporal');
+  await form.getByRole('button', { name: 'Cerrar editor' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Descartar', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Ficha de [QA] Producto 31' })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(path);
+  await expect(item).toBeInViewport();
+  await expect.poll(scroll).toBe(top);
+});
+
 test('mobile stock restores the URL filters and list scroll after returning from a product', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'chromium', 'Stock touch flows run in Android and iPhone projects.');
   await mockStock(page);
@@ -474,7 +559,12 @@ test('desktop Stock keeps its table and does not render the mobile list', async 
   await testInfo.attach('desktop-home-1280x900', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
   await page.goto('/stock');
   await expect(page.getByRole('table')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Descargar PDF', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Exportar', exact: true }).click();
+  const exportDialog = page.getByRole('dialog', { name: 'Exportar productos' });
+  await expect(exportDialog.getByRole('button', { name: /Lista de precios.*PDF/ })).toBeEnabled();
+  await expect(exportDialog.getByRole('button', { name: 'Descargar exportación' })).toBeEnabled();
+  await exportDialog.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(exportDialog).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Stock móvil' })).toHaveCount(0);
   await testInfo.attach('desktop-stock-1280x900', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
   await page.goto('/stock?producto=camera');

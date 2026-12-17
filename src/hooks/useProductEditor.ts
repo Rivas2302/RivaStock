@@ -66,6 +66,12 @@ export default function useProductEditor({
   ));
   const mobileEditorRoute = getProductEditorRoute(location.search);
   const isModalOpen = isMobile ? mobileEditorRoute.isOpen : isDesktopModalOpen;
+  // A history POP is asynchronous. Don't initialize the same editor again while
+  // React Router is still rendering the URL we just saved or discarded.
+  const [closingEntry, setClosingEntry] = useState<string | null>(null);
+  useEffect(() => {
+    if (closingEntry && closingEntry !== location.key) setClosingEntry(null);
+  }, [closingEntry, location.key]);
   const [formData, setFormData] = useState<Partial<Product>>({
     ...(isMobile && mobileEditorRoute.mode === 'create' ? { id: crypto.randomUUID(), ownerUid: user?.uid ?? '' } : {}),
     name: '', categoryId: '', category: '', purchasePrice: 0, salePrice: 0, stock: 0,
@@ -139,7 +145,8 @@ export default function useProductEditor({
       (!product && !editingProduct && params.has('nuevo') && formData.id)
       || (product && editingProduct?.id === product.id)
     )) return;
-    captureEditorReturnScroll();
+    // The mobile list restores its own position. The detail scroll belongs to the detail only.
+    if (!isMobile) captureEditorReturnScroll();
     if (user?.uid) clearMobileProductDraft(user.uid);
     setValidationErrors({});
     setSaveError(null);
@@ -416,13 +423,22 @@ export default function useProductEditor({
         notes: '', images: [], inventoryOwnerId: primaryOwner?.id,
       });
       if (isMobile && savedProduct && !returnToResellerList) {
+        setClosingEntry(location.key);
         const params = new URLSearchParams(location.search);
         params.delete('editar');
         params.delete('nuevo');
         params.delete('ajustar');
         params.delete('producto');
-        const query = params.toString();
-        navigate({ pathname: '/stock', search: query ? `?${query}` : '' }, { replace: true, state: { fromMobileStock: true, productJustSaved: true } });
+        if (editingProduct && location.state?.productEditorEntry && location.state?.stockList) {
+          // List → detail → editor. Don't reopen the previous detail on the next Back.
+          if (window.history.state?.key === location.key) navigate(-2);
+        } else {
+          // New products and standalone editor links have no previous filtered list.
+          if (!editingProduct || !params.toString()) params.set('producto', savedProduct.id);
+          navigate({ pathname: '/stock', search: params.toString() }, {
+            replace: true, state: { fromMobileStock: Boolean(location.state?.productEditorEntry && !editingProduct), productJustSaved: true },
+          });
+        }
       } else if (isMobile && returnToResellerList) {
         navigate('/stock', { replace: true, state: {} });
       }
@@ -457,6 +473,7 @@ export default function useProductEditor({
     setReturnToResellerList(false);
     const params = new URLSearchParams(location.search);
     if (params.has('editar') || params.has('nuevo')) {
+      if (isMobile) setClosingEntry(location.key);
       params.delete('editar');
       params.delete('nuevo');
       const query = params.toString();
@@ -472,7 +489,7 @@ export default function useProductEditor({
 
   return {
     isModalOpen,
-    isInitialMobileRouteReady: initialMobileRouteReady,
+    isInitialMobileRouteReady: initialMobileRouteReady && closingEntry !== location.key,
     setIsModalOpen: setIsDesktopModalOpen,
     validationErrors,
     setValidationErrors,

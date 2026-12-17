@@ -303,7 +303,7 @@ export default function Stock() {
     openProductEditor, handleSave, closeProductEditor,
   } = productEditor;
   useEffect(() => {
-    if (!isMobile || !isModalOpen || !user) return;
+    if (!isMobile || !isModalOpen || !isInitialMobileRouteReady || !user) return;
     const persistDraft = () => saveMobileProductDraft({
       ownerUid: user.uid,
       pathname: location.pathname,
@@ -330,7 +330,7 @@ export default function Stock() {
       unregisterBeforeReload();
     };
   }, [
-    creatingProductForReseller, editingProduct, formData, holdingDrafts, isModalOpen, isMobile,
+    creatingProductForReseller, editingProduct, formData, holdingDrafts, isInitialMobileRouteReady, isModalOpen, isMobile,
     location.pathname, promotingCatalogProduct, returnToResellerList, supplierProductCreationContext, user,
   ]);
   const requestedMobileEditId = getProductEditorRoute(location.search).productId;
@@ -992,6 +992,8 @@ export default function Stock() {
   ]);
 
   const filteredProducts = useMemo(() => {
+    // MobileStockList handles filtering and pagination independently.
+    if (isMobile && !exportModalOpen) return [];
     const normalizedSearch = deferredSearch.trim().toLocaleLowerCase('es-AR');
     const minPrice = advancedFilters.minPrice === '' ? null : Number(advancedFilters.minPrice);
     const maxPrice = advancedFilters.maxPrice === '' ? null : Number(advancedFilters.maxPrice);
@@ -1041,7 +1043,7 @@ export default function Stock() {
       return matchesSearch && matchesCategory && matchesOwner && matchesStatus && matchesPrice && matchesStock
         && matchesMargin && matchesCatalog && matchesQuality;
     });
-  }, [advancedFilters, deferredSearch, getScopedCost, getScopedStock, holdingsEnabled, inventoryOwners, ownerFilter, ownerVisibleProducts, restockProductIds, selectedCategories, statusFilter]);
+  }, [advancedFilters, deferredSearch, exportModalOpen, getScopedCost, getScopedStock, holdingsEnabled, inventoryOwners, isMobile, ownerFilter, ownerVisibleProducts, restockProductIds, selectedCategories, statusFilter]);
 
   const activeFilterLabels = useMemo(() => {
     const labels: string[] = [];
@@ -1225,7 +1227,7 @@ export default function Stock() {
           onBeforeCameraOpen={prepareMobileProductDraftForCamera}
         />
       </Suspense>}
-      {!isResellerWorkspaceRoute && <>
+      {!isMobile && !isResellerWorkspaceRoute && <>
       <div className="hidden flex-col justify-between gap-4 md:flex-row md:items-center lg:flex">
         <div>
           <h2 className="page-heading text-3xl font-bold text-slate-900 dark:text-white">Gestión de Stock</h2>
@@ -1546,6 +1548,7 @@ export default function Stock() {
         )}
       </Modal>
 
+      {!isMobile && <>
       {restockRecommendations.length > 0 && (
         <section className="hidden rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/70 dark:bg-amber-950/30 lg:block">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -1892,6 +1895,7 @@ export default function Stock() {
         </div>
       </div>
       </>}
+      </>}
 
       {/* Add/Edit Modal */}
       {shareProduct && <Suspense fallback={<p role="status" className="sr-only">Cargando opciones para compartir…</p>}>
@@ -1915,8 +1919,8 @@ export default function Stock() {
       {deleteTarget && !isMobile && <Suspense fallback={<p role="status">Cargando confirmación…</p>}>
         <ProductDeleteConfirmation product={deleteTarget} onClose={() => setDeleteTarget(null)} onConfirm={deleteProduct} />
       </Suspense>}
-      <Modal
-        isOpen={isModalOpen && !isMobile}
+      {!isMobile && <Modal
+        isOpen={isModalOpen}
         onClose={closeProductEditor}
         title={editingProduct
           ? promotingCatalogProduct
@@ -2331,7 +2335,7 @@ export default function Stock() {
             </button>
           </div>
         </form>
-      </Modal>
+      </Modal>}
 
       <Modal
         isOpen={transfer !== null}

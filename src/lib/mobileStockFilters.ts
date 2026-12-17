@@ -34,12 +34,25 @@ export function matchesMobileStockQuery(product: Product, query: string, ownerTe
   return words.every((word) => fields.some((field) => field.includes(word)));
 }
 
+export function filterMobileStockByStatus(
+  products: Product[],
+  options: MobileStockFilterOptions,
+): Product[] {
+  if (options.status === 'all') return products;
+  return products.filter((product) => {
+    const stock = options.stockByProduct.get(product.id) ?? product.stock;
+    if (options.status === 'disponible') return stock > 0;
+    if (options.status === 'no-disponible') return stock === 0;
+    if (options.status === 'bajo') return getStockStatus(stock, product.minStock) === 'low';
+    return options.restockProductIds.has(product.id);
+  });
+}
+
 export function filterMobileStockProducts(
   products: Product[],
   options: MobileStockFilterOptions,
 ): Product[] {
-  const filtered = products.filter((product) => {
-    const stock = options.stockByProduct.get(product.id) ?? product.stock;
+  const filtered = filterMobileStockByStatus(products, options).filter((product) => {
     if (!matchesMobileStockQuery(product, options.query, options.ownerTermsByProduct.get(product.id))) return false;
     if (options.category !== 'all' && product.category !== options.category) return false;
     if (options.ownerFilter !== 'all') {
@@ -49,13 +62,10 @@ export function filterMobileStockProducts(
       if (!matchesOwner) return false;
     }
     if (options.catalogOnly && !product.showInCatalog) return false;
-    if (options.status === 'disponible' && stock <= 0) return false;
-    if (options.status === 'no-disponible' && stock !== 0) return false;
-    if (options.status === 'bajo' && getStockStatus(stock, product.minStock) !== 'low') return false;
-    if (options.status === 'reponer' && !options.restockProductIds.has(product.id)) return false;
     return true;
   });
 
+  const byName = new Intl.Collator('es', { sensitivity: 'base' });
   const withIndex = filtered.map((product, index) => ({ product, index }));
   withIndex.sort((left, right) => {
     const a = left.product;
@@ -68,7 +78,7 @@ export function filterMobileStockProducts(
       case 'price_desc': order = b.salePrice - a.salePrice; break;
       case 'price_asc': order = a.salePrice - b.salePrice; break;
       case 'recent': order = Date.parse(b.updatedAt || b.createdAt) - Date.parse(a.updatedAt || a.createdAt); break;
-      default: order = a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
+      default: order = byName.compare(a.name, b.name);
     }
     return order || left.index - right.index;
   });

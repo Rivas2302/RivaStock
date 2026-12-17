@@ -174,7 +174,8 @@ export default function MobileProductForm({
   const barcodeRef = useRef<HTMLInputElement>(null);
   const purchaseRef = useRef<HTMLInputElement>(null);
   const saleRef = useRef<HTMLInputElement>(null);
-  const initialSignature = useRef(JSON.stringify({ formData, holdingDrafts }));
+  const currentSignature = useMemo(() => JSON.stringify({ formData, holdingDrafts }), [formData, holdingDrafts]);
+  const initialSignature = useRef(currentSignature);
   const [viewport, setViewport] = useState({ height: window.visualViewport?.height ?? window.innerHeight, top: window.visualViewport?.offsetTop ?? 0 });
 
   useEffect(() => {
@@ -190,7 +191,6 @@ export default function MobileProductForm({
     };
   }, []);
 
-  const currentSignature = JSON.stringify({ formData, holdingDrafts });
   const hasChanges = currentSignature !== initialSignature.current;
   useEffect(() => registerDirtyCheck(`mobile-product:${ownerUid}`, () => hasChanges && !saving), [hasChanges, ownerUid, saving]);
   const navigationBlocker = useUnsavedProductNavigationBlocker(hasChanges && !saving);
