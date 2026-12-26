@@ -5,7 +5,6 @@ import { dispatchOutbox } from '../_shared/omniDispatch.ts';
 import { importHistoryPage } from '../_shared/omniHistory.ts';
 
 const url = Deno.env.get('SUPABASE_URL') ?? '';
-const anon = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const key = Deno.env.get('ZERNIO_API_KEY') ?? '';
 const appUrl = Deno.env.get('ZERNIO_APP_URL') || 'https://rivastock.vercel.app';
@@ -198,11 +197,11 @@ Deno.serve(async (req: Request) => {
   if (origin && origin !== appOrigin()) return response({ error: 'Origen no permitido' }, 403, null);
   if (req.method === 'OPTIONS') return response(null, 204, origin);
   if (req.method !== 'POST') return response({ error: 'Método inválido' }, 405, origin);
-  if (!db || !anon || !key || !appOrigin()) return response({ error: 'Canales sin configurar en el servidor' }, 503, origin);
+  if (!db || !appOrigin()) return response({ error: 'Servidor de canales sin configurar' }, 503, origin);
   const bearer = req.headers.get('authorization') ?? '';
   if (!bearer.startsWith('Bearer ')) return response({ error: 'Sesión requerida' }, 401, origin);
-  const userClient = createClient(url, anon, { global: { headers: { Authorization: bearer } }, auth: { persistSession: false } });
-  const { data: auth, error: authError } = await userClient.auth.getUser();
+  const { data: auth, error: authError } = await db.auth.getUser(bearer.slice(7));
+  const userClient = createClient(url, service, { global: { headers: { Authorization: bearer } }, auth: { persistSession: false, autoRefreshToken: false } });
   if (authError || !auth.user) return response({ error: 'Sesión inválida' }, 401, origin);
   const bytes = await readBytesLimited(req, 16_384);
   if (!bytes) return response({ error: 'Solicitud inválida' }, 413, origin);
@@ -215,6 +214,7 @@ Deno.serve(async (req: Request) => {
     p_action: action === 'dispatch' || action === 'reconcile' ? 'write' : action === 'attachment' ? 'read' : 'admin',
   });
   if (ownerError || !uuid(owner)) return response({ error: 'Sin permiso' }, 403, origin);
+  if (!key) return response({ error: 'Falta configurar ZERNIO_API_KEY en Supabase.' }, 503, origin);
   try {
     if (action === 'health') {
       await provider.request('/profiles?limit=1');
