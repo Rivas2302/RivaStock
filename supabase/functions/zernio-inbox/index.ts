@@ -232,6 +232,99 @@ async function syncHealth(owner: string): Promise<void> {
   }
 }
 
+// A conversation.started delivery can arrive before the account is mapped or before
+// message.received is delivered. Recover only the newest inbound message for that
+// mapped WhatsApp conversation. Never fetch another account's history.
+async function recoverWhatsAppStart(owner: string, event: {
+  accountId: string; profileId: string | null; conversationId: string | null;
+}): Promise<boolean> {
+  if (!db || !event.conversationId) return false;
+  const { data: connection, error: ce } = await db.from('omni_connections')
+    .select('id,profile_id').eq('owner_uid', owner).eq('account_id', event.accountId).eq('channel', 'whatsapp')
+    .eq('status', 'connected').maybeSingle();
+  if (ce || !connection || (event.profileId && event.profileId !== connection.profile_id)) return false;
+  const { data: conversation, error: ve } = await db.from('omni_conversations')
+    .select('id').eq('connection_id', connection.id).eq('external_id', event.conversationId).maybeSingle();
+  if (ve || !conversation) return false;
+  const { count, error: me } = await db.from('omni_messages')
+    .select('id', { count: 'exact', head: true }).eq('conversation_id', conversation.id);
+  if (me) return false;
+  if (count && count > 0) return true;
+  if (!key) return false;
+  const query = new URLSearchParams({ accountId: event.accountId, limit: '10', sortOrder: 'desc' });
+  const response = await fetch('https://zernio.com/api/v1/inbox/conversations/'
+    + encodeURIComponent(event.conversationId) + '/messages?' + query, {
+    headers: { Authorization: 'Bearer ' + key, Accept: 'application/json' },
+    redirect: 'error', signal: AbortSignal.timeout(4000),
+  });
+  if (!response.ok || !response.body) return false;
+  const reader = response.body.getReader(), chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > 512 * 1024) { await reader.cancel(); return false; }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+  const page = record(JSON.parse(new TextDecoder().decode(bytes)));
+  if (!Array.isArray(page?.messages)) return false;
+  for (const item of page.messages) {
+    const m = record(item);
+    if (!m || m.accountId !== event.accountId || m.conversationId !== event.conversationId
+      || m.platform !== 'whatsapp' || m.direction !== 'incoming' || m.isDeleted === true
+      || typeof m.id !== 'string' || !m.id.length || m.id.length > 200
+      || typeof m.createdAt !== 'string' || !Number.isFinite(Date.parse(m.createdAt))) continue;
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',
+      new TextEncoder().encode(JSON.stringify([event.accountId, event.conversationId, m.id]))));
+    const id = 'history_' + Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
+    const attachments = Array.isArray(m.attachments) ? m.attachments.slice(0, 20).map((a, index) => {
+      const type = record(a)?.type;
+      return { index, type: typeof type === 'string' && ['image','video','file','audio','sticker','share'].includes(type) ? type : 'other' };
+    }) : [];
+    const { data, error } = await db.rpc('omni_ingest', { p_event: {
+      id, type: 'message.received', createdAt: m.createdAt, accountId: event.accountId,
+      profileId: connection.profile_id, channel: 'whatsapp', conversationId: event.conversationId,
+      messageId: m.id, direction: 'incoming', text: typeof m.message === 'string' ? m.message.slice(0, 8000) : null,
+      senderName: typeof m.senderName === 'string' ? m.senderName.slice(0, 160) : null,
+      attachments, standby: false, test: false, historical: true,
+    } });
+    return !error && data !== 'unrouted';
+  }
+  // The provider may not yet have stored the first message. Its normal
+  // message.received webhook will still be processed independently.
+  return true;
+}
+
+async function recoverEmptyWhatsApp(owner: string): Promise<boolean> {
+  if (!db) return false;
+  const { data: connections, error: ce } = await db.from('omni_connections')
+    .select('id,account_id,profile_id').eq('owner_uid', owner).eq('channel', 'whatsapp').eq('status', 'connected');
+  if (ce) return false;
+  if (!connections?.length) return true;
+  const { data: conversations, error: ve } = await db.from('omni_conversations')
+    .select('connection_id,external_id').eq('owner_uid', owner)
+    .in('connection_id', connections.map(c => c.id)).order('last_at', { ascending: false }).limit(10);
+  if (ve) return false;
+  let complete = true;
+  for (const conversation of conversations ?? []) {
+    const connection = connections.find(c => c.id === conversation.connection_id);
+    if (!connection || !providerId(connection.account_id) || !providerId(connection.profile_id)
+      || typeof conversation.external_id !== 'string' || !conversation.external_id.length
+      || conversation.external_id.length > 200) continue;
+    try {
+      if (!await recoverWhatsAppStart(owner, { accountId: connection.account_id,
+        profileId: connection.profile_id, conversationId: conversation.external_id })) complete = false;
+    } catch { complete = false; }
+  }
+  return complete;
+}
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get('origin');
   if (origin && origin !== appOrigin()) return response({ error: 'Origen no permitido' }, 403, null);
@@ -293,7 +386,8 @@ Deno.serve(async (req: Request) => {
       const recovered = await syncProfileWhatsApp(owner);
       const result = await syncAttempts(owner, auth.user.id);
       await syncHealth(owner);
-      return response({ ok: true, ...result, recovered }, 200, origin);
+      const whatsappRecoveryComplete = await recoverEmptyWhatsApp(owner);
+      return response({ ok: true, ...result, recovered, whatsappRecoveryComplete }, 200, origin);
     }
     if (action === 'history') {
       if (body.confirm !== true || !uuid(body.id)) return response({ error: 'Confirmación requerida' },400,origin);
