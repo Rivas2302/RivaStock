@@ -170,6 +170,46 @@ async function syncAttempts(owner: string, actor: string): Promise<{pending:numb
   return {pending,failed};
 }
 
+// Recover a WhatsApp account that was connected in Zernio directly to this
+// business profile, for example after an interrupted hosted signup.
+async function syncProfileWhatsApp(owner: string): Promise<number> {
+  if (!db) throw new Error('config');
+  const { data: profile, error: pe } = await db.from('omni_profiles').select('profile_id')
+    .eq('owner_uid',owner).maybeSingle();
+  if (pe) throw new Error('db');
+  const profileId = providerId(profile?.profile_id);
+  if (!profileId) return 0;
+  let cursor: string | null = null, recovered = 0;
+  const seen = new Set<string>();
+  for (let page = 0; page < 10; page++) {
+    const query = new URLSearchParams({ profileId, platform:'whatsapp', limit:'100' });
+    if (cursor) query.set('cursor',cursor);
+    const result = await provider.request('/accounts?' + query.toString());
+    if (!Array.isArray(result.data)) throw new Error('accounts schema');
+    for (const raw of result.data) {
+      const account = record(raw), accountId = providerId(account?.id);
+      if (!account || !accountId || account.profileId !== profileId || account.platform !== 'whatsapp'
+        || account.status !== 'connected' || account.isActive === false) continue;
+      const { data: inserted, error: ie } = await db.from('omni_connections').upsert({
+        owner_uid:owner, profile_id:profileId, account_id:accountId, channel:'whatsapp',
+        label:String(account.displayName ?? account.username ?? '').slice(0,160),
+        status:'connected', updated_at:new Date().toISOString(),
+      }, {onConflict:'account_id',ignoreDuplicates:true}).select('id');
+      if (ie) throw new Error('db');
+      const { data: local, error: le } = await db.from('omni_connections')
+        .select('owner_uid,profile_id,channel').eq('account_id',accountId).single();
+      if (le || !local || local.owner_uid !== owner || local.profile_id !== profileId || local.channel !== 'whatsapp')
+        throw new Error('account conflict');
+      recovered += inserted?.length ?? 0;
+    }
+    const next = record(result.pagination)?.nextCursor;
+    if (typeof next !== 'string' || !next) return recovered;
+    if (next.length > 1500 || seen.has(next)) throw new Error('pagination');
+    seen.add(next); cursor = next;
+  }
+  throw new Error('pagination limit');
+}
+
 async function syncHealth(owner: string): Promise<void> {
   if (!db) throw new Error('config');
   const {data: rows,error} = await db.from('omni_connections').select('id,account_id,profile_id,channel,status')
@@ -181,8 +221,8 @@ async function syncHealth(owner: string): Promise<void> {
     let status = 'reconnect';
     try {
       const account = await provider.request(`/accounts/${id}`);
-      if (account.id !== id || account.profileId !== row.profile_id || account.platform !== row.channel) throw new Error('account mismatch');
-      if (account.status === 'connected' && account.isActive !== false) status = 'connected';
+      if (account.id === id && account.profileId === row.profile_id && account.platform === row.channel
+        && account.status === 'connected' && account.isActive !== false) status = 'connected';
     } catch (error) {
       if (!(error instanceof ZernioError) || error.status !== 404) throw error;
     }
@@ -250,9 +290,10 @@ Deno.serve(async (req: Request) => {
       return response({ authUrl }, 200, origin);
     }
     if (action === 'sync') {
+      const recovered = await syncProfileWhatsApp(owner);
       const result = await syncAttempts(owner, auth.user.id);
       await syncHealth(owner);
-      return response({ ok: true, ...result }, 200, origin);
+      return response({ ok: true, ...result, recovered }, 200, origin);
     }
     if (action === 'history') {
       if (body.confirm !== true || !uuid(body.id)) return response({ error: 'Confirmación requerida' },400,origin);
