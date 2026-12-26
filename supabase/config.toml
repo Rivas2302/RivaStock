@@ -17,3 +17,16 @@ verify_jwt = true
 
 [functions.ai-tools]
 verify_jwt = false
+
+# Webhook and worker endpoints authenticate their requests in the function.
+[functions.zernio-webhook]
+verify_jwt = false
+
+[functions.omni-worker]
+verify_jwt = false
+
+[functions.zernio-dispatch]
+verify_jwt = false
+
+[functions.zernio-inbox]
+verify_jwt = true

@@ -1,8 +1,8 @@
-import { ChevronRight, ContactRound, Moon, Palette, Tags, Users, Wrench, DollarSign, AlertTriangle, UserRound, Smartphone } from 'lucide-react';
+import { ChevronRight, ContactRound, Moon, Palette, Tags, Users, Wrench, DollarSign, AlertTriangle, UserRound, Smartphone, Globe } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-export type MobileSettingsScreen = 'business' | 'profile' | 'categories' | 'prices' | 'owners' | 'team' | 'maintenance' | 'appearance' | 'danger';
-type SettingsTab = 'general' | 'categories' | 'owners' | 'prices' | 'maintenance' | 'equipo';
+export type MobileSettingsScreen = 'business' | 'profile' | 'categories' | 'prices' | 'owners' | 'team' | 'maintenance' | 'appearance' | 'danger' | 'channels';
+type SettingsTab = 'general' | 'categories' | 'owners' | 'prices' | 'maintenance' | 'equipo' | 'channels';
 
 interface MobileSettingsMenuProps {
   businessName: string;
@@ -31,6 +31,7 @@ export default function MobileSettingsMenu({ businessName, planName, darkMode, o
     <MenuSection title="Equipo y datos">
       <MenuRow label="Mi perfil" icon={<UserRound size={18} />} onClick={() => onOpen('general', 'profile')} />
       <MenuRow label="Titulares del inventario" icon={<ContactRound size={18} />} onClick={() => onOpen('owners', 'owners')} />
+      {isOwner && <MenuRow label="Canales" icon={<Globe size={18} />} onClick={() => onOpen('channels', 'channels')} />}
       {isOwner && <MenuRow label="Equipo" icon={<Users size={18} />} onClick={() => onOpen('equipo', 'team')} />}
       <MenuRow label="Mantenimiento" icon={<Wrench size={18} />} onClick={() => onOpen('maintenance', 'maintenance')} />
     </MenuSection>

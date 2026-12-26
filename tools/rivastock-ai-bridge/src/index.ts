@@ -6,6 +6,7 @@ import * as lockfile from 'proper-lockfile';
 import { BridgeClient } from './client.ts';
 import { configureModelCache } from './knowledge/embed.ts';
 import { KnowledgeClient } from './knowledge/client.ts';
+import { runOmnichannelLoop } from './omnichannel/loop.ts';
 import { runKnowledgeLoop } from './knowledge/loop.ts';
 import { runKnowledgeCentralLoop } from './central/loop.ts';
 import { runKnowledgeOnDemandLoop } from './central/on-demand.ts';
@@ -584,6 +585,16 @@ async function runWithInstanceLock(): Promise<void> {
         log: (message) => process.stderr.write('[AI Bridge] ' + message + '\n'),
         waitForWork: (timeoutMs) => monitor.waitForAny(['central_requests'], () => stopping, timeoutMs),
         onQueueDrained: () => monitor.markDrained('central_requests'),
+      }));
+    }
+    if (config.knowledgeEnabled && config.workerId && config.knowledgeEndpoint) {
+      loops.push(runOmnichannelLoop({
+        endpoint: config.knowledgeEndpoint.replace(/\/knowledge$/, '/omni-worker'),
+        token: config.token,
+        workerId: config.workerId,
+        isStopping: () => stopping,
+        canProcess: () => !activeController && !supervisorController && activeChatControllers.size === 0,
+        log: (message) => process.stderr.write('[AI Bridge] ' + message + '\n'),
       }));
     }
     if (config.fbSupervisorEnabled && config.workerId && supervisorClient) {

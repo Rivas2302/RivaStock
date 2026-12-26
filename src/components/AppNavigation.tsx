@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowDownCircle, BarChart3, Building2, Calculator, ClipboardList, FileText, Globe, History, Tag,
-  Images, LayoutDashboard, LogOut, Package, ScanLine, Settings, ShoppingCart,
+  Images, LayoutDashboard, LogOut, MessagesSquare, Package, ScanLine, Settings, ShoppingCart,
   Truck, Users, Wallet, Search, X, Wrench,
 } from 'lucide-react';
 import type { ModuleKey, PermissionMatrix } from '../types';
@@ -38,6 +38,7 @@ const NAV_ITEMS: NavItem[] = [
   { name: 'Compras a proveedores', path: '/compras', icon: Truck, module: 'proveedores', businessModule: 'supplierOrders' },
   { name: 'Ingresos de mercadería', path: '/ingresos', icon: ArrowDownCircle, module: 'ingresos', businessModule: 'intake' },
   { name: 'Flujo de Caja', path: '/caja', icon: Wallet, module: 'caja', businessModule: 'cash' },
+  { name: 'Bandeja omnicanal', path: '/omnichannel', icon: MessagesSquare, module: 'pedidos', businessModule: 'orders' },
   { name: 'Pedidos', path: '/pedidos', icon: ClipboardList, module: 'pedidos', businessModule: 'orders' },
   { name: 'Calculadora', path: '/calculadora', icon: Calculator, module: null, businessModule: 'calculator' },
   { name: 'Trazabilidad', path: '/trazabilidad', icon: History, module: 'config', businessModule: 'traceability' },

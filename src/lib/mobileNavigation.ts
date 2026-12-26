@@ -32,7 +32,7 @@ export function isAdvancedToolPath(pathname: string): boolean {
 const ADVANCED_TOOLS_NAVIGATION_GROUP = { label: 'Más herramientas', paths: ['/herramientas-avanzadas'] } as const;
 
 export const NAVIGATION_GROUPS = [
-  { label: 'Vender', paths: ['/ventas', '/presupuestos', '/pedidos', '/consulta-rapida'] },
+  { label: 'Vender', paths: ['/ventas', '/presupuestos', '/pedidos', '/omnichannel', '/consulta-rapida'] },
   { label: 'Productos', paths: ['/stock', '/catalogo-online', '/ingresos', '/fotos'] },
   { label: 'Clientes y proveedores', paths: ['/clientes', '/proveedores', '/revendedores', '/compras'] },
   { label: 'Dinero', paths: ['/caja', '/reportes', '/calculadora'] },

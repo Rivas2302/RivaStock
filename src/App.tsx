@@ -19,6 +19,7 @@ const Stock = lazyWithRetry('src/pages/Stock.tsx', () => import('./pages/Stock')
 const Sales = lazyWithRetry('src/pages/Sales.tsx', () => import('./pages/Sales'));
 const Intake = lazyWithRetry('src/pages/Intake.tsx', () => import('./pages/Intake'));
 const CashFlow = lazyWithRetry('src/pages/CashFlow.tsx', () => import('./pages/CashFlow'));
+const OmnichannelInbox = lazyWithRetry('src/pages/OmnichannelInbox.tsx', () => import('./pages/OmnichannelInbox'));
 const Orders = lazyWithRetry('src/pages/Orders.tsx', () => import('./pages/Orders'));
 const Calculator = lazyWithRetry('src/pages/Calculator.tsx', () => import('./pages/Calculator'));
 const Settings = lazyWithRetry('src/pages/Settings.tsx', () => import('./pages/Settings'));
@@ -145,6 +146,7 @@ function AppRoutes() {
           <Route path="compras" element={withSuspense(<RequireBusinessModule module="supplierOrders"><RequirePermission module="proveedores"><SupplierOrders /></RequirePermission></RequireBusinessModule>)} />
           <Route path="ingresos" element={withSuspense(<RequireBusinessModule module="intake"><RequirePermission module="ingresos"><Intake /></RequirePermission></RequireBusinessModule>)} />
           <Route path="caja" element={withSuspense(<RequireBusinessModule module="cash"><RequirePermission module="caja"><CashFlow /></RequirePermission></RequireBusinessModule>)} />
+          <Route path="omnichannel" element={withSuspense(<RequireBusinessModule module="orders"><RequirePermission module="pedidos"><OmnichannelInbox /></RequirePermission></RequireBusinessModule>)} />
           <Route path="pedidos" element={withSuspense(<RequireBusinessModule module="orders"><RequirePermission module="pedidos"><Orders /></RequirePermission></RequireBusinessModule>)} />
           <Route path="pedidos/:codigo" element={withSuspense(<RequireBusinessModule module="orders"><RequirePermission module="pedidos"><Orders /></RequirePermission></RequireBusinessModule>)} />
           <Route path="calculadora" element={withSuspense(<RequireBusinessModule module="calculator"><Calculator /></RequireBusinessModule>)} />

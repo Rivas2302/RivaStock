@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import { useBusinessPlan } from '../hooks/useBusinessPlan';
@@ -16,7 +16,7 @@ import {
 } from '../types';
 import { formatCurrency, cn } from '../lib/utils';
 import { changeAccountPassword, saveAccountProfile, validateDisplayName } from '../lib/accountProfile';
-import { Settings as SettingsIcon, Plus, Trash2, Palette, Tags, DollarSign, Moon, Sun, Copy, ExternalLink, Wrench, AlertTriangle, CheckCircle2, Users, ContactRound, Smartphone } from 'lucide-react';
+import { Settings as SettingsIcon, Plus, Trash2, Palette, Tags, DollarSign, Moon, Sun, Copy, ExternalLink, Wrench, AlertTriangle, CheckCircle2, Users, ContactRound, Smartphone, Globe } from 'lucide-react';
 import Modal from '../components/Modal';
 import { diagnoseDuplicates, type DiagnosticReport } from '../lib/duplicateDiagnostics';
 import { motion, AnimatePresence } from 'motion/react';
@@ -24,9 +24,11 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import MobileSettingsMenu, { type MobileSettingsScreen } from '../components/settings/MobileSettingsMenu';
 import { usePWAInstall } from '../components/PWAInstallProvider';
 
-type Tab = 'general' | 'categories' | 'owners' | 'prices' | 'maintenance' | 'equipo';
+const ChannelsPanel = lazy(() => import('../components/omnichannel/ChannelsPanel'));
 
-const TABS: ReadonlyArray<Tab> = ['general', 'categories', 'owners', 'prices', 'maintenance', 'equipo'];
+type Tab = 'general' | 'categories' | 'owners' | 'prices' | 'maintenance' | 'equipo' | 'channels';
+
+const TABS: ReadonlyArray<Tab> = ['general', 'categories', 'owners', 'prices', 'maintenance', 'equipo', 'channels'];
 
 function isTab(value: string): value is Tab {
   return (TABS as ReadonlyArray<string>).includes(value);
@@ -40,6 +42,7 @@ function mobileSettingsScreenTitle(screen: MobileSettingsScreen): string {
     prices: 'Rangos de precio',
     owners: 'Titulares del inventario',
     team: 'Equipo',
+    channels: 'Canales',
     maintenance: 'Mantenimiento',
     appearance: 'Apariencia',
     danger: 'Zona de peligro',
@@ -48,7 +51,7 @@ function mobileSettingsScreenTitle(screen: MobileSettingsScreen): string {
 }
 
 function isMobileSettingsScreen(value: unknown): value is MobileSettingsScreen {
-  return ['business', 'profile', 'categories', 'prices', 'owners', 'team', 'maintenance', 'appearance', 'danger'].includes(String(value));
+  return ['business', 'profile', 'categories', 'prices', 'owners', 'team', 'maintenance', 'appearance', 'danger', 'channels'].includes(String(value));
 }
 
 export default function Settings() {
@@ -70,8 +73,9 @@ export default function Settings() {
   useEffect(() => {
     if (!isMobile) return;
     const screen = (location.state as { mobileSettingsScreen?: unknown } | null)?.mobileSettingsScreen;
-    setMobileSubscreen(isMobileSettingsScreen(screen) ? screen : null);
-  }, [isMobile, location.key, location.state]);
+    const requestedTab = new URLSearchParams(location.search).get('tab');
+    setMobileSubscreen(isMobileSettingsScreen(screen) ? screen : requestedTab === 'channels' && isOwner ? 'channels' : null);
+  }, [isMobile, location.key, location.state, location.search, isOwner]);
 
   const [loading, setLoading] = useState(true);
   
@@ -337,6 +341,7 @@ export default function Settings() {
     { id: 'owners', label: 'Titulares', icon: ContactRound },
     { id: 'prices', label: 'Rangos de Precio', icon: DollarSign },
     { id: 'maintenance', label: 'Mantenimiento', icon: Wrench },
+    ...(isOwner ? [{ id: 'channels' as Tab, label: 'Canales', icon: Globe }] : []),
     ...(isOwner ? [{ id: 'equipo' as Tab, label: 'Equipo', icon: Users }] : []),
   ];
 
@@ -405,6 +410,7 @@ export default function Settings() {
               )}
             </AnimatePresence>
             <AnimatePresence mode="wait">
+              {activeTab === 'channels' && isOwner && <Suspense fallback={<p>Cargando canales…</p>}><ChannelsPanel /></Suspense>}
               {activeTab === 'general' && (
                 <motion.div
                   key="general"
