@@ -574,6 +574,7 @@ export default function OmnichannelInbox() {
             {canWrite && <button className={btn} onClick={() => { setDraft(suggestion.answer || ''); requestKey.current = null; }}>Usar borrador</button>}
           </div>}
           {suggestion && ['pending','processing'].includes(suggestion.status) && <p className="my-3 text-sm omni-muted">Sugerencia pendiente del AI Bridge.</p>}
+          {suggestion?.status === 'failed' && suggestion.version === current?.version && <p role="status" className="my-3 text-sm omni-muted">La IA no pudo preparar una respuesta con la información disponible. Podés responder manualmente o esperar un mensaje nuevo.</p>}
           {outbox.filter(o => !['accepted','cancelled'].includes(o.status)).map(o => <div key={o.id} className="omni-warning">
             Salida · {o.status === 'uncertain' ? 'Resultado incierto. Verificá en el canal antes de volver a enviar.' : o.status}
             {canWrite && o.status === 'uncertain' && <button className={`${btn} ml-2`} disabled={busy} onClick={() => void act(async () => {
