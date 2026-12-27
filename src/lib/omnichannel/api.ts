@@ -3,7 +3,7 @@ import { supabase } from '../supabase';
 export type Channel = 'whatsapp' | 'instagram' | 'facebook';
 export const channelNames: Record<Channel,string> = { whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Messenger' };
 export interface Conversation {
-  id: string; contact_name: string; channel: Channel; control: 'human' | 'suggest'; assigned_uid: string | null;
+  id: string; contact_name: string; contact_phone?: string | null; channel: Channel; control: 'human' | 'suggest'; assigned_uid: string | null;
   version: number; unread: number; last_at: string; last_message: string | null;
 }
 export interface Message {
@@ -42,4 +42,10 @@ export async function loadImage(messageId: string, index: number): Promise<strin
   const data = await channelAction<Blob>('attachment', { id: messageId, index });
   if (!(data instanceof Blob) || !data.type.startsWith('image/')) throw new Error('Imagen no disponible.');
   return URL.createObjectURL(data);
+}
+
+export function contactLabel(contact: Pick<Conversation, 'contact_name' | 'contact_phone' | 'channel'>): string {
+  const name = contact.contact_name?.trim();
+  return (name && name.toLowerCase() !== 'contacto' ? name : '') ||
+    (contact.channel === 'whatsapp' ? contact.contact_phone : '') || 'Contacto sin nombre';
 }

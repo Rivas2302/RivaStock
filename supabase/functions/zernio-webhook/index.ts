@@ -1,3 +1,4 @@
+import { contactIdentity } from '../_shared/contact-identity.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { normalizeZernioV2, readBytesLimited, record, verifyStandardWebhook, isChannel } from '../_shared/omnichannel.ts';
 
@@ -42,7 +43,10 @@ function normalizeZernioV1(event: Record<string, unknown>) {
   }) : [];
   return { id, type, createdAt, accountId, profileId: str(account.profileId), channel, conversationId,
     messageId, direction, text: typeof message?.text === 'string' ? message.text.slice(0,8000) : null,
-    senderName: str(sender?.name,160) ?? str(sender?.username,160), attachments,
+    ...contactIdentity(channel, conversation, direction === 'incoming' ? {
+      name: sender?.name ?? message?.senderName, username: sender?.username,
+      phone: sender?.phone ?? message?.senderPhone, phoneNumber: sender?.phoneNumber,
+    } : null), attachments,
     standby: metadata?.standby === true, test: false };
 }
 
@@ -106,7 +110,7 @@ async function recoverWhatsAppStart(event: {
       id, type: 'message.received', createdAt: m.createdAt, accountId: event.accountId,
       profileId: connection.profile_id, channel: 'whatsapp', conversationId: event.conversationId,
       messageId: m.id, direction: 'incoming', text: typeof m.message === 'string' ? m.message.slice(0, 8000) : null,
-      senderName: typeof m.senderName === 'string' ? m.senderName.slice(0, 160) : null,
+      ...contactIdentity('whatsapp', m, { name: m.senderName, phone: m.senderPhone }),
       attachments, standby: false, test: false, historical: true,
     } });
     return !error && data !== 'unrouted';

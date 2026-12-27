@@ -7,7 +7,7 @@ import { useAuth } from '../AuthContext';
 import { supabase } from '../lib/supabase';
 import CrmProposal from '../components/omnichannel/CrmProposal';
 import {
-  channelAction, channelNames, loadImage, operate, rpc,
+  channelAction, channelNames, contactLabel, loadImage, operate, rpc,
   type Channel, type Conversation, type Message, type Outbox, type Suggestion,
 } from '../lib/omnichannel/api';
 
@@ -125,7 +125,7 @@ export default function OmnichannelInbox() {
         .order('created_at',{ascending:false}).limit(1).maybeSingle(),
       supabase.from('omni_outbox').select('id,status,body,available_at,error_code').eq('conversation_id',selected)
         .order('created_at',{ascending:false}).limit(10),
-      supabase.from('omni_conversations').select('id,contact_name,control,assigned_uid,version,unread,last_at')
+      supabase.from('omni_conversations').select('id,contact_name,contact_phone,control,assigned_uid,version,unread,last_at')
         .eq('id',selected).maybeSingle(),
     ]);
     if (m.error) throw new Error('No se pudo cargar la conversación.');
@@ -200,6 +200,10 @@ export default function OmnichannelInbox() {
         <span className={'omni-live omni-live-' + liveStatus} role="status">
           <i/>{liveStatus === 'live' ? 'En vivo' : liveStatus === 'connecting' ? 'Conectando' : 'Sincronización periódica'}
         </span>
+        {isOwner && <button className="omni-button" disabled={busy} onClick={() => void act(async () => {
+          await channelAction('contacts');
+          setNotice('Contactos de WhatsApp actualizados.');
+        })}>Actualizar contactos</button>}
         {isOwner && <Link className="omni-button" to="/config?tab=channels"><Settings2 size={16}/> <span>Configurar canales</span></Link>}
       </div>
     </header>
@@ -229,12 +233,12 @@ export default function OmnichannelInbox() {
             {!loading && !items.length && <p className="omni-empty-small">No hay conversaciones para mostrar.</p>}
             {items.map(c => <button key={c.id} type="button" onClick={() => open(c.id)}
               className={'omni-conversation' + (selected === c.id ? ' is-selected' : '')} aria-pressed={selected === c.id}>
-              <Avatar name={c.contact_name || 'Contacto'} channel={c.channel}/>
+              <Avatar name={contactLabel(c)} channel={c.channel}/>
               <span className="omni-conversation-text">
-                <span className="omni-conversation-top"><strong>{c.contact_name || 'Contacto'}</strong><time>{listTime(c.last_at)}</time></span>
+                <span className="omni-conversation-top"><strong>{contactLabel(c)}</strong><time>{listTime(c.last_at)}</time></span>
                 <span className="omni-conversation-bottom"><span>{c.last_message || 'Mensaje sin texto'}</span>
                   {c.unread > 0 && <b aria-label={c.unread + ' sin leer'}>{c.unread}</b>}</span>
-                <small>{channelNames[c.channel]}</small>
+                <small>{channelNames[c.channel]}{c.channel === 'whatsapp' && c.contact_phone && contactLabel(c) !== c.contact_phone ? ` · ${c.contact_phone}` : ''}</small>
               </span>
             </button>)}
           </div>
@@ -249,9 +253,9 @@ export default function OmnichannelInbox() {
             <header className="omni-thread-header">
               <button type="button" className="omni-icon-button omni-back" aria-label="Volver a conversaciones"
                 onClick={() => { setSelected(null); setDetailsOpen(false); }}><ArrowLeft size={19}/></button>
-              {current && <Avatar name={current.contact_name || 'Contacto'} channel={current.channel}/>}
-              <div className="omni-thread-title"><h2>{current?.contact_name || 'Conversación'}</h2>
-                <p>{current ? channelNames[current.channel] : 'Canal'} <span>·</span> {current?.control === 'suggest' ? 'Con sugerencias' : 'Control humano'}</p></div>
+              {current && <Avatar name={contactLabel(current)} channel={current.channel}/>}
+              <div className="omni-thread-title"><h2>{current ? contactLabel(current) : 'Conversación'}</h2>
+                <p>{current ? channelNames[current.channel] : 'Canal'}{current?.channel === 'whatsapp' && current.contact_phone && contactLabel(current) !== current.contact_phone ? ` · ${current.contact_phone}` : ''} <span>·</span> {current?.control === 'suggest' ? 'Con sugerencias' : 'Control humano'}</p></div>
               <button type="button" className="omni-icon-button" aria-label={detailsOpen ? 'Cerrar detalles del contacto' : 'Abrir detalles del contacto'}
                 aria-expanded={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)}>
                 {detailsOpen ? <PanelRightClose size={19}/> : <PanelRightOpen size={19}/>}
@@ -326,8 +330,8 @@ export default function OmnichannelInbox() {
             <div className="omni-details-heading"><h2>Detalles del contacto</h2>
               <button type="button" className="omni-icon-button" aria-label="Cerrar detalles" onClick={() => setDetailsOpen(false)}><PanelRightClose size={17}/></button>
             </div>
-            {current && <div className="omni-contact-card"><Avatar name={current.contact_name || 'Contacto'} channel={current.channel}/>
-              <div><strong>{current.contact_name || 'Contacto'}</strong><p>{channelNames[current.channel]}</p></div></div>}
+            {current && <div className="omni-contact-card"><Avatar name={contactLabel(current)} channel={current.channel}/>
+              <div><strong>{contactLabel(current)}</strong><p>{channelNames[current.channel]}{current.channel === 'whatsapp' && current.contact_phone && contactLabel(current) !== current.contact_phone ? ` · ${current.contact_phone}` : ''}</p></div></div>}
             {canWrite && <section className="omni-detail-section"><h3>Gestión</h3>
               <button className="omni-button" disabled={busy} onClick={() => void act(async () => {
                 await operate('control',selected,{control:current?.control === 'suggest' ? 'human' : 'suggest'});

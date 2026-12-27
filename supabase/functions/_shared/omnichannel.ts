@@ -1,3 +1,5 @@
+import { contactIdentity } from './contact-identity.ts';
+
 export type Channel = 'whatsapp' | 'instagram' | 'facebook';
 export type MessageStatus = 'received' | 'sent' | 'delivered' | 'read' | 'failed' | 'deleted';
 export interface Attachment {
@@ -16,6 +18,7 @@ export interface NormalizedEvent {
   direction: 'incoming' | 'outgoing' | null;
   text: string | null;
   senderName: string | null;
+  contactPhone?: string | null;
   attachments: Attachment[];
   standby: boolean;
   test: boolean;
@@ -58,7 +61,7 @@ export function normalizeZernioV2(input: unknown): NormalizedEvent | null {
   const text = typeof obj.message === 'string' ? obj.message.slice(0, 8000) : null;
   return {
     id, type, createdAt, accountId, profileId: str(obj.profileId), channel, conversationId, messageId,
-    direction, text, senderName: str(obj.senderName, 160), attachments,
+    direction, text, ...contactIdentity(channel, obj, direction === 'incoming' ? { name: obj.senderName, phone: obj.senderPhone } : null), attachments,
     standby: metadata?.standby === true, test: e.test === true,
   };
 }

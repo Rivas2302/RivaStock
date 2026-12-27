@@ -42,7 +42,7 @@ beforeAll(async () => {
     INSERT INTO products VALUES ('${P}','${A}','Pava','Cocina','Pava eléctrica',12000,3,true,false,null);
     INSERT INTO catalog_config VALUES ('${A}',true,true,true);
   `);
-  for (const name of ['20261226200211_omnichannel_zernio.sql','20261226200230_omni_crm_proposals.sql']) {
+  for (const name of ['20261226200211_omnichannel_zernio.sql','20261226200230_omni_crm_proposals.sql','20261227195744_omni_contact_identity.sql']) {
     const sql = migration(name);
     try { await db.exec(sql); } catch (err) {
       const e = err as Error & { position?: string; internalQuery?: string; where?: string };
@@ -191,5 +191,29 @@ describe('omnichannel durable inbox', () => {
     expect(await scalar<boolean>("SELECT has_function_privilege('authenticated','omni_ingest(jsonb)','EXECUTE') v")).toBe(false);
     expect(await scalar<boolean>("SELECT has_function_privilege('authenticated','omni_outbox_claim(uuid,uuid)','EXECUTE') v")).toBe(false);
     expect(await scalar<boolean>("SELECT has_function_privilege('anon','omni_crm_confirm(uuid)','EXECUTE') v")).toBe(false);
+  });
+});
+
+describe('identidad de WhatsApp', () => {
+  it('actualiza nombre y teléfono de una conversación existente sin cruzar negocios', async () => {
+    await ingest(event('first'));
+    await ingest(event('other',{accountId:'acc_b',profileId:'prof_b'}));
+    const connection = await scalar<string>("SELECT id v FROM omni_connections WHERE account_id='acc_a'");
+    await db.query('SELECT omni_update_contact_identities($1,$2,$3::jsonb)',[
+      A,connection,JSON.stringify([{id:'thread',senderName:'Ana',contactPhone:'+5492302555010'}]),
+    ]);
+    expect(await scalar<string>("SELECT contact_name v FROM omni_conversations WHERE owner_uid=$1",[A])).toBe('Ana');
+    expect(await scalar<string>("SELECT contact_phone v FROM omni_conversations WHERE owner_uid=$1",[A])).toBe('+5492302555010');
+    expect(await scalar<null>("SELECT contact_phone v FROM omni_conversations WHERE owner_uid=$1",[B])).toBeNull();
+    await asUser(A);
+    expect(await scalar<number>("SELECT count(*)::int v FROM omni_conversation_list(null,null,'2302555010',0)")).toBe(1);
+  });
+  it('actualiza datos entrantes y conserva el nombre ante mensajes salientes', async () => {
+    await ingest(event('first',{senderName:'Ana',contactPhone:'+5492302555010'}));
+    await ingest(event('out',{type:'message.sent',direction:'outgoing',messageId:'out',senderName:'Negocio'}));
+    expect(await scalar<string>("SELECT contact_name v FROM omni_conversations WHERE owner_uid=$1",[A])).toBe('Ana');
+    await ingest(event('second',{messageId:'second',senderName:'Ana López',contactPhone:'invalid'}));
+    expect(await scalar<string>("SELECT contact_name v FROM omni_conversations WHERE owner_uid=$1",[A])).toBe('Ana López');
+    expect(await scalar<string>("SELECT contact_phone v FROM omni_conversations WHERE owner_uid=$1",[A])).toBe('+5492302555010');
   });
 });

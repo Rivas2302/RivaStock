@@ -1,3 +1,4 @@
+import { contactIdentity } from '../_shared/contact-identity.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { isChannel, record, readBytesLimited } from '../_shared/omnichannel.ts';
 import { providerId, ZernioError, ZernioV2 } from '../_shared/zernio.ts';
@@ -257,6 +258,47 @@ async function zernioInboxPage(path: string): Promise<Record<string, unknown> | 
   return record(JSON.parse(new TextDecoder().decode(bytes)));
 }
 
+// Refresh display identities for existing WhatsApp conversations on an explicit
+// admin sync. Only write to conversations belonging to the verified account.
+async function syncWhatsAppContactIdentities(owner: string): Promise<boolean> {
+  if (!db) return false;
+  const { data: connections, error } = await db.from('omni_connections')
+    .select('id,account_id,profile_id').eq('owner_uid', owner).eq('channel', 'whatsapp').eq('status', 'connected');
+  if (error) return false;
+  for (const connection of connections ?? []) {
+    const account = providerId(connection.account_id), profile = providerId(connection.profile_id);
+    if (!account || !profile) return false;
+    let cursor: string | null = null;
+    const seen = new Set<string>();
+    for (let page = 0; page < 10; page++) {
+      const query = new URLSearchParams({ accountId: account, limit: '100' });
+      if (cursor) query.set('cursor', cursor);
+      const result = await zernioInboxPage('/conversations?' + query);
+      if (!Array.isArray(result?.data)) return false;
+      const contacts = [];
+      for (const raw of result.data.slice(0, 100)) {
+        const conversation = record(raw), id = providerId(conversation?.id);
+        if (!conversation || !id || conversation.accountId !== account || conversation.platform !== 'whatsapp'
+          || (conversation.profileId && conversation.profileId !== profile)) continue;
+        const identity = contactIdentity('whatsapp', conversation);
+        if (identity.senderName || identity.contactPhone) contacts.push({ id, ...identity });
+      }
+      if (contacts.length) {
+        const { error: updateError } = await db.rpc('omni_update_contact_identities', {
+          p_owner: owner, p_connection: connection.id, p_contacts: contacts,
+        });
+        if (updateError) return false;
+      }
+      const next = record(result.pagination)?.nextCursor;
+      if (typeof next !== 'string' || !next) { cursor = null; break; }
+      if (next.length > 1500 || seen.has(next)) return false;
+      seen.add(next); cursor = next;
+    }
+    if (cursor) return false;
+  }
+  return true;
+}
+
 // On an explicit sync, recover at most the latest message of the sole connected
 // WhatsApp account. Skip ambiguous accounts and never import a history window.
 async function syncLatestWhatsApp(owner: string): Promise<boolean> {
@@ -320,7 +362,7 @@ Deno.serve(async (req: Request) => {
   try { body = record(JSON.parse(new TextDecoder().decode(bytes))); } catch { body = null; }
   if (!body) return response({ error: 'Solicitud inválida' }, 400, origin);
   const action = body.action;
-  if (!['health','connect','sync','disconnect','dispatch','attachment','reconcile','history'].includes(String(action))) return response({ error: 'Acción inválida' }, 400, origin);
+  if (!['health','connect','sync','disconnect','dispatch','attachment','reconcile','history','contacts'].includes(String(action))) return response({ error: 'Acción inválida' }, 400, origin);
   const { data: owner, error: ownerError } = await userClient.rpc('omni_owner_for', {
     p_action: action === 'dispatch' || action === 'reconcile' ? 'write' : action === 'attachment' ? 'read' : 'admin',
   });
@@ -359,6 +401,10 @@ Deno.serve(async (req: Request) => {
       const { error } = await db.from('omni_connection_attempts').insert({ id, owner_uid: owner, actor_uid: auth.user.id, channel: body.channel });
       if (error) throw new Error('db');
       return response({ authUrl }, 200, origin);
+    }
+    if (action === 'contacts') {
+      const complete = await syncWhatsAppContactIdentities(owner);
+      return response({ ok: complete }, complete ? 200 : 503, origin);
     }
     if (action === 'sync') {
       const recovered = await syncProfileWhatsApp(owner);
