@@ -12,7 +12,7 @@ test('permanent installation preserves configuration and sessions on uninstall',
   try {
     await mkdir(join(source, 'windows'), { recursive: true });
     await writeFile(join(source, 'package.json'), JSON.stringify({ name: 'rivastock-ai-bridge', version: '2.2.0' }));
-    for (const file of ['bridge-launcher.mjs', 'update-core.mjs', 'configure-startup.ps1']) {
+    for (const file of ['bridge-launcher.mjs', 'update-core.mjs', 'legacy-lock.mjs', 'configure-startup.ps1']) {
       await writeFile(join(source, 'windows', file), 'fixture');
     }
     const config = join(temp, 'config.env');
@@ -45,7 +45,7 @@ test('uninstall with data deletion removes only the owned state tree', async () 
   try {
     await mkdir(join(source, 'windows'), { recursive: true });
     await writeFile(join(source, 'package.json'), JSON.stringify({ name: 'rivastock-ai-bridge', version: '2.2.0' }));
-    for (const file of ['bridge-launcher.mjs', 'update-core.mjs', 'configure-startup.ps1']) {
+    for (const file of ['bridge-launcher.mjs', 'update-core.mjs', 'legacy-lock.mjs', 'configure-startup.ps1']) {
       await writeFile(join(source, 'windows', file), 'fixture');
     }
     const config = join(temp, 'config.env');
