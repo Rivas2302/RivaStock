@@ -37,10 +37,52 @@ export class ZernioV2 {
         : { hostedSelection: true }),
     });
   }
+  async resolveAttachment(conversationId:string, messageId:string, index:number, accountId:string) {
+    if (!opaqueId(conversationId) || !opaqueId(messageId) || !providerId(accountId) || !Number.isInteger(index) || index < 0 || index > 19)
+      throw new Error('Invalid request');
+    const url='https://zernio.com/api/v1/inbox/conversations/' + encodeURIComponent(conversationId)
+      + '/messages/' + encodeURIComponent(messageId) + '/attachments/' + index + '?format=json&accountId=' + encodeURIComponent(accountId);
+    const res=await this.fetcher(url,{headers:{Authorization:'Bearer ' + this.key},redirect:'error',signal:AbortSignal.timeout(15000)});
+    if (!res.ok) throw new ZernioError(res.status,'attachment_unavailable');
+    return record(await res.json());
+  }
+  async sendAttachment(conversationId: string, accountId: string, blob: Blob, filename: string, voice: boolean, key: string, stickerUrl?: string) {
+    if (!opaqueId(conversationId) || !providerId(accountId) || !this.key) throw new Error('Invalid request');
+    if (stickerUrl) {
+      const res = await this.fetcher('https://zernio.com/api/v1/inbox/conversations/' + encodeURIComponent(conversationId) + '/messages', {
+        method:'POST',headers:{Authorization:'Bearer ' + this.key,'Idempotency-Key':key,'Content-Type':'application/json'},
+        body:JSON.stringify({accountId,attachmentUrl:stickerUrl,attachmentType:'sticker'}),
+        redirect:'error',signal:AbortSignal.timeout(60000),
+      });
+      const payload = record(await res.json().catch(() => null)) ?? {};
+      if (!res.ok) throw new ZernioError(res.status,'provider_error');
+      const data = record(payload.data);
+      return {messageId:payload.success === true && typeof data?.messageId === 'string' ? data.messageId : null,conversationId};
+    }
+    const form = new FormData();
+    form.append('accountId',accountId);
+    form.append('attachment',blob,filename);
+    if (voice) form.append('voiceNote','true');
+    const res = await this.fetcher('https://zernio.com/api/v1/inbox/conversations/' + encodeURIComponent(conversationId) + '/messages', {
+      method:'POST', headers:{Authorization:'Bearer ' + this.key, 'Idempotency-Key':key, Accept:'application/json'},
+      body:form,redirect:'error',signal:AbortSignal.timeout(60000),
+    });
+    const payload = record(await res.json().catch(() => null)) ?? {};
+    if (!res.ok) {
+      const retry = Number(res.headers.get('retry-after'));
+      throw new ZernioError(res.status,'provider_error',Number.isFinite(retry) && retry > 0 ? Math.min(retry,3600) : null);
+    }
+    const data = record(payload.data);
+    return {messageId:payload.success === true && typeof data?.messageId === 'string' ? data.messageId : null, conversationId};
+  }
   send(conversationId: string, message: string, key: string) {
     return this.request('/messages', 'POST', { conversationId, message }, key);
   }
 }
 export function providerId(value: unknown): string | null {
   return typeof value === 'string' && /^[a-zA-Z0-9_:-]{1,200}$/.test(value) ? value : null;
+}
+
+function opaqueId(value:unknown): value is string {
+  return typeof value === 'string' && /^[a-zA-Z0-9_.:+/=-]{1,200}$/.test(value) && !value.includes('..');
 }

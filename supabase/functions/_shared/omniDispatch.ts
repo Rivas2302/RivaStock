@@ -1,3 +1,4 @@
+import { readStoredMedia } from './omniMediaStorage.ts';
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { record } from './omnichannel.ts';
 import { providerId, ZernioError, ZernioV2 } from './zernio.ts';
@@ -11,7 +12,19 @@ export async function dispatchOutbox(db: SupabaseClient, provider: ZernioV2, own
     || typeof item.conversationId !== 'string' || item.conversationId.length > 200 || !providerId(item.accountId)) throw new Error('claim');
   let status = 'uncertain', code: string | null = 'network_or_timeout', message: string | null = null, delay = 0;
   try {
-    const sent = await provider.send(item.conversationId, item.body, item.key);
+    let sent;
+    if (typeof item.mediaId === 'string') {
+      let media;
+      try { media = await readStoredMedia(db,owner,item.mediaId); }
+      catch { status = 'failed'; code = 'media_unavailable'; throw new Error('media'); }
+      let stickerUrl: string | undefined;
+      if (media.row.kind === 'sticker') {
+        const {data,error} = await db.storage.from('omni-private-media').createSignedUrl(media.row.storage_path,300);
+        if (error || !data) { status = 'failed'; code = 'media_unavailable'; throw new Error('media'); }
+        stickerUrl = data.signedUrl;
+      }
+      sent = await provider.sendAttachment(item.conversationId,String(item.accountId),media.blob,media.row.filename,media.row.voice_note,item.key,stickerUrl);
+    } else sent = await provider.send(item.conversationId, item.body, item.key);
     message = typeof sent.messageId === 'string' && sent.messageId.length > 0 && sent.messageId.length <= 200 ? sent.messageId : null;
     if (message && (!sent.conversationId || sent.conversationId === item.conversationId)) { status = 'accepted'; code = null; }
     else { message = null; code = 'invalid_response'; }

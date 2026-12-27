@@ -1,3 +1,4 @@
+import { cleanupMedia } from '../_shared/omniMediaStorage.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { dispatchOutbox } from '../_shared/omniDispatch.ts';
 import { ZernioV2 } from '../_shared/zernio.ts';
@@ -28,6 +29,7 @@ Deno.serve(async (req: Request) => {
     try { await dispatchOutbox(db,provider,row.owner_uid,row.id); processed++; }
     catch { /* The lease becomes uncertain after expiry. No blind resend. */ }
   }
+  try { await cleanupMedia(db); } catch { /* Cleanup can be retried on the next run. */ }
   const { error: cleanupError } = await db.rpc('omni_retention_cleanup');
   return Response.json({processed, retentionOk: !cleanupError});
 });

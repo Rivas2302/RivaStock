@@ -27,17 +27,33 @@ export function useInboxLive(
     let flushTimer: number | undefined;
     let retryTimer: number | undefined;
     let lastReconcile = 0;
+    let listRunning=false, detailRunning=false, listAgain=false, detailAgain=false;
+    const report=(error:unknown)=>latest.current.onError?.(error instanceof Error ? error.message : 'No se pudo sincronizar la bandeja.');
+    function runList() {
+      if (listRunning) {listAgain=true;return;}
+      listRunning=true;
+      void latest.current.list().catch(report).finally(()=>{
+        listRunning=false;
+        if (listAgain && !disposed && !document.hidden) {listAgain=false;runList();}
+      });
+    }
+    function runDetail() {
+      if (!latest.current.selected) return;
+      if (detailRunning) {detailAgain=true;return;}
+      detailRunning=true;
+      void latest.current.detail().catch(report).finally(()=>{
+        detailRunning=false;
+        if (detailAgain && !disposed && !document.hidden) {detailAgain=false;runDetail();}
+      });
+    }
 
     function flush() {
       flushTimer = undefined;
       if (disposed || document.hidden) return;
       const refreshList = pendingList, refreshDetail = pendingDetail;
       pendingList = false; pendingDetail = false;
-      const report = (error: unknown) => latest.current.onError?.(
-        error instanceof Error ? error.message : 'No se pudo sincronizar la bandeja.',
-      );
-      if (refreshList) void latest.current.list().catch(report);
-      if (refreshDetail && latest.current.selected) void latest.current.detail().catch(report);
+      if (refreshList) runList();
+      if (refreshDetail) runDetail();
     }
     function schedule(listChanged: boolean, detailChanged: boolean, immediate = false) {
       pendingList ||= listChanged; pendingDetail ||= detailChanged;
@@ -111,7 +127,7 @@ export function useInboxLive(
     const timer = window.setInterval(() => {
       if (document.hidden) return;
       if (!channel) void connect();
-      const interval = live ? 30000 : 8000;
+      const interval = live ? 60000 : 8000;
       if (Date.now() - lastReconcile >= interval) reconcile();
     }, 8000);
     document.addEventListener('visibilitychange', onReturn);

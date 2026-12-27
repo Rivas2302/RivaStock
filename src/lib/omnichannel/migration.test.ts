@@ -13,6 +13,7 @@ beforeAll(async () => {
   db = new PGlite({ extensions:{vector} });
   await db.exec(`
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+    CREATE SCHEMA storage; CREATE TABLE storage.buckets(id text PRIMARY KEY,name text,public boolean,file_size_limit bigint);
     CREATE SCHEMA auth; CREATE SCHEMA extensions; CREATE EXTENSION vector WITH SCHEMA extensions;
     CREATE TABLE auth.users(id uuid PRIMARY KEY,email text);
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('test.uid',true),'')::uuid $$;
@@ -42,7 +43,7 @@ beforeAll(async () => {
     INSERT INTO products VALUES ('${P}','${A}','Pava','Cocina','Pava eléctrica',12000,3,true,false,null);
     INSERT INTO catalog_config VALUES ('${A}',true,true,true);
   `);
-  for (const name of ['20261226200211_omnichannel_zernio.sql','20261226200230_omni_crm_proposals.sql']) {
+  for (const name of ['20261226200211_omnichannel_zernio.sql','20261226200230_omni_crm_proposals.sql','20261227195744_omni_contact_identity.sql','20261227202717_omni_private_media.sql']) {
     const sql = migration(name);
     try { await db.exec(sql); } catch (err) {
       const e = err as Error & { position?: string; internalQuery?: string; where?: string };
@@ -191,5 +192,58 @@ describe('omnichannel durable inbox', () => {
     expect(await scalar<boolean>("SELECT has_function_privilege('authenticated','omni_ingest(jsonb)','EXECUTE') v")).toBe(false);
     expect(await scalar<boolean>("SELECT has_function_privilege('authenticated','omni_outbox_claim(uuid,uuid)','EXECUTE') v")).toBe(false);
     expect(await scalar<boolean>("SELECT has_function_privilege('anon','omni_crm_confirm(uuid)','EXECUTE') v")).toBe(false);
+  });
+});
+
+describe('identidad de WhatsApp', () => {
+  it('actualiza nombre y teléfono de una conversación existente sin cruzar negocios', async () => {
+    await ingest(event('first'));
+    await ingest(event('other',{accountId:'acc_b',profileId:'prof_b'}));
+    const connection = await scalar<string>("SELECT id v FROM omni_connections WHERE account_id='acc_a'");
+    await db.query('SELECT omni_update_contact_identities($1,$2,$3::jsonb)',[
+      A,connection,JSON.stringify([{id:'thread',senderName:'Ana',contactPhone:'+5492302555010'}]),
+    ]);
+    expect(await scalar<string>("SELECT contact_name v FROM omni_conversations WHERE owner_uid=$1",[A])).toBe('Ana');
+    expect(await scalar<string>("SELECT contact_phone v FROM omni_conversations WHERE owner_uid=$1",[A])).toBe('+5492302555010');
+    expect(await scalar<null>("SELECT contact_phone v FROM omni_conversations WHERE owner_uid=$1",[B])).toBeNull();
+    await asUser(A);
+    expect(await scalar<number>("SELECT count(*)::int v FROM omni_conversation_list(null,null,'2302555010',0)")).toBe(1);
+  });
+  it('actualiza datos entrantes y conserva el nombre ante mensajes salientes', async () => {
+    await ingest(event('first',{senderName:'Ana',contactPhone:'+5492302555010'}));
+    await ingest(event('out',{type:'message.sent',direction:'outgoing',messageId:'out',senderName:'Negocio'}));
+    expect(await scalar<string>("SELECT contact_name v FROM omni_conversations WHERE owner_uid=$1",[A])).toBe('Ana');
+    await ingest(event('second',{messageId:'second',senderName:'Ana López',contactPhone:'invalid'}));
+    expect(await scalar<string>("SELECT contact_name v FROM omni_conversations WHERE owner_uid=$1",[A])).toBe('Ana López');
+    expect(await scalar<string>("SELECT contact_phone v FROM omni_conversations WHERE owner_uid=$1",[A])).toBe('+5492302555010');
+  });
+});
+
+describe('adjuntos privados', () => {
+  const M = '50000000-0000-4000-8000-000000000001', K = '60000000-0000-4000-8000-000000000001';
+  it('impide usar archivos ajenos o pendientes y registra un único envío', async () => {
+    await ingest(event('media')); const id = await conv();
+    await db.query("INSERT INTO omni_media_uploads(id,owner_uid,conversation_id,storage_path,filename,mime,size_bytes,kind) VALUES($1,$2,$3,'private/test.jpg','foto.jpg','image/jpeg',100,'image')",[M,A,id]);
+    await asUser(A);
+    await expect(db.query('SELECT omni_queue_media($1,$2,$3)',[id,M,K])).rejects.toThrow();
+  });
+  it('encola, reclama y registra el adjunto una sola vez', async () => {
+    await ingest(event('media')); const id = await conv();
+    await db.query("INSERT INTO omni_media_uploads(id,owner_uid,conversation_id,storage_path,filename,mime,size_bytes,kind,state) VALUES($1,$2,$3,'private/test.jpg','foto.jpg','image/jpeg',100,'image','ready')",[M,A,id]);
+    await asUser(A);
+    const q=await scalar<{outbox_id:string}>('SELECT omni_queue_media($1,$2,$3) v',[id,M,K]);
+    expect(await scalar<{outbox_id:string}>('SELECT omni_queue_media($1,$2,$3) v',[id,M,K])).toEqual(q);
+    await system();
+    const claim=await scalar<{mediaId:string}>('SELECT omni_outbox_claim($1,$2) v',[A,q.outbox_id]);
+    expect(claim.mediaId).toBe(M);
+    await db.query("SELECT omni_outbox_finish($1,$2,'accepted','provider123',NULL,0)",[A,q.outbox_id]);
+    expect(await scalar<unknown>("SELECT attachments v FROM omni_messages WHERE external_id='provider123'"))
+      .toMatchObject([{type:'image',mediaId:M,filename:'foto.jpg'}]);
+    await asUser(B);
+    await expect(db.query('SELECT omni_queue_media($1,$2,$3)',[id,M,K])).rejects.toThrow();
+  });
+  it('limita el acceso a archivos y funciones de servicio', async () => {
+    expect(await scalar<boolean>("SELECT has_table_privilege('authenticated','omni_media_uploads','SELECT') v")).toBe(false);
+    expect(await scalar<boolean>("SELECT has_function_privilege('authenticated','omni_media_attachment(uuid)','EXECUTE') v")).toBe(false);
   });
 });

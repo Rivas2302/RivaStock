@@ -1,7 +1,11 @@
+import { contactIdentity } from './contact-identity.ts';
+
 export type Channel = 'whatsapp' | 'instagram' | 'facebook';
 export type MessageStatus = 'received' | 'sent' | 'delivered' | 'read' | 'failed' | 'deleted';
 export interface Attachment {
   index: number;
+  filename?: string;
+  providerMediaId?: string;
   type: 'image' | 'video' | 'file' | 'audio' | 'sticker' | 'share' | 'other';
 }
 export interface NormalizedEvent {
@@ -16,6 +20,7 @@ export interface NormalizedEvent {
   direction: 'incoming' | 'outgoing' | null;
   text: string | null;
   senderName: string | null;
+  contactPhone?: string | null;
   attachments: Attachment[];
   standby: boolean;
   test: boolean;
@@ -30,6 +35,24 @@ function str(value: unknown, max = 200): string | null {
 }
 export function isChannel(value: unknown): value is Channel {
   return value === 'whatsapp' || value === 'instagram' || value === 'facebook';
+}
+
+// Keep only a bounded provider identifier and display name, never a media URL.
+export function attachmentDescriptor(item: unknown, index: number, channel: Channel): Attachment {
+  const a=record(item), t=a?.type;
+  const type = t === 'image' || t === 'video' || t === 'file' || t === 'audio' || t === 'sticker' || t === 'share' ? t : 'other';
+  const payload=record(a?.payload);
+  let mediaId=typeof payload?.id === 'string' ? payload.id : '';
+  if (!mediaId && typeof a?.url === 'string') {
+    try {
+      const u=new URL(a.url);
+      if (u.origin === 'https://zernio.com' && /^\/api\/v1\/whatsapp\/media\/[a-zA-Z0-9_:-]+$/.test(u.pathname))
+        mediaId=u.pathname.split('/').pop() ?? '';
+    } catch { /* Ignore unrecognized URLs. */ }
+  }
+  const name=typeof a?.filename === 'string' ? a.filename : typeof a?.name === 'string' ? a.name : '';
+  return {index,type,...(name ? {filename:name.replace(/[\\/\u0000-\u001f\u007f]/g,'_').slice(0,180)} : {}),
+    ...(channel === 'whatsapp' && /^[a-zA-Z0-9_:-]{1,200}$/.test(mediaId) ? {providerMediaId:mediaId} : {})};
 }
 
 // Only the v2 envelope is accepted. URLs and raw provider objects never enter storage.
@@ -50,15 +73,11 @@ export function normalizeZernioV2(input: unknown): NormalizedEvent | null {
   const direction = obj.direction === 'incoming' || obj.direction === 'outgoing' ? obj.direction : null;
   const metadata = record(obj.metadata);
   const attachments: Attachment[] = Array.isArray(obj.attachments)
-    ? obj.attachments.slice(0, 20).map((item, index) => {
-      const type = record(item)?.type;
-      return { index, type: type === 'image' || type === 'video' || type === 'file' || type === 'audio'
-        || type === 'sticker' || type === 'share' ? type : 'other' };
-    }) : [];
+    ? obj.attachments.slice(0,20).map((item,index) => attachmentDescriptor(item,index,channel)) : [];
   const text = typeof obj.message === 'string' ? obj.message.slice(0, 8000) : null;
   return {
     id, type, createdAt, accountId, profileId: str(obj.profileId), channel, conversationId, messageId,
-    direction, text, senderName: str(obj.senderName, 160), attachments,
+    direction, text, ...contactIdentity(channel, obj, direction === 'incoming' ? { name: obj.senderName, phone: obj.senderPhone } : null), attachments,
     standby: metadata?.standby === true, test: e.test === true,
   };
 }

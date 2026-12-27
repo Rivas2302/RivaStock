@@ -3,12 +3,12 @@ import { supabase } from '../supabase';
 export type Channel = 'whatsapp' | 'instagram' | 'facebook';
 export const channelNames: Record<Channel,string> = { whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Messenger' };
 export interface Conversation {
-  id: string; contact_name: string; channel: Channel; control: 'human' | 'suggest'; assigned_uid: string | null;
+  id: string; contact_name: string; contact_phone?: string | null; channel: Channel; control: 'human' | 'suggest'; assigned_uid: string | null;
   version: number; unread: number; last_at: string; last_message: string | null;
 }
 export interface Message {
   id: string; direction: 'incoming' | 'outgoing'; body: string | null; status: string; occurred_at: string;
-  attachments: Array<{ index: number; type: string }>;
+  attachments: Array<{ index: number; type: string; filename?: string }>;
 }
 export interface Suggestion {
   id: string; version: number; status: string; answer: string | null;
@@ -38,8 +38,15 @@ export async function channelAction<T = { ok: boolean }>(action: string, fields:
   }
   return data as T;
 }
-export async function loadImage(messageId: string, index: number): Promise<string> {
-  const data = await channelAction<Blob>('attachment', { id: messageId, index });
-  if (!(data instanceof Blob) || !data.type.startsWith('image/')) throw new Error('Imagen no disponible.');
-  return URL.createObjectURL(data);
+export async function loadMedia(messageId: string, index: number): Promise<Blob> {
+  const {data,error,response} = await supabase.functions.invoke('zernio-inbox',{body:{action:'attachment',id:messageId,index}});
+  const mime=response?.headers.get('X-Omni-Mime') ?? '';
+  if (error || !(data instanceof Blob) || !mime) throw new Error('Adjunto no disponible.');
+  return new Blob([data],{type:mime});
+}
+
+export function contactLabel(contact: Pick<Conversation, 'contact_name' | 'contact_phone' | 'channel'>): string {
+  const name = contact.contact_name?.trim();
+  return (name && name.toLowerCase() !== 'contacto' ? name : '') ||
+    (contact.channel === 'whatsapp' ? contact.contact_phone : '') || 'Contacto sin nombre';
 }

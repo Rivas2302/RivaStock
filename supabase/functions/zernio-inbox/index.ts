@@ -1,3 +1,7 @@
+import { audioMime, imageMime } from '../_shared/omniAudio.ts';
+import { prepareMedia, readStoredMedia, readyMedia } from '../_shared/omniMediaStorage.ts';
+import { MAX_MEDIA_BYTES } from '../_shared/omniMedia.ts';
+import { contactIdentity } from '../_shared/contact-identity.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { isChannel, record, readBytesLimited } from '../_shared/omnichannel.ts';
 import { providerId, ZernioError, ZernioV2 } from '../_shared/zernio.ts';
@@ -33,53 +37,88 @@ function safeAuthUrl(value: unknown): string | null {
     return u.protocol === 'https:' && !u.username && !u.password ? u.href : null;
   } catch { return null; }
 }
+function mediaResponse(blob: Blob, mime: string, origin: string | null): Response {
+  const headers = new Headers({'Content-Type':'application/octet-stream','X-Omni-Mime':mime,
+    'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Vary':'Origin'});
+  if (origin && origin === appOrigin()) {
+    headers.set('Access-Control-Allow-Origin',origin);
+    headers.set('Access-Control-Expose-Headers','X-Omni-Mime');
+  }
+  return new Response(blob,{headers});
+}
 async function attachment(owner: string, messageId: string, index: number, origin: string | null): Promise<Response> {
   if (!db) throw new Error('config');
-  const { data: msg, error } = await db.from('omni_messages').select('conversation_id,external_id,attachments')
+  const {data:msg,error} = await db.from('omni_messages').select('conversation_id,external_id,attachments,direction')
     .eq('owner_uid',owner).eq('id',messageId).maybeSingle();
-  if (error || !msg || !Array.isArray(msg.attachments) || !msg.attachments.some((a: { index: number; type: string }) => a.index === index && a.type === 'image')) {
-    return response({ error: 'Imagen inexistente' }, 404, origin);
+  const att = Array.isArray(msg?.attachments) ? msg.attachments.find((a: {index:number}) => a.index === index) : null;
+  if (error || !msg || !att) return response({error:'Adjunto inexistente'},404,origin);
+  if (uuid(att.mediaId)) {
+    const {blob,row} = await readStoredMedia(db,owner,att.mediaId,msg.conversation_id);
+    return mediaResponse(blob,row.mime,origin);
   }
-  const { data: conv, error: ce } = await db.from('omni_conversations').select('external_id,connection_id')
+  // A webhook can arrive before the send result. Prefer the private original once it is linked.
+  if (msg.direction === 'outgoing' && index === 0) {
+    const {data:out} = await db.from('omni_outbox').select('media_id').eq('owner_uid',owner)
+      .eq('conversation_id',msg.conversation_id).eq('provider_message_id',msg.external_id).eq('status','accepted').maybeSingle();
+    if (uuid(out?.media_id)) {
+      const {blob,row}=await readStoredMedia(db,owner,out.media_id,msg.conversation_id);
+      return mediaResponse(blob,row.mime,origin);
+    }
+  }
+  if (!['image','audio','video','file','sticker'].includes(att.type)) return response({error:'Adjunto no disponible'},404,origin);
+  const {data:conv,error:ce} = await db.from('omni_conversations').select('external_id,connection_id')
     .eq('owner_uid',owner).eq('id',msg.conversation_id).single();
   if (ce || !conv) throw new Error('db');
-  const { data: conn, error: ae } = await db.from('omni_connections').select('account_id')
+  const {data:conn,error:ae} = await db.from('omni_connections').select('account_id,channel')
     .eq('owner_uid',owner).eq('id',conv.connection_id).single();
   if (ae || !conn) throw new Error('db');
-  const path = `/conversations/${encodeURIComponent(conv.external_id)}/messages/${encodeURIComponent(msg.external_id)}/attachments/${index}?accountId=${encodeURIComponent(conn.account_id)}`;
-  const resolved = await provider.request(path);
-  let media: URL;
-  try { media = new URL(String(resolved.url)); } catch { throw new Error('media'); }
-  const host = media.hostname.toLowerCase();
-  const zernio = host === 'api.zernio.com' && media.pathname.startsWith('/v2/');
-  const cdn = host.endsWith('.fbcdn.net') || host.endsWith('.cdninstagram.com');
-  if (media.protocol !== 'https:' || media.port || media.username || media.password || (!zernio && !cdn)) throw new Error('media host');
-  const res = await fetch(media, { redirect: 'error', signal: AbortSignal.timeout(10_000),
-    headers: zernio ? { Authorization: `Bearer ${key}` } : {} });
-  const type = (res.headers.get('content-type') ?? '').split(';')[0].toLowerCase();
-  if (!res.ok || !res.body || !['image/jpeg','image/png','image/webp','image/gif'].includes(type)
-    || Number(res.headers.get('content-length') ?? 0) > 5_000_000) throw new Error('media');
-  const reader = res.body.getReader(), chunks: Uint8Array[] = [];
-  let size = 0;
+  let res: Response;
+  if (conn.channel === 'whatsapp' && providerId(att.providerMediaId)) {
+    res=await fetch('https://zernio.com/api/v1/whatsapp/media/' + encodeURIComponent(att.providerMediaId)
+      + '?accountId=' + encodeURIComponent(conn.account_id),{headers:{Authorization:'Bearer ' + key},redirect:'error',signal:AbortSignal.timeout(30000)});
+  } else {
+    const resolved=await provider.resolveAttachment(conv.external_id,msg.external_id,index,conn.account_id);
+    const media=new URL(String(resolved?.url));
+    const host=media.hostname.toLowerCase();
+    const zernio=host === 'zernio.com' && media.pathname.startsWith('/api/v1/whatsapp/media/');
+    const cdn=host.endsWith('.fbcdn.net') || host.endsWith('.cdninstagram.com')
+      || (host === 'lookaside.fbsbx.com' && media.pathname.startsWith('/whatsapp_business/attachments/'));
+    if (media.protocol !== 'https:' || media.port || media.username || media.password || (!zernio && !cdn)) throw new Error('media host');
+    res=await fetch(media,{redirect:'error',signal:AbortSignal.timeout(30000),headers:zernio ? {Authorization:'Bearer ' + key} : {}});
+  }
+  const mime = (res.headers.get('content-type') ?? '').split(';')[0].toLowerCase();
+  const safe = ['image/jpeg','image/png','image/webp','image/gif','audio/mpeg','audio/mp4','audio/ogg',
+    'audio/aac','audio/wav','audio/x-wav','audio/webm','audio/amr','video/mp4','video/webm','video/quicktime','video/3gpp'].includes(mime);
+  if (!res.ok || !res.body || (!safe && !['file','audio','image','sticker'].includes(att.type)) || Number(res.headers.get('content-length') ?? 0) > MAX_MEDIA_BYTES) throw new Error('media');
+  const reader=res.body.getReader(), chunks: Uint8Array[]=[];
+  let size=0;
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      const {done,value}=await reader.read();
       if (done) break;
-      size += value.length;
-      if (size > 5_000_000) { await reader.cancel(); throw new Error('media size'); }
+      size+=value.length;
+      if (size > MAX_MEDIA_BYTES) { await reader.cancel(); throw new Error('media size'); }
       chunks.push(value);
     }
   } finally { reader.releaseLock(); }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk,offset); offset += chunk.length; }
-  const headers = new Headers({ 'Content-Type': type, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
-  if (origin && origin === appOrigin()) headers.set('Access-Control-Allow-Origin', origin);
-  return new Response(bytes, { headers });
+  const bytes=new Uint8Array(size);
+  let offset=0;
+  for (const chunk of chunks) { bytes.set(chunk,offset); offset+=chunk.length; }
+  if (att.type === 'image' || att.type === 'sticker') {
+    const detected=imageMime(bytes);
+    if (!detected) throw new Error('image format');
+    return mediaResponse(new Blob([bytes]),detected,origin);
+  }
+  if (att.type === 'audio') {
+    const detected=audioMime(bytes);
+    if (!detected) throw new Error('audio format');
+    return mediaResponse(new Blob([bytes]),detected,origin);
+  }
+  return mediaResponse(new Blob([bytes]),safe ? mime : 'application/octet-stream',origin);
 }
 async function reconcile(owner: string, id: string, confirmId: unknown): Promise<Record<string, unknown>> {
   if (!db) throw new Error('config');
-  const { data: out, error } = await db.from('omni_outbox').select('conversation_id,body,created_at,status')
+  const { data: out, error } = await db.from('omni_outbox').select('conversation_id,body,media_id,created_at,status')
     .eq('owner_uid',owner).eq('id',id).single();
   if (error || !out || out.status !== 'uncertain') throw new Error('outbox');
   const { data: conv, error: ce } = await db.from('omni_conversations').select('external_id,connection_id')
@@ -91,8 +130,15 @@ async function reconcile(owner: string, id: string, confirmId: unknown): Promise
   const result = await provider.request(`/conversations/${encodeURIComponent(conv.external_id)}/messages?accountId=${encodeURIComponent(conn.account_id)}&limit=100`);
   const rows = Array.isArray(result.data) ? result.data : [];
   const start = Date.parse(out.created_at);
+  const {data: media} = out.media_id ? await db.from('omni_media_uploads').select('filename,kind')
+    .eq('owner_uid',owner).eq('id',out.media_id).maybeSingle() : {data:null};
   const matches = rows.map(record).filter((m): m is Record<string,unknown> => {
-    if (!m || m.direction !== 'outgoing' || m.message !== out.body || typeof m.id !== 'string') return false;
+    if (!m || m.direction !== 'outgoing' || typeof m.id !== 'string') return false;
+    if (out.media_id) {
+      if (!media || !Array.isArray(m.attachments) || !m.attachments.some(a => {
+        const v=record(a); return v?.type === media.kind && (v.filename === media.filename || v.name === media.filename);
+      })) return false;
+    } else if (m.message !== out.body) return false;
     const at = Date.parse(String(m.createdAt ?? ''));
     return Number.isFinite(at) && at >= start - 30_000 && at <= start + 300_000;
   });
@@ -257,6 +303,47 @@ async function zernioInboxPage(path: string): Promise<Record<string, unknown> | 
   return record(JSON.parse(new TextDecoder().decode(bytes)));
 }
 
+// Refresh display identities for existing WhatsApp conversations on an explicit
+// admin sync. Only write to conversations belonging to the verified account.
+async function syncWhatsAppContactIdentities(owner: string): Promise<boolean> {
+  if (!db) return false;
+  const { data: connections, error } = await db.from('omni_connections')
+    .select('id,account_id,profile_id').eq('owner_uid', owner).eq('channel', 'whatsapp').eq('status', 'connected');
+  if (error) return false;
+  for (const connection of connections ?? []) {
+    const account = providerId(connection.account_id), profile = providerId(connection.profile_id);
+    if (!account || !profile) return false;
+    let cursor: string | null = null;
+    const seen = new Set<string>();
+    for (let page = 0; page < 10; page++) {
+      const query = new URLSearchParams({ accountId: account, limit: '100' });
+      if (cursor) query.set('cursor', cursor);
+      const result = await zernioInboxPage('/conversations?' + query);
+      if (!Array.isArray(result?.data)) return false;
+      const contacts = [];
+      for (const raw of result.data.slice(0, 100)) {
+        const conversation = record(raw), id = providerId(conversation?.id);
+        if (!conversation || !id || conversation.accountId !== account || conversation.platform !== 'whatsapp'
+          || (conversation.profileId && conversation.profileId !== profile)) continue;
+        const identity = contactIdentity('whatsapp', conversation);
+        if (identity.senderName || identity.contactPhone) contacts.push({ id, ...identity });
+      }
+      if (contacts.length) {
+        const { error: updateError } = await db.rpc('omni_update_contact_identities', {
+          p_owner: owner, p_connection: connection.id, p_contacts: contacts,
+        });
+        if (updateError) return false;
+      }
+      const next = record(result.pagination)?.nextCursor;
+      if (typeof next !== 'string' || !next) { cursor = null; break; }
+      if (next.length > 1500 || seen.has(next)) return false;
+      seen.add(next); cursor = next;
+    }
+    if (cursor) return false;
+  }
+  return true;
+}
+
 // On an explicit sync, recover at most the latest message of the sole connected
 // WhatsApp account. Skip ambiguous accounts and never import a history window.
 async function syncLatestWhatsApp(owner: string): Promise<boolean> {
@@ -320,13 +407,24 @@ Deno.serve(async (req: Request) => {
   try { body = record(JSON.parse(new TextDecoder().decode(bytes))); } catch { body = null; }
   if (!body) return response({ error: 'Solicitud inválida' }, 400, origin);
   const action = body.action;
-  if (!['health','connect','sync','disconnect','dispatch','attachment','reconcile','history'].includes(String(action))) return response({ error: 'Acción inválida' }, 400, origin);
+  if (!['health','connect','sync','disconnect','dispatch','attachment','media-prepare','media-ready','reconcile','history','contacts'].includes(String(action))) return response({ error: 'Acción inválida' }, 400, origin);
   const { data: owner, error: ownerError } = await userClient.rpc('omni_owner_for', {
-    p_action: action === 'dispatch' || action === 'reconcile' ? 'write' : action === 'attachment' ? 'read' : 'admin',
+    p_action: ['dispatch','reconcile','media-prepare','media-ready'].includes(String(action)) ? 'write' : action === 'attachment' ? 'read' : 'admin',
   });
   if (ownerError || !uuid(owner)) return response({ error: 'Sin permiso' }, 403, origin);
   if (!key) return response({ error: 'Falta configurar ZERNIO_API_KEY en Supabase.' }, 503, origin);
   try {
+    if (action === 'media-prepare') {
+      if (!db || !uuid(body.conversation)) return response({error:'Conversación inválida'},400,origin);
+      try { return response(await prepareMedia(db,owner,body.conversation,body),200,origin); }
+      catch (e) { return response({error:e instanceof Error && e.message === 'format'
+        ? 'Formato o tamaño no admitido por este canal.' : 'No se pudo preparar el adjunto.'},400,origin); }
+    }
+    if (action === 'media-ready') {
+      if (!db || !uuid(body.id) || !uuid(body.conversation)) return response({error:'Adjunto inválido'},400,origin);
+      try { return response(await readyMedia(db,owner,body.id,body.conversation),200,origin); }
+      catch { return response({error:'El archivo no coincide con su formato o tamaño.'},400,origin); }
+    }
     if (action === 'health') {
       await provider.request('/profiles?limit=1');
       return response({ok:true},200,origin);
@@ -359,6 +457,10 @@ Deno.serve(async (req: Request) => {
       const { error } = await db.from('omni_connection_attempts').insert({ id, owner_uid: owner, actor_uid: auth.user.id, channel: body.channel });
       if (error) throw new Error('db');
       return response({ authUrl }, 200, origin);
+    }
+    if (action === 'contacts') {
+      const complete = await syncWhatsAppContactIdentities(owner);
+      return response({ ok: complete }, complete ? 200 : 503, origin);
     }
     if (action === 'sync') {
       const recovered = await syncProfileWhatsApp(owner);
