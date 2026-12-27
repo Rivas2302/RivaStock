@@ -4,6 +4,7 @@ import MessageAudio from '../components/omnichannel/MessageAudio';
 import MessageImage from '../components/omnichannel/MessageImage';
 import { mediaSpec } from '../../supabase/functions/_shared/omniMedia';
 import { recordingFile } from '../lib/omnichannel/mediaRecorder';
+import { microphonePolicyAllowed, microphoneIssueFromError, type MicrophoneIssue } from '../lib/omnichannel/microphone';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AlertCircle, ArrowLeft, Check, CheckCheck, ChevronLeft, ChevronRight, Clock, Inbox, Instagram, MessageCircle, PanelRightClose, PanelRightOpen, Search, Send, Settings2, Smile, Sparkles, Zap, Paperclip, Mic, Square, X, Download } from 'lucide-react';
 import { insertAtSelection, quickEmojis } from '../lib/omnichannel/composer';
@@ -138,6 +139,7 @@ export default function OmnichannelInbox() {
   const [recording,setRecording]=useState(false);
   const [converting,setConverting]=useState(false);
   const [requestingMic,setRequestingMic]=useState(false);
+  const [micIssue,setMicIssue]=useState<MicrophoneIssue | null>(null);
   const [recordSeconds,setRecordSeconds]=useState(0);
   const mediaKey=useRef(''), uploaded=useRef('');
   const recorder=useRef<MediaRecorder | null>(null), stream=useRef<MediaStream | null>(null);
@@ -172,16 +174,22 @@ export default function OmnichannelInbox() {
   }
   async function startRecording() {
     if (!current || recording || converting || requestingMic || busy || attachment) return;
-    if (!window.isSecureContext) {
-      setNotice('Para grabar audio abrí RivaStock con HTTPS.'); return;
-    }
+    setMicIssue(null);
+    if (!window.isSecureContext) { setMicIssue('secure'); return; }
+    if (microphonePolicyAllowed() === false) { setMicIssue('policy'); return; }
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      setNotice('La grabación no está disponible en este navegador. Podés adjuntar un audio.'); return;
+      setMicIssue('unsupported'); return;
     }
     const id=current.id, ch=current.channel, gen=++recordingGeneration.current;
     setRequestingMic(true); setNotice('');
     try {
-      const mic=await navigator.mediaDevices.getUserMedia({audio:{channelCount:{ideal:1},echoCancellation:true,noiseSuppression:true}});
+      let mic:MediaStream;
+      try {
+        mic=await navigator.mediaDevices.getUserMedia({audio:{channelCount:{ideal:1},echoCancellation:true,noiseSuppression:true}});
+      } catch (error) {
+        if (microphoneIssueFromError(error) !== 'constraints') throw error;
+        mic=await navigator.mediaDevices.getUserMedia({audio:true});
+      }
       if (gen !== recordingGeneration.current || selectedRef.current !== id) { mic.getTracks().forEach(t=>t.stop()); return; }
       stream.current=mic;
       const mime=['audio/ogg;codecs=opus','audio/webm;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
@@ -205,12 +213,7 @@ export default function OmnichannelInbox() {
     } catch (e) {
       stream.current?.getTracks().forEach(t=>t.stop()); stream.current=null;
       if (gen === recordingGeneration.current) {
-        const name=e instanceof Error ? e.name : '';
-        setNotice(name === 'NotAllowedError' || name === 'SecurityError'
-          ? 'El micrófono está bloqueado. Habilitalo en los permisos del navegador.'
-          : name === 'NotFoundError' ? 'No se encontró un micrófono conectado.'
-          : name === 'NotReadableError' ? 'El micrófono está ocupado o no se puede leer.'
-          : 'No se pudo iniciar la grabación. Revisá el micrófono.');
+        setMicIssue(microphoneIssueFromError(e));
       }
     } finally { if (gen === recordingGeneration.current) setRequestingMic(false); }
   }
@@ -343,7 +346,7 @@ export default function OmnichannelInbox() {
       if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) composerRef.current?.focus({ preventScroll: true });
       return;
     }
-    stopRecording(true); setConverting(false); clearAttachment(); setReplyTo(null); setForwardSource(null);
+    stopRecording(true); setConverting(false); clearAttachment(); setReplyTo(null); setForwardSource(null); setMicIssue(null);
     setEmojiOpen(false);
     setSelectedConversation(items.find(c => c.id === id) ?? null);
     setSelected(id); setPage(0); stickToBottom.current = true; previousPage.current = 0; setDraft(''); setNote(''); setSuggestion(null); setMessages([]); setNotes([]); setOutbox([]); setCandidate(null);
@@ -573,6 +576,26 @@ export default function OmnichannelInbox() {
                 {recording && <div className="omni-recording" role="status"><i/> Grabando {Math.floor(recordSeconds/60)}:{String(recordSeconds%60).padStart(2,'0')}
                   <button type="button" className={btn} onClick={()=>stopRecording(true)}>Cancelar</button>
                   <button type="button" className={btn} onClick={()=>stopRecording()}>Finalizar</button>
+                </div>}
+                {micIssue && <div className="omni-mic-help" role="alert">
+                  <div><strong>{micIssue === 'policy' ? 'El sitio está bloqueando el micrófono' :
+                    micIssue === 'blocked' ? 'El micrófono está bloqueado' :
+                    micIssue === 'missing' ? 'No se encontró un micrófono' :
+                    micIssue === 'busy' ? 'No se pudo usar el micrófono' : 'No se pudo iniciar la grabación'}</strong>
+                    <p>{micIssue === 'policy' ? 'Recargá RivaStock para aplicar los permisos actualizados. Si estás dentro de otra aplicación, abrilo en una pestaña del navegador.' :
+                      micIssue === 'blocked' ? 'Abrí los permisos del sitio junto a la dirección del navegador y habilitá el micrófono. Revisá también los permisos del sistema.' :
+                      micIssue === 'secure' ? 'Abrí RivaStock mediante una dirección HTTPS.' :
+                      micIssue === 'unsupported' ? 'Este navegador no permite grabar aquí. Probá con el navegador actualizado o adjuntá un audio.' :
+                      micIssue === 'missing' ? 'Conectá un micrófono y revisá la entrada de audio del dispositivo.' :
+                      micIssue === 'busy' ? 'Revisá si otra aplicación está usando el micrófono y volvé a intentar.' :
+                      'Revisá el micrófono y los permisos del navegador.'}</p>
+                  </div>
+                  <div className="omni-mic-help-actions">
+                    {micIssue === 'policy' ? <button type="button" className="omni-button" onClick={()=>window.location.reload()}>Recargar</button> :
+                      <button type="button" className="omni-button" disabled={requestingMic || busy} onClick={()=>void startRecording()}>Reintentar</button>}
+                    {micIssue === 'policy' && window.self !== window.top && <a className="omni-button" href="/omnichannel" target="_blank" rel="noopener noreferrer">Abrir en otra pestaña</a>}
+                    <button type="button" className="omni-icon-button" aria-label="Cerrar ayuda del micrófono" onClick={()=>setMicIssue(null)}><X size={16}/></button>
+                  </div>
                 </div>}
                 {requestingMic && <p className="omni-muted" role="status">Esperando permiso del micrófono…</p>}
                 {converting && <p className="omni-muted" role="status">Procesando audio…</p>}
