@@ -8,7 +8,6 @@ import AIChats from '../components/AIChats';
 import ConnectionBadge from '../components/ai/ConnectionBadge';
 import KnowledgeSources from '../components/ai/KnowledgeSources';
 import { createAIBridgeWindowsInstaller, createAIBridgeWindowsUpdater } from '../lib/aiBridgeInstaller';
-import BridgeControlPanel from '../components/ai/BridgeControlPanel';
 import { CODEX_MODELS, PROVIDERS, modelLabel, providerLabel, reasoningLabel } from '../lib/aiOptions';
 import {
   createAIJob,
@@ -49,6 +48,7 @@ const AIMemory = lazyWithRetry('src/components/AIMemory.tsx', () => import('../c
 const MobileAIHubNavigation = lazyWithRetry('src/components/ai/MobileAIHubNavigation.tsx', () => import('../components/ai/MobileAIHubNavigation'));
 const AIActionInbox = lazyWithRetry('src/components/ai/AIActionInbox.tsx', () => import('../components/ai/AIActionInbox'));
 const AIFunctionSettings = lazyWithRetry('src/components/ai/AIFunctionSettings.tsx', () => import('../components/ai/AIFunctionSettings'));
+const BridgeControlPanel = lazyWithRetry('src/components/ai/BridgeControlPanel.tsx', () => import('../components/ai/BridgeControlPanel'));
 const BridgeSecurityMode = lazyWithRetry('src/components/ai/BridgeSecurityMode.tsx', () => import('../components/ai/BridgeSecurityMode'));
 const AIWorkspace = lazyWithRetry('src/components/AIWorkspace.tsx', () => import('../components/AIWorkspace'));
 const MobileAITaskList = lazyWithRetry('src/components/ai/MobileAITaskList.tsx', () => import('../components/ai/MobileAITaskList'));
