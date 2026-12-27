@@ -1,0 +1,44 @@
+name: Verify published AI Bridge 2.2.0
+on:
+  push:
+    branches: [codex/verify-bridge-220-20261227]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify production manifest, signature and package
+        run: |
+          node --input-type=module <<'NODE'
+          import { createHash, createPublicKey, verify } from 'node:crypto';
+          import { gunzipSync } from 'node:zlib';
+          const origin = 'https://rivastock.vercel.app';
+          async function read(path) {
+            const response = await fetch(origin + path, { redirect: 'error', signal: AbortSignal.timeout(60000) });
+            if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + path);
+            return Buffer.from(await response.arrayBuffer());
+          }
+          const manifest = JSON.parse((await read('/downloads/rivastock-ai-bridge-manifest.json')).toString());
+          const key = createPublicKey(await read('/downloads/rivastock-ai-bridge-public-key.pem'));
+          if (key.asymmetricKeyType !== 'ed25519') throw new Error('Unexpected key type');
+          const payload = Buffer.from(manifest.payload, 'base64');
+          if (!verify(null, payload, key, Buffer.from(manifest.signature, 'base64'))) throw new Error('Invalid signature');
+          const release = JSON.parse(payload.toString('utf8'));
+          if (release.version !== '2.2.0' || release.packageUrl !== '/downloads/rivastock-ai-bridge-2.2.0.tgz') throw new Error('Unexpected release');
+          const archive = await read(release.packageUrl);
+          if (archive.length !== release.bytes || createHash('sha256').update(archive).digest('hex') !== release.sha256) throw new Error('Package integrity mismatch');
+          const tar = gunzipSync(archive);
+          let packageVersion;
+          for (let offset = 0; offset + 512 <= tar.length;) {
+            const header = tar.subarray(offset, offset + 512);
+            const name = header.subarray(0, 100).toString().replace(/\\0.*$/s, '');
+            if (!name) break;
+            const size = parseInt(header.subarray(124, 136).toString().replace(/\\0.*$/s, '').trim(), 8);
+            if (!Number.isSafeInteger(size) || size < 0 || offset + 512 + size > tar.length) throw new Error('Invalid tar');
+            if (name === 'package/package.json') packageVersion = JSON.parse(tar.subarray(offset + 512, offset + 512 + size).toString()).version;
+            offset += 512 + Math.ceil(size / 512) * 512;
+          }
+          if (packageVersion !== release.version) throw new Error('Package version mismatch');
+          console.log('PASS: production release 2.2.0, Ed25519 signature, SHA-256, size, and package version');
+          NODE
