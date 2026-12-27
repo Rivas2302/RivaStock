@@ -232,32 +232,14 @@ async function syncHealth(owner: string): Promise<void> {
   }
 }
 
-// A conversation.started delivery can arrive before the account is mapped or before
-// message.received is delivered. Recover only the newest inbound message for that
-// mapped WhatsApp conversation. Never fetch another account's history.
-async function recoverWhatsAppStart(owner: string, event: {
-  accountId: string; profileId: string | null; conversationId: string | null;
-}): Promise<boolean> {
-  if (!db || !event.conversationId) return false;
-  const { data: connection, error: ce } = await db.from('omni_connections')
-    .select('id,profile_id').eq('owner_uid', owner).eq('account_id', event.accountId).eq('channel', 'whatsapp')
-    .eq('status', 'connected').maybeSingle();
-  if (ce || !connection || (event.profileId && event.profileId !== connection.profile_id)) return false;
-  const { data: conversation, error: ve } = await db.from('omni_conversations')
-    .select('id').eq('connection_id', connection.id).eq('external_id', event.conversationId).maybeSingle();
-  if (ve || !conversation) return false;
-  const { count, error: me } = await db.from('omni_messages')
-    .select('id', { count: 'exact', head: true }).eq('conversation_id', conversation.id);
-  if (me) return false;
-  if (count && count > 0) return true;
-  if (!key) return false;
-  const query = new URLSearchParams({ accountId: event.accountId, limit: '10', sortOrder: 'desc' });
-  const response = await fetch('https://zernio.com/api/v1/inbox/conversations/'
-    + encodeURIComponent(event.conversationId) + '/messages?' + query, {
+// Read-only Zernio requests use a fixed host and server-verified account IDs.
+async function zernioInboxPage(path: string): Promise<Record<string, unknown> | null> {
+  if (!key || !/^[/]conversations(?:[/][a-zA-Z0-9_:-]+[/]messages)?[?][a-zA-Z0-9_=&%:-]+$/.test(path)) return null;
+  const response = await fetch('https://zernio.com/api/v1/inbox' + path, {
     headers: { Authorization: 'Bearer ' + key, Accept: 'application/json' },
-    redirect: 'error', signal: AbortSignal.timeout(4000),
+    redirect: 'error', signal: AbortSignal.timeout(5000),
   });
-  if (!response.ok || !response.body) return false;
+  if (!response.ok || !response.body) return null;
   const reader = response.body.getReader(), chunks: Uint8Array[] = [];
   let size = 0;
   try {
@@ -265,64 +247,60 @@ async function recoverWhatsAppStart(owner: string, event: {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.length;
-      if (size > 512 * 1024) { await reader.cancel(); return false; }
+      if (size > 1024 * 1024) { await reader.cancel(); return null; }
       chunks.push(value);
     }
   } finally { reader.releaseLock(); }
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
-  const page = record(JSON.parse(new TextDecoder().decode(bytes)));
-  if (!Array.isArray(page?.messages)) return false;
-  for (const item of page.messages) {
-    const m = record(item);
-    if (!m || m.accountId !== event.accountId || m.conversationId !== event.conversationId
-      || m.platform !== 'whatsapp' || m.direction !== 'incoming' || m.isDeleted === true
-      || typeof m.id !== 'string' || !m.id.length || m.id.length > 200
-      || typeof m.createdAt !== 'string' || !Number.isFinite(Date.parse(m.createdAt))) continue;
+  return record(JSON.parse(new TextDecoder().decode(bytes)));
+}
+
+// On an explicit sync, recover at most the latest message of the sole connected
+// WhatsApp account. Skip ambiguous accounts and never import a history window.
+async function syncLatestWhatsApp(owner: string): Promise<boolean> {
+  if (!db) return false;
+  const { data: connections, error } = await db.from('omni_connections')
+    .select('account_id,profile_id').eq('owner_uid', owner).eq('channel', 'whatsapp')
+    .eq('status', 'connected').limit(2);
+  if (error) return false;
+  if (!connections?.length) return true;
+  if (connections.length !== 1) return false;
+  const account = providerId(connections[0].account_id), profile = providerId(connections[0].profile_id);
+  if (!account || !profile) return false;
+  try {
+    const page = await zernioInboxPage('/conversations?' + new URLSearchParams({ accountId: account, limit: '1' }));
+    if (!Array.isArray(page?.data)) return false;
+    if (!page.data.length) return true;
+    const conversation = record(page.data[0]), id = providerId(conversation?.id);
+    if (!conversation || !id || conversation.accountId !== account || conversation.platform !== 'whatsapp') return false;
+    const messages = await zernioInboxPage('/conversations/' + id + '/messages?' +
+      new URLSearchParams({ accountId: account, limit: '1', sortOrder: 'desc' }));
+    if (!Array.isArray(messages?.messages)) return false;
+    if (!messages.messages.length) return true;
+    const m = record(messages.messages[0]);
+    if (!m || m.accountId !== account || m.conversationId !== id || m.platform !== 'whatsapp') return false;
+    if (m.direction !== 'incoming' || m.isDeleted === true || m.contentNotRetained === true) return true;
+    if (typeof m.id !== 'string' || !m.id.length || m.id.length > 200
+      || typeof m.createdAt !== 'string' || !Number.isFinite(Date.parse(m.createdAt))
+      || Date.parse(m.createdAt) < Date.now() - 24 * 60 * 60 * 1000) return false;
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',
-      new TextEncoder().encode(JSON.stringify([event.accountId, event.conversationId, m.id]))));
-    const id = 'history_' + Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
+      new TextEncoder().encode(JSON.stringify([account, id, m.id]))));
+    const eventId = 'history_' + Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
     const attachments = Array.isArray(m.attachments) ? m.attachments.slice(0, 20).map((a, index) => {
       const type = record(a)?.type;
       return { index, type: typeof type === 'string' && ['image','video','file','audio','sticker','share'].includes(type) ? type : 'other' };
     }) : [];
-    const { data, error } = await db.rpc('omni_ingest', { p_event: {
-      id, type: 'message.received', createdAt: m.createdAt, accountId: event.accountId,
-      profileId: connection.profile_id, channel: 'whatsapp', conversationId: event.conversationId,
-      messageId: m.id, direction: 'incoming', text: typeof m.message === 'string' ? m.message.slice(0, 8000) : null,
+    const { data, error: ingestError } = await db.rpc('omni_ingest', { p_event: {
+      id: eventId, type: 'message.received', createdAt: m.createdAt, accountId: account,
+      profileId: profile, channel: 'whatsapp', conversationId: id, messageId: m.id,
+      direction: 'incoming', text: typeof m.message === 'string' ? m.message.slice(0, 8000) : null,
       senderName: typeof m.senderName === 'string' ? m.senderName.slice(0, 160) : null,
       attachments, standby: false, test: false, historical: true,
     } });
-    return !error && data !== 'unrouted';
-  }
-  // The provider may not yet have stored the first message. Its normal
-  // message.received webhook will still be processed independently.
-  return true;
-}
-
-async function recoverEmptyWhatsApp(owner: string): Promise<boolean> {
-  if (!db) return false;
-  const { data: connections, error: ce } = await db.from('omni_connections')
-    .select('id,account_id,profile_id').eq('owner_uid', owner).eq('channel', 'whatsapp').eq('status', 'connected');
-  if (ce) return false;
-  if (!connections?.length) return true;
-  const { data: conversations, error: ve } = await db.from('omni_conversations')
-    .select('connection_id,external_id').eq('owner_uid', owner)
-    .in('connection_id', connections.map(c => c.id)).order('last_at', { ascending: false }).limit(10);
-  if (ve) return false;
-  let complete = true;
-  for (const conversation of conversations ?? []) {
-    const connection = connections.find(c => c.id === conversation.connection_id);
-    if (!connection || !providerId(connection.account_id) || !providerId(connection.profile_id)
-      || typeof conversation.external_id !== 'string' || !conversation.external_id.length
-      || conversation.external_id.length > 200) continue;
-    try {
-      if (!await recoverWhatsAppStart(owner, { accountId: connection.account_id,
-        profileId: connection.profile_id, conversationId: conversation.external_id })) complete = false;
-    } catch { complete = false; }
-  }
-  return complete;
+    return !ingestError && data !== 'unrouted';
+  } catch { return false; }
 }
 
 Deno.serve(async (req: Request) => {
@@ -386,7 +364,7 @@ Deno.serve(async (req: Request) => {
       const recovered = await syncProfileWhatsApp(owner);
       const result = await syncAttempts(owner, auth.user.id);
       await syncHealth(owner);
-      const whatsappRecoveryComplete = await recoverEmptyWhatsApp(owner);
+      const whatsappRecoveryComplete = await syncLatestWhatsApp(owner);
       return response({ ok: true, ...result, recovered, whatsappRecoveryComplete }, 200, origin);
     }
     if (action === 'history') {
