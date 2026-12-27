@@ -23,7 +23,7 @@ export interface AIBridgeStatus {
 }
 
 export type AIBridgeProfile = 'savings' | 'balanced' | 'performance';
-export type AIBridgeControlAction = 'pause' | 'resume' | 'restart' | 'check' | 'update' | 'defer' | 'profile' | 'auto' | 'diagnose';
+export type AIBridgeControlAction = 'pause' | 'resume' | 'stop' | 'restart' | 'check' | 'update' | 'defer' | 'profile' | 'auto' | 'diagnose';
 export interface AIBridgeControlStatus {
   state?: 'connected' | 'paused' | 'updating' | 'attention' | 'reconnecting';
   version?: string | null;

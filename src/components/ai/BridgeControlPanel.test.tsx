@@ -22,6 +22,8 @@ describe('BridgeControlPanel', () => {
     expect(html).toContain('2.2.0');
     expect(html).toContain('Sin datos');
     expect(html).toContain('requiere un paquete con clave de firma');
+    expect(html).toContain('Detener Bridge');
+    expect(html).toContain('RivaStock AI Bridge - Desinstalar');
   });
   it('hides controls for an older worker and disables stale controls', () => {
     expect(renderToStaticMarkup(<BridgeControlPanel status={{ ...status, control: null }} canWrite refresh={refresh}/>)).toBe('');

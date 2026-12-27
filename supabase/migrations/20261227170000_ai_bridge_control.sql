@@ -34,7 +34,7 @@ BEGIN
     WHERE id = p_device AND user_id = v_user AND revoked_at IS NULL) THEN
     RAISE EXCEPTION 'Computadora no vinculada';
   END IF;
-  IF p_action IS NULL OR p_action NOT IN ('pause','resume','restart','check','update','defer','profile','auto','diagnose')
+  IF p_action IS NULL OR p_action NOT IN ('pause','resume','stop','restart','check','update','defer','profile','auto','diagnose')
     OR (p_action = 'profile' AND (p_value IS NULL OR COALESCE(p_value #>> '{}', '') NOT IN ('savings','balanced','performance')))
     OR (p_action = 'auto' AND (p_value IS NULL OR jsonb_typeof(p_value) <> 'boolean'))
     OR (p_action NOT IN ('profile','auto') AND p_value IS NOT NULL) THEN

@@ -38,6 +38,13 @@ test('Bridge control enforces ownership, closed commands and busy update guard',
     assert.equal(synced.rows[0].value.profile, 'savings');
     assert.equal(synced.rows[0].value.autoUpdate, false);
     assert.equal(synced.rows[0].value.command, null);
+    await db.exec('RESET ROLE; SET ROLE authenticated');
+    await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [owner]);
+    const stopRequest = await db.query('SELECT ai_bridge_control_request($1,$2) AS id', [device, 'stop']);
+    await db.exec('RESET ROLE; SET ROLE service_role');
+    const stopCommand = await db.query('SELECT ai_bridge_control_sync($1,$2,$3) AS value', [owner, device, '{}']);
+    assert.equal(stopCommand.rows[0].value.command.action, 'stop');
+    await db.query('SELECT ai_bridge_control_sync($1,$2,$3,$4)', [owner, device, '{}', stopRequest.rows[0].id]);
     await db.exec('RESET ROLE');
     await db.query('INSERT INTO ai_jobs VALUES ($1,$2,$3)', [owner, device, 'processing']);
     const busy = await db.query('SELECT ai_bridge_prepare_update($1,$2) AS value', [owner, device]);

@@ -26,7 +26,7 @@
 | B2.5–B2.6 | `src/knowledge/embed.ts`, lanzador y panel | Carga diferida del modelo, lotes según perfil y rotación de registros. Sin cambios al modelo de IA elegido | Medir consumo y validar liberación de memoria |
 | B3.1–B3.3 | `windows/update-core.mjs`, `scripts/package-ai-bridge.mjs` | Ed25519, SHA-256, límites y rechazo de rutas y enlaces. Pruebas de firma, alteraciones y extracción aprobadas. Se verificó un paquete real firmado con clave efímera | Configurar una clave de publicación permanente y custodiarla fuera del repositorio |
 | B3.4-B3.6 | Lanzador, Edge Function y migración de control | Preparación separada, reserva de actualización, drenaje, período de salud, reversión y aplazamiento. La actualización automática queda apagada hasta que el propietario la active en RivaStock | Validación de actualización completa, corte eléctrico y recuperación en Windows |
-| B4.1–B4.4 | `BridgeControlPanel.tsx`, `src/lib/aiBridge.ts`, Edge Function y migración | Controles cerrados, telemetría, eventos e historial. Pruebas de render y SQL con PGlite aprobadas | Validar autorización y comunicación de punta a punta en staging |
+| B4.1-B4.4 | `BridgeControlPanel.tsx`, `src/lib/aiBridge.ts`, Edge Function y migración | Estado, pausa, detención, reinicio, telemetría, eventos e historial. Actualizaciones automáticas opt-in. Pruebas de render y SQL con PGlite aprobadas | Validar autorización y comunicación de punta a punta en staging |
 | B4.5 | `BridgeControlPanel.tsx` | Diseño adaptable y etiquetas accesibles en el código | Revisión visual real en 360, 375, 390 y 412 px, tablet y escritorio |
 
 ## Verificaciones y bloqueos

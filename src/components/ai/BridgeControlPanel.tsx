@@ -73,6 +73,7 @@ export default function BridgeControlPanel({ status, canWrite, refresh }: {
       <button className={button} disabled={disabled} onClick={() => void send(control.state === 'paused' ? 'resume' : 'pause')}>
         {control.state === 'paused' ? 'Reanudar' : 'Pausar'}</button>
       <button className={button} disabled={disabled} onClick={() => void send('restart')}>Reiniciar</button>
+      <button className={button} disabled={disabled} onClick={() => void send('stop')}>Detener Bridge</button>
       <button className={button} disabled={disabled} onClick={() => void send('check')}>Buscar actualizaciones</button>
       <button className={button} disabled={disabled || !control.signedUpdates || !control.availableVersion}
         onClick={() => void send('update')}>Actualizar ahora</button>
