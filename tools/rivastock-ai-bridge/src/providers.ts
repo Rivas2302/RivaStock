@@ -329,11 +329,11 @@ async function chatWorkingDirectory(sessionDirectory: string | undefined, provid
   const directory = resolve(root, provider, chatId);
   if (!directory.startsWith(`${root}${sep}`)) throw new Error('La ruta del chat no es válida.');
   await mkdir(root, { recursive: true });
-  await ensureSafeDirectory(root);
+  const canonicalRoot = await ensureSafeDirectory(root);
   await mkdir(resolve(root, provider), { recursive: true });
-  await ensureSafeDirectory(resolve(root, provider));
+  await ensureSafeDirectory(resolve(root, provider), resolve(canonicalRoot, provider));
   await mkdir(directory, { recursive: true });
-  await ensureSafeDirectory(directory);
+  await ensureSafeDirectory(directory, resolve(canonicalRoot, provider, chatId));
   return directory;
 }
 
@@ -355,18 +355,23 @@ export async function cleanChatSessionDirectory(
   }
 
   if (!await pathExists(root)) return;
-  await ensureSafeDirectory(root);
+  const canonicalRoot = await ensureSafeDirectory(root);
   if (!await pathExists(providerDirectory)) return;
-  await ensureSafeDirectory(providerDirectory);
+  await ensureSafeDirectory(providerDirectory, resolve(canonicalRoot, provider));
   if (!await pathExists(chatDirectory)) return;
+  await ensureSafeDirectory(chatDirectory, resolve(canonicalRoot, provider, chatId));
   await assertNoSymlinks(chatDirectory);
   await rm(chatDirectory, { recursive: true, force: false });
 }
 
-async function ensureSafeDirectory(path: string): Promise<void> {
+async function ensureSafeDirectory(path: string, expectedPath?: string): Promise<string> {
   const info = await lstat(path);
   if (info.isSymbolicLink() || !info.isDirectory()) throw new Error('La carpeta de sesión contiene un enlace simbólico.');
-  if (relative(resolve(path), resolve(await realpath(path))) !== '') throw new Error('La carpeta de sesión sale del directorio permitido.');
+  const canonical = await realpath(path);
+  if (expectedPath && relative(resolve(expectedPath), resolve(canonical)) !== '') {
+    throw new Error('La carpeta de sesión sale del directorio permitido.');
+  }
+  return canonical;
 }
 
 async function assertNoSymlinks(path: string): Promise<void> {
