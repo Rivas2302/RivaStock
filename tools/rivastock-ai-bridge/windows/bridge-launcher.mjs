@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
+import { checkLegacyWorkerLock, LegacyLockError } from './legacy-lock.mjs';
 import { compareVersions, downloadBounded, extractPackage, LAUNCHER_VERSION, shouldInstallUpdate, verifyManifest, verifyPackage } from './update-core.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -134,9 +135,10 @@ export async function installFromDirectory(source, configFile, root = defaultRoo
   if (manifest?.name !== 'rivastock-ai-bridge') throw new Error('Paquete inválido.');
   const destination = versionDirectory(root, manifest.version);
   if (existsSync(join(root, 'active.json'))) throw new Error('Ya existe una instalación administrada.');
-  if (existsSync(join(state, 'worker.lock')) || existsSync(join(state, 'supervisor.lock'))) {
-    throw new Error('Hay un Bridge activo. Cerrá el anterior antes de migrar.');
+  if (existsSync(join(state, 'supervisor.lock'))) {
+    throw new Error('Hay un supervisor activo. Cerrá el Bridge anterior antes de migrar.');
   }
+  await checkLegacyWorkerLock(state);
   const supplied = parseConfig(await readFile(configFile, 'utf8'));
   const savedPath = join(state, 'bridge.env');
   if (existsSync(savedPath)) {
@@ -155,6 +157,7 @@ export async function installFromDirectory(source, configFile, root = defaultRoo
       filter: path => path !== join(source, '.env') });
     await cp(join(stage, 'windows', 'bridge-launcher.mjs'), join(root, 'launcher', 'bridge-launcher.mjs'));
     await cp(join(stage, 'windows', 'update-core.mjs'), join(root, 'launcher', 'update-core.mjs'));
+    await cp(join(stage, 'windows', 'legacy-lock.mjs'), join(root, 'launcher', 'legacy-lock.mjs'));
     await cp(join(stage, 'windows', 'configure-startup.ps1'), join(root, 'launcher', 'configure-startup.ps1'));
     const key = join(stage, 'windows', 'trusted-update-key.pem');
     if (existsSync(key)) await cp(key, join(root, 'launcher', 'trusted-update-key.pem'));
@@ -564,7 +567,7 @@ export async function uninstall(confirm, purge = false, root = defaultRoot(), st
     const pkg = stat.isDirectory() && !stat.isSymbolicLink() ? await json(join(dir, 'package.json')) : null;
     if (pkg?.name === 'rivastock-ai-bridge' && pkg.version === version) await rm(dir, { recursive: true, force: true });
   }
-  for (const name of ['start.vbs', 'uninstall.vbs', 'bridge-launcher.mjs', 'update-core.mjs',
+  for (const name of ['start.vbs', 'uninstall.vbs', 'bridge-launcher.mjs', 'update-core.mjs', 'legacy-lock.mjs',
     'configure-startup.ps1', 'trusted-update-key.pem']) {
     await rm(join(root, 'launcher', name), { force: true });
   }
@@ -581,8 +584,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     else if (mode === 'uninstall') await uninstall(value, flag === '--confirm-delete-state');
     else if (mode === 'status') console.log(JSON.stringify(await json(join(defaultState(), 'status.json')), null, 2));
     else await sendControl(mode, mode === 'auto' ? value === 'true' : value);
-  } catch {
-    process.stderr.write(safeError() + '\n');
+  } catch (error) {
+    process.stderr.write((error instanceof LegacyLockError ? error.message : safeError()) + '\n');
     process.exitCode = 1;
   }
 }
