@@ -1,0 +1,67 @@
+name: AI Bridge release validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/rivastock-ai-bridge/**'
+      - 'src/components/ai/BridgeControlPanel*'
+      - 'src/lib/aiBridge*'
+      - 'src/pages/AIHub.tsx'
+      - 'supabase/functions/ai-bridge/**'
+      - 'supabase/migrations/*ai_bridge_control.sql'
+      - 'scripts/*ai-bridge*'
+      - 'public/downloads/rivastock-ai-bridge-updater.ps1'
+      - '.github/workflows/ai-bridge-validation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - id: install
+        run: npm ci --no-audit --no-fund
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run check:no-secrets
+      - id: build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npm run perf:check
+
+  worker:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - id: install
+        working-directory: tools/rivastock-ai-bridge
+        run: npm ci --no-audit --no-fund
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: tools/rivastock-ai-bridge
+        run: npm run typecheck
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: tools/rivastock-ai-bridge
+        run: npm test
+      - if: ${{ !cancelled() && runner.os == 'Windows' && steps.install.outcome == 'success' }}
+        run: node --test scripts/test-ai-bridge-legacy-updater.mjs
