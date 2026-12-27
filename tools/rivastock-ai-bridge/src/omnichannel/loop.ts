@@ -1,6 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { EMBEDDING_MODEL, embedQuery } from '../knowledge/embed.ts';
 import { generateCatalogBotAnswer } from './generate.ts';
+import { groundedQuickReply } from './quickReply.ts';
 import type { CatalogBotProduct, CatalogBotSource } from './types.ts';
 
 interface Task { id: string; question: string }
@@ -38,14 +39,18 @@ export async function runOmnichannelLoop(options: {
         const embedding = await embedQuery(task.question);
         const context = await call<Context>('context', { id: task.id, embedding, model: EMBEDDING_MODEL });
         if (!context || options.isStopping()) continue;
-        const answer = await generateCatalogBotAnswer({
-          question: clean(task.question),
-          sources: context.sources.map(s => ({ title: clean(s.title), section_path: clean(s.section_path), content: clean(s.content) })),
-          products: context.products.map(p => ({ ...p, name: clean(p.name), category: clean(p.category), description: clean(p.description) })),
-        });
+        const question = clean(task.question);
+        const sources = context.sources.map(s => ({ title: clean(s.title), section_path: clean(s.section_path), content: clean(s.content) }));
+        const products = context.products.map(p => ({ ...p, name: clean(p.name), category: clean(p.category), description: clean(p.description) }));
+        const answer = (sources.length || products.length ? groundedQuickReply(question, products) : null)
+          ?? await generateCatalogBotAnswer({ question, sources, products });
         if (answer && hasSupportedPrices(answer, context.products)) await call('complete', { id: task.id, answer });
-        else await call('fail', { id: task.id });
+        else {
+          options.log('Bandeja IA: no se obtuvo una respuesta respaldada por las fuentes.');
+          await call('fail', { id: task.id });
+        }
       } catch {
+        options.log('Bandeja IA: falló la generación de la sugerencia.');
         await call('fail', { id: task.id }).catch(() => undefined);
       }
     } catch {
