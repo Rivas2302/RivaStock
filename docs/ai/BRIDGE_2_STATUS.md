@@ -69,3 +69,14 @@
 - Suite completa Bridge: 143 aprobadas, 5 fallidas, 1 omitida (149). La prueba de eliminacion de sesion seleccionada paso al repetirla en una ruta temporal normal con espacios; las pruebas de enlaces simbolicos siguen bloqueadas por EPERM y dos suites tienen dependencias ausentes.
 
 - En staging: tabla i_bridge_control con RLS activo; anon no puede leer ni invocar RPC de propietario; authenticated puede solicitar control y service_role sincronizar. El linter global muestra advertencias SECURITY DEFINER de 65 funciones, incluida la RPC protegida de propietario; no reporta como anon el nuevo control. El request HTTP desde este entorno no pudo ejecutarse por bloqueo de red.
+
+## Revalidación de lanzamiento del 27/12
+
+- El respaldo se intentó contra `nkfqhuqrgrpfufdymkcr` en un directorio aislado. La CLI agotó el tiempo al preparar la conexión. La resolución DNS de `api.supabase.com`, `registry.npmjs.org` y `github.com` falló desde el entorno local. No se obtuvo un respaldo nuevo verificable.
+- El respaldo local más reciente identificado es del 30/11 y su manifiesto de Storage indica producción. Su antigüedad impide usarlo como respaldo actual. No se modificó producción.
+- Se agregó una comprobación que rechaza un proyecto vinculado diferente del solicitado antes de iniciar el respaldo. La prueba de regresión pasó.
+- La instalación con los lockfiles desde la caché local completó ambas dependencias. El build pasó. Las dos incidencias de TypeScript de la app también se reproducen en `main`. La comprobación de rendimiento excede presupuestos en ambas ramas. Se cargó el panel del Bridge bajo demanda para reducir su costo inicial.
+- Las pruebas dirigidas de control, firma, actualizador y migraciones pasaron. Cuatro pruebas SQL que agotaron el tiempo bajo carga pasaron al ejecutarse secuencialmente. La suite general conserva fallos preexistentes.
+- La CI de Windows reveló un fallo en la validación de rutas de sesiones. Se corrigió usando una raíz canónica y conservando las comprobaciones de enlaces. El worker pasó en Windows y Linux en la ejecución posterior.
+- Producción conserva `ai-bridge` v32, sin `ai_bridge_control`. Staging conserva v14. Hay un vínculo activo en producción y ningún heartbeat en los últimos cinco minutos. No se instaló una versión en la PC real.
+- El lanzamiento sigue pendiente de un respaldo actual verificado, del flujo real de staging y de la coordinación de migración y despliegue. Los checks de Preview no constituyen una publicación en producción.
