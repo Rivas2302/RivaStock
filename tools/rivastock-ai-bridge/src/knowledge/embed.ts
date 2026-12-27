@@ -1,4 +1,4 @@
-import { env, pipeline, type FeatureExtractionPipeline } from '@huggingface/transformers';
+import type { FeatureExtractionPipeline } from '@huggingface/transformers';
 
 export const EMBEDDING_MODEL = 'Xenova/multilingual-e5-small';
 export const EMBEDDING_DIMENSIONS = 384;
@@ -6,6 +6,8 @@ export const QUERY_PREFIX = 'query: ';
 export const PASSAGE_PREFIX = 'passage: ';
 
 let extractor: Promise<FeatureExtractionPipeline> | null = null;
+let modelCacheDirectory: string | undefined;
+let transformerEnv: typeof import('@huggingface/transformers').env | undefined;
 type FeaturePipelineFactory = (
   task: 'feature-extraction',
   model: string,
@@ -13,13 +15,18 @@ type FeaturePipelineFactory = (
 ) => Promise<FeatureExtractionPipeline>;
 
 export function configureModelCache(directory: string): void {
-  env.cacheDir = directory;
+  modelCacheDirectory = directory;
+  if (transformerEnv) transformerEnv.cacheDir = directory;
 }
 
 function getExtractor(): Promise<FeatureExtractionPipeline> {
   if (!extractor) {
-    const createPipeline = pipeline as unknown as FeaturePipelineFactory;
-    extractor = createPipeline('feature-extraction', EMBEDDING_MODEL, { dtype: 'q8' })
+    extractor = import('@huggingface/transformers').then(({ env, pipeline }) => {
+      transformerEnv = env;
+      if (modelCacheDirectory) env.cacheDir = modelCacheDirectory;
+      const createPipeline = pipeline as unknown as FeaturePipelineFactory;
+      return createPipeline('feature-extraction', EMBEDDING_MODEL, { dtype: 'q8' });
+    })
       .catch((error: unknown) => {
         extractor = null;
         throw error;
@@ -28,7 +35,11 @@ function getExtractor(): Promise<FeatureExtractionPipeline> {
   return extractor;
 }
 
-export async function embedTexts(texts: string[], batchSize = 16): Promise<number[][]> {
+export function resourceBatchSize(profile = process.env.AI_BRIDGE_RESOURCE_PROFILE): number {
+  return profile === 'savings' ? 4 : profile === 'performance' ? 32 : 16;
+}
+
+export async function embedTexts(texts: string[], batchSize = resourceBatchSize()): Promise<number[][]> {
   if (!Number.isInteger(batchSize) || batchSize < 1) throw new RangeError('El lote de embeddings debe ser positivo.');
   if (texts.some((text) => typeof text !== 'string')) throw new TypeError('El texto para embeddings debe ser válido.');
   const fx = await getExtractor();

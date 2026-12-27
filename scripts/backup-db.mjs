@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { mkdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -270,6 +270,16 @@ function makePgEnvironment(connection) {
   return environment;
 }
 
+function validateLinkedProjectRef(linkedRef, expectedRef) {
+  const linked = String(linkedRef ?? '').trim();
+  const expected = String(expectedRef ?? '').trim();
+  if (!/^[a-z0-9]{20}$/.test(linked)) throw new Error('backup-project-link-invalid');
+  if (!/^[a-z0-9]{20}$/.test(expected) || linked !== expected) {
+    throw new Error('backup-project-mismatch');
+  }
+  return linked;
+}
+
 function runSupabaseDryRun() {
   const override = process.env.SUPABASE_CLI_BIN;
   let binary = override || 'supabase';
@@ -293,7 +303,19 @@ function runSupabaseDryRun() {
     maxBuffer: 8 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  if (result.error || result.status !== 0) throw new Error('Supabase connection plan failed');
+  if (result.error || result.status !== 0) {
+    // Do not propagate CLI output; it may contain temporary database credentials.
+    const diagnostic = String(result.stdout || '') + '\n' + String(result.stderr || '');
+    const category = result.error?.code === 'ETIMEDOUT' ? 'connection-timeout'
+      : /ENOTFOUND|EAI_AGAIN|could not resolve|no such host|dns resolution/i.test(diagnostic) ? 'dns-resolution'
+      : /not logged in|access token.*(?:missing|required|not provided)|unauthorized|authentication failed/i.test(diagnostic) ? 'authentication'
+      : /EPERM|EACCES|permission denied|access denied/i.test(diagnostic) ? 'permission'
+      : /network error|connection refused|connection timed out|fetch failed|ECONNRESET/i.test(diagnostic) ? 'network'
+      : /not linked|project ref not found/i.test(diagnostic) ? 'project-link'
+      : /unknown flag|unrecognized option/i.test(diagnostic) ? 'cli-arguments'
+      : 'unknown';
+    throw new Error('Supabase connection plan failed (' + category + ')');
+  }
 
   const outputCandidates = [result.stdout || '', result.stderr || ''];
   for (const candidate of outputCandidates) {
@@ -539,6 +561,13 @@ function parseScriptArgs(argv) {
 
 async function runBackup(argv = process.argv.slice(2)) {
   const { withStorage, backupDir: requestedBackupDir } = parseScriptArgs(argv);
+  // The CLI reads the linked project, while Storage may use the configured ref.
+  // Reject a mismatch before opening a connection or creating backup files.
+  if (process.env.SUPABASE_PROJECT_REF?.trim()) {
+    const linkedPath = join(ROOT, 'supabase', '.temp', 'project-ref');
+    const linked = existsSync(linkedPath) ? readFileSync(linkedPath, 'utf8') : '';
+    validateLinkedProjectRef(linked, process.env.SUPABASE_PROJECT_REF);
+  }
   const { connection } = runSupabaseDryRun();
   const pgEnvironment = makePgEnvironment(connection);
   const pgDumpBinary = process.env.PG_DUMP_BIN || 'pg_dump';
@@ -658,4 +687,5 @@ export {
   parseDryRunOutput,
   runBackup,
   tokenizeShell,
+  validateLinkedProjectRef,
 };

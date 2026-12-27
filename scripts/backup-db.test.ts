@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const SCRIPT = fileURLToPath(new URL('./backup-db.mjs', import.meta.url));
-const { compareCounts, parseScriptArgs } = await import('./backup-db.mjs');
+const { compareCounts, parseScriptArgs, validateLinkedProjectRef } = await import('./backup-db.mjs');
 
 describe('database backup row-count verification', () => {
   it('accepts a dump count matching either exact live count around the export', () => {
@@ -100,5 +100,15 @@ process.stdin.on('data', (chunk) => {
     } finally {
       await rm(temp, { recursive: true, force: true });
     }
+  });
+});
+
+describe('database backup project identity', () => {
+  it('requires the linked database to match the requested project', () => {
+    const production = 'nkfqhuqrgrpfufdymkcr';
+    const staging = 'unrzysmpbyskjcxxzhgg';
+    expect(validateLinkedProjectRef(production, production)).toBe(production);
+    expect(() => validateLinkedProjectRef(staging, production)).toThrow('backup-project-mismatch');
+    expect(() => validateLinkedProjectRef('', production)).toThrow('backup-project-link-invalid');
   });
 });

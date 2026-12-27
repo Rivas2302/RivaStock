@@ -19,6 +19,29 @@ export interface AIBridgeStatus {
   legacy: boolean;
   device: { id: string; name: string } | null;
   security?: AIBridgeSecurity;
+  control?: AIBridgeControlStatus | null;
+}
+
+export type AIBridgeProfile = 'savings' | 'balanced' | 'performance';
+export type AIBridgeControlAction = 'pause' | 'resume' | 'stop' | 'restart' | 'check' | 'update' | 'defer' | 'profile' | 'auto' | 'diagnose';
+export interface AIBridgeControlStatus {
+  state?: 'connected' | 'paused' | 'updating' | 'attention' | 'reconnecting';
+  version?: string | null;
+  availableVersion?: string | null;
+  launcherVersion?: string | null;
+  cpuPercent?: number | null;
+  memoryBytes?: number | null;
+  freeBytes?: number | null;
+  uptimeSeconds?: number | null;
+  signedUpdates?: boolean;
+  deferredUntil?: string | null;
+  pendingTasks?: number;
+  events?: Array<{ code: string; at: string }>;
+  history?: Array<{ version: string; result: 'installed' | 'rolled_back'; at: string }>;
+  reportedAt: string | null;
+  profile: AIBridgeProfile;
+  autoUpdate: boolean;
+  pending: boolean;
 }
 
 export interface AIBridgePairing {
@@ -331,6 +354,10 @@ export async function sendAIChatMessage(
 
 export async function getAIBridgeState(): Promise<AIBridgeStatus> {
   return invoke({ action: 'status' });
+}
+
+export async function requestAIBridgeControl(deviceId: string, control: AIBridgeControlAction, value?: string | boolean): Promise<void> {
+  await invoke({ action: 'bridge_control_request', device_id: deviceId, control, ...(value === undefined ? {} : { value }) });
 }
 
 export async function pairAIBridgeDevice(name = 'Mi PC'): Promise<AIBridgePairing> {

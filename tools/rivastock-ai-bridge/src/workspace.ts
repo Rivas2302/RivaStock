@@ -45,7 +45,10 @@ export async function syncWorkspaceFiles(rootDirectory: string, files: AIWorkspa
     if (!currentPaths.has(oldPath)) await removeManagedFile(root, oldPath);
   }
 
-  await writeManifest(root, [...currentPaths].sort());
+  const sortedPaths = [...currentPaths].sort();
+  if (JSON.stringify(previousPaths) !== JSON.stringify(sortedPaths)) {
+    await writeManifest(root, sortedPaths);
+  }
 }
 
 export function createWorkspaceContext(files: AIWorkspaceFile[], maxCharacters = 60_000): string {
@@ -223,6 +226,8 @@ async function writeManagedFile(root: string, relativePath: string, content: str
   if (targetInfo && (!targetInfo.isFile() || targetInfo.isSymbolicLink())) {
     throw new Error('Se encontró un elemento inválido en la carpeta de conocimiento.');
   }
+  if (targetInfo?.size === Buffer.byteLength(content, 'utf8')
+    && await readFile(target, 'utf8') === content) return;
   const temporary = join(directory, `.rivastock-${randomUUID()}.tmp`);
   await writeFile(temporary, content, { encoding: 'utf8', flag: 'wx' });
   await rename(temporary, target).catch(async (error) => {
