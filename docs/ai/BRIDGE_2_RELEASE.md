@@ -1,0 +1,46 @@
+# Publicación del AI Bridge 2
+
+## Firma de versiones
+
+El proceso de empaquetado acepta una clave privada Ed25519 mediante
+`RIVASTOCK_BRIDGE_SIGNING_KEY_BASE64` (recomendado para el entorno protegido de
+Vercel) o `RIVASTOCK_BRIDGE_SIGNING_KEY_FILE` (uso local). Configurá solo una.
+No guardar la clave en Git ni incluirla en el paquete o en variables públicas
+de Vite. Un build de producción en Vercel falla si falta la firma.
+
+El script `npm run package:ai-bridge` genera el paquete versionado, el manifiesto
+firmado y la clave pública. La misma clave pública se incorpora al paquete para
+que el lanzador la conserve como referencia de confianza. Las versiones
+posteriores deben firmarse con la misma clave. La rotación requiere una
+migración explícita del lanzador instalado.
+
+Sin la clave, el empaquetado de desarrollo genera un archivo sin firma. La
+instalación de producción y las actualizaciones automáticas lo rechazan.
+El modo de desarrollo de Vite permite probar el instalador sin firma.
+
+## Validación previa
+
+1. Instalar dependencias con los lockfiles del proyecto y del Bridge.
+2. Ejecutar lint, pruebas, build, perf:check y las comprobaciones del Bridge.
+3. Aplicar la migración aditiva del control en staging y desplegar allí la Edge Function.
+4. Vincular una PC de prueba con una cuenta de staging y verificar el aislamiento.
+5. Probar inicio sin red, reconexión, dos chats, drenaje, firma inválida, rollback y desinstalación.
+6. Medir ventanas visibles, foco, CPU, RAM y latencia en un entorno Windows de prueba.
+7. Verificar la recuperación tras apagar la PC durante una activación.
+
+## Transición
+
+El primer Bridge 2 requiere una instalación manual. Cerrá la versión anterior
+antes de instalar. El instalador rechaza la migración si encuentra un worker
+activo y conserva las sesiones existentes. La vinculación nueva reemplaza la
+credencial anterior de RivaStock.
+
+Para producción, realizar un respaldo verificable antes de aplicar la
+migración. Publicar desde main actualizado y pusheado después de aprobar las
+pruebas de staging. Aplicar la migración antes de la Edge Function nueva.
+Las instalaciones previas conservan su protocolo de trabajo.
+
+Una vez instalado el lanzador firmado, las versiones normales se consultan
+cada seis horas con variación aleatoria. El paquete se prepara en otra carpeta
+antes de solicitar el drenaje. El lanzador conserva la versión anterior para
+recuperarse de una activación incompleta.

@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { availableParallelism } from 'node:os';
 import { mkdir, open } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import * as lockfile from 'proper-lockfile';
-import { BridgeClient } from './client.ts';
+import { BridgeAuthorizationError, BridgeClient } from './client.ts';
 import { configureModelCache } from './knowledge/embed.ts';
 import { KnowledgeClient } from './knowledge/client.ts';
 import { runOmnichannelLoop } from './omnichannel/loop.ts';
@@ -35,6 +36,23 @@ const CHAT_EXECUTION_TIMEOUT_MS = 600_000;
 const HEARTBEAT_INTERVAL_MS = 2 * 60_000;
 const WORKSPACE_SYNC_INTERVAL_MS = 5 * 60_000;
 const config = loadConfig();
+let metricsTimer: NodeJS.Timeout | undefined;
+if (process.send) {
+  let previousCpu = process.cpuUsage();
+  let previousTime = performance.now();
+  metricsTimer = setInterval(() => {
+    const cpu = process.cpuUsage();
+    const time = performance.now();
+    const used = cpu.user + cpu.system - previousCpu.user - previousCpu.system;
+    const percent = Math.max(0, Math.min(100, used / Math.max(1, (time - previousTime) * 1000)
+      / availableParallelism() * 100));
+    if (process.connected) process.send?.({ type: 'bridge-metrics', cpuPercent: percent,
+      memoryBytes: process.memoryUsage().rss, uptimeSeconds: Math.floor(process.uptime()) }, () => {});
+    previousCpu = cpu;
+    previousTime = time;
+  }, 30000);
+  metricsTimer.unref();
+}
 const client = new BridgeClient(config.endpoint, config.token);
 const knowledgeClient = config.knowledgeEndpoint ? new KnowledgeClient(config.knowledgeEndpoint, config.token) : null;
 const supervisorClient = config.automationEndpoint ? new SupervisorClient(config.automationEndpoint, config.token) : null;
@@ -44,8 +62,10 @@ let activeController: AbortController | null = null;
 let supervisorController: AbortController | null = null;
 let activeJobId: string | null = null;
 const activeChatControllers = new Map<string, AbortController>();
+const activeChatTasks = new Set<Promise<void>>();
 let lastWorkspaceSyncAt = 0;
 let workspaceSyncPromise: Promise<AIWorkspaceFile[]> | null = null;
+let workspaceSnapshot: AIWorkspaceFile[] | null = null;
 let workMonitor: PendingWorkMonitor | null = null;
 let backgroundMemoryLoop: ReturnType<typeof createBackgroundWorkLoop> | null = null;
 const memoryQueue = new MemoryTurnQueue(20, 6);
@@ -64,11 +84,15 @@ async function heartbeat(state: 'idle' | 'busy', jobId: string | null = null): P
   }
 }
 
-async function syncWorkspaceSnapshot(): Promise<AIWorkspaceFile[]> {
+async function syncWorkspaceSnapshot(force = false): Promise<AIWorkspaceFile[]> {
   if (workspaceSyncPromise) return workspaceSyncPromise;
+  if (!force && workspaceSnapshot && Date.now() - lastWorkspaceSyncAt < WORKSPACE_SYNC_INTERVAL_MS) {
+    return workspaceSnapshot;
+  }
   workspaceSyncPromise = (async () => {
     const files = await client.workspaceFiles(workerId);
     await syncWorkspaceFiles(config.workspaceDirectory, files);
+    workspaceSnapshot = files;
     lastWorkspaceSyncAt = Date.now();
     return files;
   })();
@@ -90,6 +114,24 @@ function stopBridge(): void {
 
 process.on('SIGINT', stopBridge);
 process.on('SIGTERM', stopBridge);
+// An updater requests a drain over the private parent/child IPC channel.
+// Existing work finishes normally, including background knowledge loops.
+process.on('message', (message: unknown) => {
+  if (message && typeof message === 'object' && 'type' in message && message.type === 'bridge-quiesce') {
+    stopping = true;
+    workMonitor?.stop();
+  }
+});
+process.on('disconnect', () => {
+  stopping = true;
+  workMonitor?.stop();
+});
+
+function startChatTask(job: AIJob): void {
+  const task = executeJob(job);
+  activeChatTasks.add(task);
+  void task.finally(() => activeChatTasks.delete(task)).catch(() => undefined);
+}
 
 async function executeJob(job: AIJob): Promise<void> {
   const taskSecurity = { ...codexSecurity };
@@ -125,7 +167,7 @@ async function executeJob(job: AIJob): Promise<void> {
       const jobContext = await client.jobContext(workerId, job.id);
       if (job.provider === 'mock') {
         const output = parseOrganizeOutput(mockOrganize(job.input));
-        if (stopping || controller.signal.aborted) throw new Error('La tarea fue interrumpida antes de completarse.');
+        if (controller.signal.aborted) throw new Error('La tarea fue interrumpida antes de completarse.');
         await client.complete(workerId, job.id, output);
       } else {
         if (!knowledgeClient) throw new Error('Conocimientos requiere un endpoint de worker válido.');
@@ -144,7 +186,7 @@ async function executeJob(job: AIJob): Promise<void> {
             missingInformation.push('Claude Code no recibió las capturas; usá Codex para que la IA las vea.');
           }
           const output = parseOrganizeOutput(result.output, missingInformation);
-          if (stopping || controller.signal.aborted) throw new Error('La tarea fue interrumpida antes de completarse.');
+          if (controller.signal.aborted) throw new Error('La tarea fue interrumpida antes de completarse.');
           await client.complete(workerId, job.id, output);
         }, { jobId: job.id });
       }
@@ -168,7 +210,7 @@ async function executeJob(job: AIJob): Promise<void> {
         : { model_id: context.provider_model_id, chat_id: null, session_id: null, safe_text_only: true, codex_security: taskSecurity };
       const result = await provider.execute(buildFacebookCopywritingPrompt(context), controller.signal, '', providerOptions);
       const output = parseFacebookCopywritingOutput(result.output, context);
-      if (stopping || controller.signal.aborted) throw new Error('La tarea fue interrumpida antes de completarse.');
+      if (controller.signal.aborted) throw new Error('La tarea fue interrumpida antes de completarse.');
       await client.complete(workerId, job.id, JSON.stringify(output));
       process.stdout.write(`[AI Bridge] Propuesta de Facebook ${job.id} completada con ${job.provider}.\n`);
       return;
@@ -207,7 +249,7 @@ async function executeJob(job: AIJob): Promise<void> {
         });
         if (result.imageInputUnavailable) throw new Error('El proveedor no pudo recibir las fotos para revisarlas.');
         const output = parseFacebookPhotoReviewOutput(result.output, context.photos);
-        if (stopping || controller.signal.aborted) throw new Error('La revisión fue interrumpida antes de completarse.');
+        if (controller.signal.aborted) throw new Error('La revisión fue interrumpida antes de completarse.');
         await client.complete(workerId, job.id, JSON.stringify(output));
       }, {
         jobId: job.id,
@@ -307,7 +349,7 @@ async function executeJob(job: AIJob): Promise<void> {
       },
       log: (message) => process.stderr.write(`[AI Bridge] ${message}\n`),
     });
-    if (stopping || controller.signal.aborted) throw new Error('La tarea fue interrumpida antes de completarse.');
+    if (controller.signal.aborted) throw new Error('La tarea fue interrumpida antes de completarse.');
     if (isChatTextJob) {
       const createdAt = Date.parse(job.timings?.created_at ?? job.created_at);
       const claimedAt = Date.parse(job.timings?.claimed_at ?? job.started_at ?? '');
@@ -449,7 +491,7 @@ async function run(): Promise<void> {
     while (!stopping) {
       try {
         if (Date.now() - lastWorkspaceSyncAt >= WORKSPACE_SYNC_INTERVAL_MS || monitor.hasWork('workspace_files')) {
-          await syncWorkspaceSnapshot();
+          await syncWorkspaceSnapshot(monitor.hasWork('workspace_files'));
           monitor.markDrained('workspace_files');
         }
         if (monitor.hasWork('chat_tombstones')) {
@@ -462,7 +504,7 @@ async function run(): Promise<void> {
             if (activeChatControllers.size === 1) {
               const additional = await client.claimAdditionalTextGeneration(workerId);
               if (additional) {
-                void executeJob(additional);
+                startChatTask(additional);
                 continue;
               }
             }
@@ -476,7 +518,7 @@ async function run(): Promise<void> {
           }
           if (claim.job) {
             if (claim.job.task_type === 'text_generation' && claim.job.chat_id) {
-              void executeJob(claim.job);
+              startChatTask(claim.job);
               continue;
             }
             await executeJob(claim.job);
@@ -491,6 +533,11 @@ async function run(): Promise<void> {
         const workspaceDueIn = Math.max(0, lastWorkspaceSyncAt + WORKSPACE_SYNC_INTERVAL_MS - Date.now());
         await monitor.waitForAny(mainWorkKeys, () => stopping, Math.min(60_000, workspaceDueIn));
       } catch (error) {
+        if (error instanceof BridgeAuthorizationError) {
+          process.exitCode = 78;
+          stopBridge();
+          continue;
+        }
         const safeMessage = reportError(error instanceof Error ? error.message : 'Error de conexión.');
         process.stderr.write(`[AI Bridge] Conexión no disponible: ${safeMessage}\n`);
         await delay(POLL_INTERVAL_MS);
@@ -530,7 +577,14 @@ async function runWithInstanceLock(): Promise<void> {
     configureModelCache(config.modelsDirectory);
     workMonitor = new PendingWorkMonitor(
       () => client.pendingWork(workerId),
-      (error) => process.stderr.write(`[AI Bridge] No se pudo esperar el trabajo: ${reportError(error instanceof Error ? error.message : 'Error de conexión.')}\n`),
+      (error) => {
+        if (error instanceof BridgeAuthorizationError) {
+          process.exitCode = 78;
+          stopBridge();
+          return;
+        }
+        process.stderr.write('[AI Bridge] No se pudo esperar el trabajo: ' + reportError(error instanceof Error ? error.message : 'Error de conexión.') + '\n');
+      },
       (signal) => client.waitForWork(workerId, signal, (source) => {
           process.stdout.write(`[AI Bridge] worker_wait despertó mediante ${source}.\n`);
         }, (security) => {
@@ -616,7 +670,11 @@ async function runWithInstanceLock(): Promise<void> {
     } else if (config.fbSupervisorEnabled) {
       process.stdout.write('[AI Bridge] Supervisor de Facebook requiere vincular la PC y un endpoint de automatización válido.\n');
     }
+    process.send?.({ type: 'bridge-ready' });
     await Promise.all(loops);
+    await Promise.allSettled(activeChatTasks);
+    if (metricsTimer) clearInterval(metricsTimer);
+    if (process.connected) process.disconnect?.();
   } finally {
     await releaseLock();
   }
@@ -624,5 +682,7 @@ async function runWithInstanceLock(): Promise<void> {
 
 runWithInstanceLock().catch((error) => {
   process.stderr.write(`[AI Bridge] Inicio fallido: ${reportError(error instanceof Error ? error.message : 'Error de configuración.')}\n`);
-  process.exitCode = 1;
+  process.exitCode = error instanceof BridgeAuthorizationError ? 78
+    : error instanceof Error && (/fetch failed|network|timed? ?out/i.test(error.message)
+      || error.name === 'TimeoutError' || error.name === 'AbortError') ? 75 : 1;
 });

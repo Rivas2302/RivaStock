@@ -47,6 +47,7 @@ export class PendingWorkMonitor {
   private stopped = false;
   private longPollFallback = false;
   private retryLongPollAt = 0;
+  private errorStep = 0;
   private waitController: AbortController | null = null;
 
   constructor(
@@ -130,11 +131,13 @@ export class PendingWorkMonitor {
     const useLongPoll = Boolean(this.waitForWork && !this.longPollFallback);
     const waitController = useLongPoll ? new AbortController() : null;
     this.waitController = waitController;
+    let failed = false;
     try {
       const next = parsePendingWork(await (useLongPoll && waitController && this.waitForWork
         ? this.waitForWork(waitController.signal)
         : this.probe()));
       this.setWork(next);
+      this.errorStep = 0;
       if (useLongPoll) this.longPollFallback = false;
     } catch (error) {
       if (this.stopped) return;
@@ -144,11 +147,14 @@ export class PendingWorkMonitor {
         this.onError(error);
         try {
           this.setWork(parsePendingWork(await this.probe()));
+          this.errorStep = 0;
         } catch (probeError) {
+          failed = true;
           this.setWork(parsePendingWork(null));
           this.onError(probeError);
         }
       } else {
+        failed = true;
         this.setWork(parsePendingWork(null));
         this.onError(error);
       }
@@ -157,6 +163,12 @@ export class PendingWorkMonitor {
       this.inFlight = false;
     }
     if (this.stopped) return;
+    if (failed) {
+      const delay = Math.min(1000 * 2 ** this.errorStep, 8000);
+      this.errorStep = Math.min(this.errorStep + 1, 3);
+      this.schedule(Math.round(delay * (0.9 + Math.random() * 0.2)));
+      return;
+    }
     if (this.rerunRequested) {
       this.schedule(0);
       return;

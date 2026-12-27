@@ -25,6 +25,23 @@ if ($task.Actions.Count -ne 1) {
 }
 
 $action = $task.Actions[0]
+if ([System.IO.Path]::GetFileName($action.Execute) -ieq 'wscript.exe') {
+  if ($action.Arguments -notmatch '(?i)run-powershell-hidden\.vbs') {
+    throw 'La tarea no usa el iniciador reconocido de RivaStock.'
+  }
+  if (-not $ShowWindow) {
+    Write-Output 'La tarea ya usa el iniciador oculto.'
+    return
+  }
+  $quoted = [regex]::Matches($action.Arguments, '"([^"]+)"')
+  if ($quoted.Count -ne 3 -or [IO.Path]::GetFileName($quoted[2].Groups[1].Value) -ine 'run-daily-backup.ps1') {
+    throw 'No se pudo identificar el script de respaldo.'
+  }
+  $visible = New-ScheduledTaskAction -Execute $quoted[1].Groups[1].Value -Argument ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $quoted[2].Groups[1].Value + '"') -WorkingDirectory $action.WorkingDirectory
+  Set-ScheduledTask -TaskName $taskName -Action $visible | Out-Null
+  Write-Output 'La tarea de respaldo mostrará una ventana.'
+  return
+}
 if ([System.IO.Path]::GetFileName($action.Execute) -notmatch '^powershell(?:\.exe)?$') {
   throw "La acción de '$taskName' no ejecuta Windows PowerShell."
 }

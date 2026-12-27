@@ -319,7 +319,7 @@ serve(withSupabaseAdminKeyMode(async (req) => {
     || action === 'worker_complete' || action === 'worker_fail'
     || action === 'worker_workspace' || action === 'worker_context'
     || action === 'worker_timing' || action === 'worker_metrics'
-    || action === 'worker_update_prepare' || action === 'worker_start'
+    || action === 'worker_update_prepare' || action === 'worker_start' || action === 'worker_bridge_control'
     || action === 'worker_chat_tombstones' || action === 'worker_chat_tombstones_ack') {
     if (!validateWorkerConfiguration()) return jsonResponse({ error: 'El AI Bridge no está configurado en el servidor.' }, 503, origin);
     if (!isUuid(body.worker_id)) return jsonResponse({ error: 'Identificador de worker inválido.' }, 400, origin);
@@ -331,6 +331,50 @@ serve(withSupabaseAdminKeyMode(async (req) => {
     const { ownerUid } = await authorizeWorkerRequest(serviceClient, body.worker_id,
       req.headers.get('authorization'), { token: AI_BRIDGE_TOKEN, ownerUid: AI_BRIDGE_OWNER_UID });
     if (!ownerUid) return jsonResponse({ error: 'Conexión del AI Bridge inválida, vencida o desvinculada.' }, 401, origin);
+
+    if (action === 'worker_bridge_control') {
+      const r = body.report as Record<string, unknown> | undefined;
+      const version = (v: unknown) => typeof v === 'string' && /^\d+\.\d+\.\d+$/.test(v) ? v : null;
+      const metric = (v: unknown, max: number) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? v : null;
+      if (!r || !['connected', 'paused', 'updating', 'attention', 'reconnecting'].includes(String(r.state))
+        || (body.ack != null && !isUuid(body.ack))) return jsonResponse({ error: 'Reporte inválido.' }, 400, origin);
+      const report = {
+        state: r.state, version: version(r.version), availableVersion: version(r.availableVersion),
+        launcherVersion: version(r.launcherVersion),
+        cpuPercent: metric(r.cpuPercent, 100), memoryBytes: metric(r.memoryBytes, 1e13),
+        freeBytes: metric(r.freeBytes, 1e15),
+        uptimeSeconds: metric(r.uptimeSeconds, 1e10),
+        signedUpdates: r.signedUpdates === true,
+        deferredUntil: typeof r.deferredUntil === 'string' && Number.isFinite(Date.parse(r.deferredUntil)) ? r.deferredUntil : null,
+        history: Array.isArray(r.history) ? r.history.slice(0, 10).flatMap((item: unknown) => {
+          if (!item || typeof item !== 'object') return [];
+          const entry = item as Record<string, unknown>;
+          if (!version(entry.version) || !['installed', 'rolled_back'].includes(String(entry.result))
+            || typeof entry.at !== 'string' || !Number.isFinite(Date.parse(entry.at))) return [];
+          return [{ version: version(entry.version), result: entry.result, at: entry.at }];
+        }) : [],
+        events: Array.isArray(r.events) ? r.events.slice(0, 20).flatMap((item: unknown) => {
+          if (!item || typeof item !== 'object') return [];
+          const entry = item as Record<string, unknown>;
+          if (!['update_installed', 'rollback', 'connected', 'authorization', 'offline', 'attention'].includes(String(entry.code))
+            || typeof entry.at !== 'string' || !Number.isFinite(Date.parse(entry.at))) return [];
+          return [{ code: entry.code, at: entry.at }];
+        }) : [],
+      };
+      const { data, error } = await serviceClient.rpc('ai_bridge_control_sync', {
+        p_user: ownerUid, p_device: body.worker_id, p_report: report, p_ack: body.ack ?? null,
+      });
+      if (error) return safeDbError(error, 400, origin);
+      return jsonResponse(data, 200, origin);
+    }
+
+    if (action === 'worker_update_prepare') {
+      const { data, error } = await serviceClient.rpc('ai_bridge_prepare_update', {
+        p_user: ownerUid, p_device: body.worker_id,
+      });
+      if (error) return safeDbError(error, 400, origin);
+      return jsonResponse({ data }, 200, origin);
+    }
 
     if (action === 'worker_timing') {
       if (!isUuid(body.job_id) || !['context_ready_at', 'first_codex_event_at'].includes(String(body.phase))
@@ -607,6 +651,17 @@ serve(withSupabaseAdminKeyMode(async (req) => {
   });
   const { data: { user }, error: authError } = await userClient.auth.getUser();
   if (authError || !user) return jsonResponse({ error: 'La sesión no es válida.' }, 401, origin);
+
+  if (action === 'bridge_control_request') {
+    if (!isUuid(body.device_id) || typeof body.control !== 'string') {
+      return jsonResponse({ error: 'Control inválido.' }, 400, origin);
+    }
+    const { data, error } = await userClient.rpc('ai_bridge_control_request', {
+      p_device: body.device_id, p_action: body.control, p_value: body.value ?? null,
+    });
+    if (error) return safeDbError(error, 400, origin);
+    return jsonResponse({ id: data }, 200, origin);
+  }
 
   if (action === 'pair_device') {
     const name = typeof body.name === 'string' ? body.name : 'Mi PC';
@@ -929,6 +984,9 @@ serve(withSupabaseAdminKeyMode(async (req) => {
     if (device) {
       const lastSeenAt = device.last_seen_at ?? null;
       const online = Boolean(lastSeenAt && Date.now() - Date.parse(lastSeenAt) < 180_000);
+        const { data: control } = await userClient.from('ai_bridge_control')
+          .select('report, reported_at, profile, auto_update, command_pending')
+          .eq('device_id', device.id).maybeSingle();
       return jsonResponse({
         state: online ? device.state : 'offline',
         last_seen_at: lastSeenAt,
@@ -936,6 +994,8 @@ serve(withSupabaseAdminKeyMode(async (req) => {
         paired: true,
         legacy: false,
         security,
+          control: control ? { ...control.report, reportedAt: control.reported_at,
+            profile: control.profile, autoUpdate: control.auto_update, pending: control.command_pending } : null,
       }, 200, origin);
     }
 

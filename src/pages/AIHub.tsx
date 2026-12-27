@@ -7,7 +7,8 @@ import { useBusinessWriteAccess } from '../hooks/useBusinessWriteAccess';
 import AIChats from '../components/AIChats';
 import ConnectionBadge from '../components/ai/ConnectionBadge';
 import KnowledgeSources from '../components/ai/KnowledgeSources';
-import { createAIBridgeWindowsInstaller, createAIBridgeWindowsUpdater } from '../lib/aiBridgeInstaller';
+import { createAIBridgeWindowsInstaller } from '../lib/aiBridgeInstaller';
+import BridgeControlPanel from '../components/ai/BridgeControlPanel';
 import { CODEX_MODELS, PROVIDERS, modelLabel, providerLabel, reasoningLabel } from '../lib/aiOptions';
 import {
   createAIJob,
@@ -113,7 +114,6 @@ export default function AIHub() {
   const [pairing, setPairing] = useState<AIBridgePairing | null>(null);
   const [connectionBusy, setConnectionBusy] = useState(false);
   const [installerBusy, setInstallerBusy] = useState(false);
-  const [updaterBusy, setUpdaterBusy] = useState(false);
   const [connectionNotice, setConnectionNotice] = useState('');
   const [connectionError, setConnectionError] = useState('');
   const [pairingCopied, setPairingCopied] = useState(false);
@@ -633,26 +633,6 @@ export default function AIHub() {
     }
   };
 
-  const downloadBridgeUpdater = () => {
-    if (updaterBusy) return;
-    setUpdaterBusy(true);
-    setConnectionError('');
-    try {
-      const packageUrl = new URL('/downloads/rivastock-ai-bridge-latest.tgz', window.location.origin).toString();
-      const updater = createAIBridgeWindowsUpdater(packageUrl, bridgeStatus?.device?.id ?? null);
-      const archive = updater.buffer.slice(updater.byteOffset, updater.byteOffset + updater.byteLength) as ArrayBuffer;
-      const url = URL.createObjectURL(new Blob([archive], { type: 'application/octet-stream' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'Actualizar-RivaStock-AI-Bridge.bat';
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-    } catch (err) {
-      setConnectionError(err instanceof Error ? err.message : 'No se pudo preparar el actualizador.');
-    } finally {
-      setUpdaterBusy(false);
-    }
-  };
 
   const renderTaskRow = (job: AIJob) => <li key={job.id} className="flex items-stretch gap-1.5">
     <button type="button" onClick={() => setActiveJob(job)} aria-current={activeJob?.id === job.id ? 'true' : undefined} className={`min-w-0 flex-1 rounded-xl border p-3 text-left transition-colors ${activeJob?.id === job.id ? 'border-[var(--brand)] bg-[var(--brand-soft)]' : 'border-[var(--line)] hover:bg-[var(--surface-muted)]'}`}>
@@ -879,6 +859,11 @@ export default function AIHub() {
 
       {view === 'connection' && <section className="space-y-5">
         <header><h3 className="text-xl font-bold">Conexión de tu PC</h3><p className="mt-1 text-sm text-[var(--ink-muted)]">El agente trabaja desde la computadora vinculada a este negocio.</p></header>
+        <BridgeControlPanel status={bridgeStatus} canWrite={canWriteBusiness} refresh={async () => {
+          const status = await getAIBridgeState();
+          setBridgeStatus(status);
+          setBridgeState(status.state);
+        }}/>
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]">
           <section className="space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm md:p-6">
@@ -886,7 +871,7 @@ export default function AIHub() {
               <div className="flex items-center gap-4"><span className="rounded-2xl bg-[var(--brand-soft)] p-4 text-[var(--brand)]"><Monitor size={28}/></span><div><h4 className="text-lg font-bold">{bridgeStatus?.device?.name ?? 'No hay una PC vinculada'}</h4><div className="mt-2"><ConnectionBadge state={bridgeState}/></div><p className="mt-2 text-xs text-[var(--ink-muted)]">{bridgeStatus?.last_seen_at ? `Última conexión ${formatDate(bridgeStatus.last_seen_at)}` : bridgeStatus?.device ? 'Esperando el primer inicio del Bridge.' : 'Vinculá una computadora para empezar a usar el agente.'}</p><Suspense fallback={null}><BridgeSecurityMode mode={bridgeStatus?.security?.codex_sandbox ?? 'read-only'}/></Suspense></div></div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => void pairDevice()} disabled={!canWriteBusiness || connectionBusy} className="rounded-lg bg-[var(--action-bg)] px-4 py-2.5 text-sm font-bold text-[var(--action-ink)] disabled:opacity-50">{connectionBusy ? 'Procesando…' : bridgeStatus?.paired || bridgeStatus?.legacy ? 'Reemplazar PC' : 'Vincular esta PC'}</button>
-                {(bridgeStatus?.paired || bridgeStatus?.legacy) && <button type="button" onClick={downloadBridgeUpdater} disabled={updaterBusy} className="rounded-lg border border-[var(--line)] px-4 py-2.5 text-sm font-semibold disabled:opacity-50">{updaterBusy ? 'Preparando…' : 'Actualizar Bridge'}</button>}
+                {bridgeStatus?.paired && !bridgeStatus.control && <p className="text-xs text-[var(--ink-muted)]">El control automático estará disponible después de instalar el Bridge 2.</p>}
                 {bridgeStatus?.device && <button type="button" onClick={() => void revokeDevice()} disabled={!canWriteBusiness || connectionBusy} className="rounded-lg border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-700 disabled:opacity-50 dark:border-rose-900 dark:text-rose-300">Desvincular</button>}
               </div>
             </div>

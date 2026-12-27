@@ -6,6 +6,8 @@ const REQUEST_TIMEOUT_MS = 15_000;
 const WORKER_WAIT_TIMEOUT_MS = 65_000;
 const CHAT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+export class BridgeAuthorizationError extends Error {}
+
 export interface AIChatTombstone {
   chat_id: string;
   provider: AIProviderId;
@@ -142,6 +144,10 @@ export class BridgeClient {
       signal: requestSignal,
     });
     const payload = await response.json().catch(() => null) as { error?: string } | null;
+    if (response.status === 401 || response.status === 403
+      || (response.status === 400 && /computadora desvinculada/i.test(payload?.error ?? ''))) {
+      throw new BridgeAuthorizationError('La computadora requiere volver a vincularse.');
+    }
     if (!response.ok) throw new Error(payload?.error ?? `El backend respondió ${response.status}.`);
     if (!payload || typeof payload !== 'object') throw new Error('El backend devolvió una respuesta inválida.');
     return { payload: payload as T, headers: response.headers };

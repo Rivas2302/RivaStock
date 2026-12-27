@@ -17,8 +17,10 @@ if ($existingTask) {
 }
 
 $powerShellPath = Join-Path $PSHOME 'powershell.exe'
-$arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}"' -f $runnerPath
-$action = New-ScheduledTaskAction -Execute $powerShellPath -Argument $arguments -WorkingDirectory $repoRoot
+$hiddenLauncher = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'run-powershell-hidden.vbs')).Path
+$wscriptPath = Join-Path $env:WINDIR 'System32\wscript.exe'
+$arguments = '//B //NoLogo "{0}" "{1}" "{2}"' -f $hiddenLauncher, $powerShellPath, $runnerPath
+$action = New-ScheduledTaskAction -Execute $wscriptPath -Argument $arguments -WorkingDirectory $repoRoot
 $trigger = New-ScheduledTaskTrigger -Daily -At '3:30AM'
 $principal = New-ScheduledTaskPrincipal -UserId $currentUser -LogonType Interactive -RunLevel Limited
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 6) -MultipleInstances IgnoreNew

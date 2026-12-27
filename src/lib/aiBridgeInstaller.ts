@@ -67,7 +67,7 @@ pushd package
 
 if not exist "node_modules\.bin\tsx.cmd" (
   echo Instalando el Bridge. Esto puede tardar unos minutos...
-  call npm install
+  call npm ci --include=dev --no-audit --no-fund
   if errorlevel 1 goto package_failed
 )
 
@@ -86,7 +86,7 @@ if errorlevel 1 (
 echo.
 echo Iniciando AI Bridge en segundo plano...
 echo.
-call powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -STA -File "windows\start-background.ps1" -InstallStartup
+node windows\bridge-launcher.mjs install "..\.env"
 if errorlevel 1 goto background_failed
 echo AI Bridge conectado en segundo plano. Se iniciara automaticamente cuando vuelvas a iniciar sesion.
 echo Ya puedes cerrar esta ventana.
@@ -136,6 +136,9 @@ const INSTALLER_README = `INSTALADOR DE RIVASTOCK AI BRIDGE (WINDOWS)
 4. El instalador inicia el Bridge en segundo plano y configura el inicio automatico al iniciar sesion. Puedes cerrar la ventana.
 
 El instalador verifica el vinculo, instala el Bridge y Codex CLI, y lo inicia.
+La instalación permanente se guarda en LocalAppData/RivaStock/AI-Bridge.
+Las sesiones y la configuración se conservan en .rivastock-ai-bridge.
+Para desinstalar, abre launcher/uninstall.vbs dentro de la instalación permanente.
 Requiere Windows, Internet y Node.js 20.6 o posterior. Si Node.js falta, abre
 su pagina oficial para instalarlo; despues, vuelve a abrir el instalador.
 
@@ -158,19 +161,61 @@ powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -STA -Command "$ErrorA
 if errorlevel 1 pause
 `;
 
-export async function createAIBridgeWindowsInstaller(pairing: InstallerPairing): Promise<Uint8Array> {
-  const response = await fetch('/downloads/rivastock-ai-bridge-latest.tgz', { cache: 'no-store' });
-  const contentType = response.headers.get('content-type') ?? '';
-  if (!response.ok || !contentType.includes('application/octet-stream')) {
-    throw new Error('No se pudo descargar el Bridge. Actualiza RivaStock e intenta de nuevo.');
-  }
+function decodeBase64(value: string): Uint8Array<ArrayBuffer> {
+  return Uint8Array.from(atob(value), character => character.charCodeAt(0));
+}
 
-  const workerArchive = new Uint8Array(await response.arrayBuffer());
+async function verifiedBridgePackage(): Promise<Uint8Array> {
+  const options = { cache: 'no-store' as const, redirect: 'error' as const };
+  const manifestResponse = await fetch('/downloads/rivastock-ai-bridge-manifest.json', options);
+  const isJson = manifestResponse.ok && manifestResponse.headers.get('content-type')?.includes('json');
+  if (!isJson && import.meta.env.DEV) {
+    const local = await fetch('/downloads/rivastock-ai-bridge-latest.tgz', options);
+    if (!local.ok) throw new Error('No se pudo descargar el Bridge de desarrollo.');
+    return new Uint8Array(await local.arrayBuffer());
+  }
+  if (!isJson) throw new Error('El Bridge todavía no tiene una versión firmada disponible.');
+  const envelope = await manifestResponse.json() as { schema?: number; payload?: string; signature?: string };
+  if (envelope.schema !== 1 || typeof envelope.payload !== 'string' || typeof envelope.signature !== 'string'
+    || envelope.payload.length > 32768) throw new Error('El manifiesto del Bridge es inválido.');
+  const keyResponse = await fetch('/downloads/rivastock-ai-bridge-public-key.pem', options);
+  if (!keyResponse.ok) throw new Error('No se pudo verificar la firma del Bridge.');
+  const pem = await keyResponse.text();
+  const match = pem.match(/-----BEGIN PUBLIC KEY-----([\s\S]+?)-----END PUBLIC KEY-----/);
+  if (!match) throw new Error('La clave de verificación es inválida.');
+  const key = await crypto.subtle.importKey('spki', decodeBase64(match[1].replace(/\s/g, '')),
+    { name: 'Ed25519' }, false, ['verify']);
+  const payload = decodeBase64(envelope.payload);
+  if (!await crypto.subtle.verify('Ed25519', key, decodeBase64(envelope.signature), payload)) {
+    throw new Error('La firma del Bridge es inválida.');
+  }
+  const manifest = JSON.parse(new TextDecoder().decode(payload)) as {
+    version: string; packageUrl: string; bytes: number; sha256: string; channel: string;
+  };
+  if (!/^\d+\.\d+\.\d+$/.test(manifest.version) || manifest.channel !== 'stable'
+    || manifest.packageUrl !== '/downloads/rivastock-ai-bridge-' + manifest.version + '.tgz'
+    || !Number.isSafeInteger(manifest.bytes) || manifest.bytes < 1 || manifest.bytes > 64 * 1024 * 1024
+    || !/^[a-f0-9]{64}$/.test(manifest.sha256)) throw new Error('El manifiesto del Bridge es inválido.');
+  const response = await fetch(manifest.packageUrl, options);
+  if (!response.ok) throw new Error('No se pudo descargar el Bridge.');
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.byteLength !== manifest.bytes) throw new Error('El tamaño del Bridge no coincide.');
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  const hex = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+  if (hex !== manifest.sha256) throw new Error('La integridad del Bridge no coincide.');
+  return bytes;
+}
+
+export async function createAIBridgeWindowsInstaller(pairing: InstallerPairing): Promise<Uint8Array> {
+  const workerArchive = await verifiedBridgePackage();
   const configuration = [
     `AI_BRIDGE_ENDPOINT=${pairing.endpoint}`,
     `AI_BRIDGE_TOKEN=${pairing.pairingCode}`,
     `AI_BRIDGE_WORKER_ID=${pairing.deviceId}`,
     'AI_BRIDGE_ENABLE_CODEX=true',
+    ...(globalThis.location?.protocol === 'https:'
+      ? ['AI_BRIDGE_UPDATE_MANIFEST_URL=' + globalThis.location.origin + '/downloads/rivastock-ai-bridge-manifest.json']
+      : []),
   ].join('\n') + '\n';
 
   return zipSync({
