@@ -36,9 +36,16 @@ export async function forwardMessage(db:SupabaseClient,owner:string,actor:string
     if (!Number.isInteger(a.index) || a.index < 0 || a.index > 19 || !['image','audio','video','file','sticker'].includes(a.type)) throw new Error('format');
     const res=await loadAttachment(a.index);
     if (!res.ok) throw new Error('media');
-    const mime=(res.headers.get('X-Omni-Mime') ?? '').toLowerCase(), ext=extensions[mime];
-    if (!ext) throw new Error('format');
     const blob=await res.blob();
+    let mime=(res.headers.get('X-Omni-Mime') ?? '').toLowerCase();
+    if (mime === 'application/octet-stream' && a.type === 'file') {
+      const fileExt=a.filename?.toLowerCase().split('.').pop();
+      const match=Object.entries(extensions).find(([,extension])=>extension === fileExt);
+      if (match) mime=match[0];
+      else if (new TextDecoder().decode(await blob.slice(0,5).arrayBuffer()) === '%PDF-') mime='application/pdf';
+    }
+    const ext=extensions[mime];
+    if (!ext) throw new Error('format');
     const filename=(a.filename?.replace(/[\\/\u0000-\u001f\u007f]/g,'_').slice(0,155).replace(/\.[^.]*$/,'') || 'adjunto') + '.' + ext;
     const sticker=a.type === 'sticker';
     let voice=false;
