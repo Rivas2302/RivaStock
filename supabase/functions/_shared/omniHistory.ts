@@ -1,4 +1,4 @@
-import { record, type Channel } from './omnichannel.ts';
+import { attachmentDescriptor, record, type Channel } from './omnichannel.ts';
 import { providerId, ZernioV2 } from './zernio.ts';
 
 type Cursor = { conversations: string | null; messages: string | null };
@@ -42,10 +42,7 @@ export async function importHistoryPage(provider: ZernioV2, profile: string, acc
       createdAt:m.createdAt,accountId:account,profileId:profile,channel,conversationId:conversation,messageId:id,
       direction:m.direction,text:typeof m.message === 'string' ? m.message.slice(0,8000) : null,
       senderName:typeof raw.participantName === 'string' ? raw.participantName.slice(0,160) : null,
-      attachments:Array.isArray(m.attachments) ? m.attachments.slice(0,20).map((a,index) => {
-        const type = record(a)?.type;
-        return {index,type:typeof type === 'string' && ['image','video','file','audio','sticker','share'].includes(type) ? type : 'other'};
-      }) : [],standby:false,test:false,historical:true});
+      attachments:Array.isArray(m.attachments) ? m.attachments.slice(0,20).map((v,index)=>attachmentDescriptor(v,index,channel)) : [],standby:false,test:false,historical:true});
     imported++;
   }
   const moreMessages = next(messages);

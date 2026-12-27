@@ -1,5 +1,8 @@
+import { mediaSpec } from '../../supabase/functions/_shared/omniMedia';
+import { recordingFile } from '../lib/omnichannel/mediaRecorder';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AlertCircle, ArrowLeft, Check, CheckCheck, ChevronLeft, ChevronRight, Clock, Inbox, Instagram, MessageCircle, PanelRightClose, PanelRightOpen, Search, Send, Settings2, Sparkles, Zap } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, CheckCheck, ChevronLeft, ChevronRight, Clock, Inbox, Instagram, MessageCircle, PanelRightClose, PanelRightOpen, Search, Send, Settings2, Smile, Sparkles, Zap, Paperclip, Mic, Square, X, Download } from 'lucide-react';
+import { insertAtSelection, quickEmojis } from '../lib/omnichannel/composer';
 import { useInboxLive } from '../lib/omnichannel/useInboxLive';
 import '../styles/omni-inbox.css';
 import { Link } from 'react-router-dom';
@@ -7,7 +10,7 @@ import { useAuth } from '../AuthContext';
 import { supabase } from '../lib/supabase';
 import CrmProposal from '../components/omnichannel/CrmProposal';
 import {
-  channelAction, channelNames, contactLabel, loadImage, operate, rpc,
+  channelAction, channelNames, contactLabel, loadMedia, operate, rpc,
   type Channel, type Conversation, type Message, type Outbox, type Suggestion,
 } from '../lib/omnichannel/api';
 
@@ -18,26 +21,40 @@ type Operator = { uid: string; label: string };
 const labels: Record<string,string> = { received:'Recibido', sent:'Enviado', delivered:'Entregado', read:'Leído', failed:'Falló', deleted:'Eliminado' };
 const time = (value: string) => new Date(value).toLocaleString('es-AR',{ dateStyle:'short',timeStyle:'short' });
 
-function MessageImage({ messageId, index }: { messageId: string; index: number }) {
-  const [url,setUrl] = useState('');
-  const [error,setError] = useState('');
-  const [busy,setBusy] = useState(false);
-  const current = useRef('');
-  const mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => {
-    mounted.current = false; if (current.current) URL.revokeObjectURL(current.current);
-  }; },[]);
-  if (url) return <img src={url} alt="Imagen recibida" className="mt-2 max-h-64 max-w-full rounded-lg object-contain" />;
-  return <div className="mt-2"><button className={btn} disabled={busy} onClick={async () => {
-    setBusy(true);
+function MessageMedia({messageId,index,kind,filename}: {messageId:string;index:number;kind:string;filename?:string}) {
+  const [url,setUrl]=useState(''), [error,setError]=useState(''), [busy,setBusy]=useState(false);
+  const current=useRef(''), mounted=useRef(true);
+  useEffect(() => { mounted.current=true; return () => { mounted.current=false; if(current.current) URL.revokeObjectURL(current.current); }; },[]);
+  async function openMedia() {
+    setBusy(true); setError('');
     try {
-      const next = await loadImage(messageId,index);
+      const blob=await loadMedia(messageId,index);
+      const next=URL.createObjectURL(blob);
       if (!mounted.current) { URL.revokeObjectURL(next); return; }
-      current.current = next; setUrl(next);
-    } catch { setError('Imagen no disponible.'); } finally { if (mounted.current) setBusy(false); }
-  }}>Ver imagen</button>{error && <span className="ml-2 text-xs text-rose-600">{error}</span>}</div>;
+      if (kind === 'file') {
+        const a=document.createElement('a'); a.href=next; a.download=filename || 'archivo'; a.click();
+        window.setTimeout(()=>URL.revokeObjectURL(next),10000);
+      } else { current.current=next; setUrl(next); }
+    } catch { if(mounted.current) setError('Adjunto no disponible.'); }
+    finally { if(mounted.current) setBusy(false); }
+  }
+  if (url && (kind === 'image' || kind === 'sticker')) return <img src={url} alt={kind === 'sticker' ? 'Sticker' : 'Imagen'} className="omni-media-preview"/>;
+  if (url && kind === 'audio') return <audio className="omni-media-player" src={url} controls preload="metadata"/>;
+  if (url && kind === 'video') return <video className="omni-media-preview" src={url} controls preload="metadata"/>;
+  const label=kind === 'image' ? 'Ver imagen' : kind === 'sticker' ? 'Ver sticker' : kind === 'audio' ? 'Escuchar audio' : kind === 'video' ? 'Ver video' : 'Descargar archivo';
+  return <div className="mt-2"><button type="button" className={btn} disabled={busy} onClick={()=>void openMedia()}>
+    {kind === 'file' && <Download size={15}/>} {busy ? 'Cargando…' : label}</button>
+    {error && <span className="ml-2 text-xs text-rose-600">{error}</span>}</div>;
 }
-
+function AttachmentPreview({file}: {file:File}) {
+  const [url,setUrl]=useState('');
+  useEffect(()=>{ const next=URL.createObjectURL(file); setUrl(next); return ()=>URL.revokeObjectURL(next); },[file]);
+  if (!url) return null;
+  if (file.type.startsWith('image/')) return <img src={url} alt="Vista previa" className="omni-media-preview"/>;
+  if (file.type.startsWith('audio/')) return <audio src={url} controls className="omni-media-player"/>;
+  if (file.type.startsWith('video/')) return <video src={url} controls className="omni-media-preview"/>;
+  return null;
+}
 
 function initials(name: string) {
   return (name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('') || '?').toUpperCase();
@@ -82,6 +99,69 @@ export default function OmnichannelInbox() {
   const [candidate,setCandidate] = useState<{outboxId:string;id:string;createdAt:string;message:string} | null>(null);
   const [operators,setOperators] = useState<Operator[]>([]);
   const [draft,setDraft] = useState('');
+  const [emojiOpen,setEmojiOpen] = useState(false);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const sendingRef = useRef(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [attachment,setAttachment]=useState<File | null>(null);
+  const [sticker,setSticker]=useState(false);
+  const [voice,setVoice]=useState(false);
+  const [recording,setRecording]=useState(false);
+  const [converting,setConverting]=useState(false);
+  const mediaKey=useRef(''), uploaded=useRef('');
+  const recorder=useRef<MediaRecorder | null>(null), stream=useRef<MediaStream | null>(null);
+  const recordingTimer=useRef<number | null>(null), recordingGeneration=useRef(0);
+  const stopRecording=useCallback((cancel=false) => {
+    if (cancel) recordingGeneration.current++;
+    if (recordingTimer.current !== null) { window.clearTimeout(recordingTimer.current); recordingTimer.current=null; }
+    if (recorder.current && recorder.current.state !== 'inactive') recorder.current.stop();
+    stream.current?.getTracks().forEach(t=>t.stop()); stream.current=null;
+    setRecording(false);
+  },[]);
+  useEffect(()=>()=>{ recordingGeneration.current++; if(recordingTimer.current !== null) window.clearTimeout(recordingTimer.current);
+    if(recorder.current && recorder.current.state !== 'inactive') recorder.current.stop();
+    stream.current?.getTracks().forEach(t=>t.stop()); },[]);
+  function clearAttachment() {
+    setAttachment(null); setSticker(false); setVoice(false); mediaKey.current=''; uploaded.current='';
+    if (fileRef.current) fileRef.current.value='';
+  }
+  function chooseFile(file:File, isVoice=false) {
+    if (!current || !mediaSpec(file.name,file.type,file.size,current.channel,isVoice,false)) {
+      setNotice('Formato o tamaño no admitido por este canal.'); return;
+    }
+    setNotice(''); setAttachment(file); setVoice(isVoice); setSticker(false);
+    mediaKey.current=crypto.randomUUID(); uploaded.current='';
+  }
+  async function startRecording() {
+    if (!current || recording || converting || busy || attachment) return;
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setNotice('La grabación no está disponible en este navegador. Podés adjuntar un audio.'); return;
+    }
+    const id=current.id, ch=current.channel, gen=++recordingGeneration.current;
+    setConverting(true); setNotice('');
+    try {
+      const mic=await navigator.mediaDevices.getUserMedia({audio:true});
+      if (gen !== recordingGeneration.current || selectedRef.current !== id) { mic.getTracks().forEach(t=>t.stop()); return; }
+      stream.current=mic;
+      const rec=new MediaRecorder(mic), chunks:Blob[]=[];
+      recorder.current=rec;
+      rec.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); };
+      rec.onerror=()=>{ stopRecording(true); setNotice('No se pudo grabar el audio.'); };
+      rec.onstop=async()=>{
+        mic.getTracks().forEach(t=>t.stop());
+        if(gen !== recordingGeneration.current || selectedRef.current !== id) return;
+        setConverting(true);
+        try {
+          const file=await recordingFile(new Blob(chunks,{type:rec.mimeType}),ch === 'whatsapp');
+          if(gen === recordingGeneration.current && selectedRef.current === id) chooseFile(file,ch === 'whatsapp');
+        } catch(e) { setNotice(e instanceof Error ? e.message : 'No se pudo procesar el audio.'); }
+        finally { if(gen === recordingGeneration.current) setConverting(false); }
+      };
+      rec.start(); setRecording(true);
+      recordingTimer.current=window.setTimeout(()=>stopRecording(),120000);
+    } catch { stream.current?.getTracks().forEach(t=>t.stop()); stream.current=null; setNotice('No se pudo acceder al micrófono. Revisá el permiso del navegador.'); }
+    finally { setConverting(false); }
+  }
   const [note,setNote] = useState('');
   const [notice,setNotice] = useState('');
   const [busy,setBusy] = useState(false);
@@ -158,6 +238,11 @@ export default function OmnichannelInbox() {
     void operate('read',selected).then(refreshList).catch(() => { readKey.current = ''; });
   },[selected,current?.unread,current?.version,canWrite,refreshList]);
   useLayoutEffect(() => {
+    if (selected && canWrite && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      composerRef.current?.focus({ preventScroll: true });
+    }
+  }, [selected, canWrite]);
+  useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     if (previousPage.current !== page) {
@@ -173,24 +258,69 @@ export default function OmnichannelInbox() {
     finally { setBusy(false); }
   }
   function open(id: string) {
+    if (sendingRef.current) return;
+    if (selected === id) {
+      if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) composerRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    stopRecording(true); setConverting(false); clearAttachment();
+    setEmojiOpen(false);
     setSelectedConversation(items.find(c => c.id === id) ?? null);
     setSelected(id); setPage(0); stickToBottom.current = true; previousPage.current = 0; setDraft(''); setNote(''); setSuggestion(null); setMessages([]); setNotes([]); setOutbox([]); setCandidate(null);
     requestKey.current = null;
     readKey.current = '';
     setDetailsOpen(window.innerWidth >= 1440);
   }
-  function send() {
-    if (!selected || !draft.trim() || !window.confirm('¿Enviar esta respuesta al cliente?')) return;
-    const id = selected, body = draft.trim();
-    requestKey.current ??= crypto.randomUUID();
-    const key = requestKey.current;
-    void act(async () => {
-      const result = await operate('send',id,{body,request_key:key});
-      if (!result.outbox_id) throw new Error('No se pudo registrar la salida.');
-      requestKey.current = null; setDraft('');
-      await channelAction('dispatch',{id:result.outbox_id});
-      setNotice('Respuesta puesta en la bandeja de salida. Revisá su estado.');
+  function addEmoji(emoji: string) {
+    const input = composerRef.current;
+    if (!input) return;
+    const next = insertAtSelection(draft, input.selectionStart, input.selectionEnd, emoji);
+    if (next.value.length > 4000) return;
+    setDraft(next.value);
+    requestKey.current = null;
+    setEmojiOpen(false);
+    window.requestAnimationFrame(() => {
+      if (composerRef.current !== input) return;
+      input.focus({ preventScroll: true });
+      input.setSelectionRange(next.caret, next.caret);
     });
+  }
+  function send() {
+    if (!selected || (!draft.trim() && !attachment) || busy || sendingRef.current || recording || converting) return;
+    const id=selected, rawDraft=draft, body=draft.trim(), file=attachment;
+    sendingRef.current=true; setEmojiOpen(false);
+    void act(async()=>{
+      let outboxId: string | undefined;
+      if (file) {
+        if (!current) throw new Error('Conversación inválida.');
+        const spec=mediaSpec(file.name,file.type,file.size,current.channel,voice,sticker);
+        if (!spec) throw new Error('Formato o tamaño no admitido por este canal.');
+        mediaKey.current ||= crypto.randomUUID();
+        const key=mediaKey.current;
+        if (!uploaded.current) {
+          const prepared=await channelAction<{id:string;path:string;token:string;mime:string}>('media-prepare',{
+            conversation:id,filename:file.name,mime:file.type,size:file.size,voice,sticker,
+          });
+          const {error}=await supabase.storage.from('omni-private-media').uploadToSignedUrl(prepared.path,prepared.token,file,{contentType:prepared.mime});
+          if (error) throw new Error('No se pudo subir el adjunto.');
+          await channelAction('media-ready',{id:prepared.id,conversation:id});
+          uploaded.current=prepared.id;
+        }
+        const result=await rpc<{outbox_id?:string}>('omni_queue_media',{p_conversation:id,p_media:uploaded.current,p_key:key});
+        outboxId=result.outbox_id;
+        if (!outboxId) throw new Error('No se pudo registrar el adjunto.');
+        clearAttachment();
+      } else {
+        requestKey.current ??= crypto.randomUUID();
+        const key=requestKey.current;
+        const result=await operate('send',id,{body,request_key:key});
+        outboxId=result.outbox_id;
+        if (!outboxId) throw new Error('No se pudo registrar la salida.');
+        if (requestKey.current === key) requestKey.current=null;
+        if (selectedRef.current === id) setDraft(value=>value === rawDraft ? '' : value);
+      }
+      await channelAction('dispatch',{id:outboxId});
+    }).finally(()=>{ sendingRef.current=false; if(selectedRef.current === id) composerRef.current?.focus({preventScroll:true}); });
   }
 
   return <main className="omni-inbox">
@@ -252,7 +382,7 @@ export default function OmnichannelInbox() {
             <p>Elegí un contacto para ver sus mensajes y responder.</p></div> : <>
             <header className="omni-thread-header">
               <button type="button" className="omni-icon-button omni-back" aria-label="Volver a conversaciones"
-                onClick={() => { setSelected(null); setDetailsOpen(false); }}><ArrowLeft size={19}/></button>
+                onClick={() => { if (sendingRef.current) return; stopRecording(true); setConverting(false); clearAttachment(); setSelected(null); setDetailsOpen(false); }}><ArrowLeft size={19}/></button>
               {current && <Avatar name={contactLabel(current)} channel={current.channel}/>}
               <div className="omni-thread-title"><h2>{current ? contactLabel(current) : 'Conversación'}</h2>
                 <p>{current ? channelNames[current.channel] : 'Canal'}{current?.channel === 'whatsapp' && current.contact_phone && contactLabel(current) !== current.contact_phone ? ` · ${current.contact_phone}` : ''} <span>·</span> {current?.control === 'suggest' ? 'Con sugerencias' : 'Control humano'}</p></div>
@@ -273,9 +403,10 @@ export default function OmnichannelInbox() {
                   {(i === 0 || dayLabel(messages[i-1].occurred_at) !== dayLabel(m.occurred_at)) &&
                     <div className="omni-date"><span>{dayLabel(m.occurred_at)}</span></div>}
                   <article className={'omni-message omni-message-' + m.direction}>
-                    <p>{m.body || (m.status === 'deleted' ? 'Mensaje eliminado' : 'Mensaje sin texto')}</p>
-                    {(m.attachments ?? []).map(a => a.type === 'image' ? <MessageImage key={a.index} messageId={m.id} index={a.index}/> :
-                      <span key={a.index} className="omni-muted">Adjunto · {a.type}</span>)}
+                    {(m.body || !m.attachments?.length) && <p>{m.body || (m.status === 'deleted' ? 'Mensaje eliminado' : 'Mensaje sin texto')}</p>}
+                    {(m.attachments ?? []).map(a => ['image','audio','video','file','sticker'].includes(a.type)
+                      ? <MessageMedia key={a.index} messageId={m.id} index={a.index} kind={a.type} filename={a.filename}/>
+                      : <span key={a.index} className="omni-muted">Adjunto · {a.type}</span>)}
                     <div className="omni-message-meta"><time>{clock(m.occurred_at)}</time>
                       {m.direction === 'outgoing' && <span title={labels[m.status] || m.status} aria-label={labels[m.status] || m.status}>
                         {m.status === 'failed' ? <AlertCircle size={14}/> :
@@ -315,12 +446,40 @@ export default function OmnichannelInbox() {
             }}>Confirmar conciliación</button>
           </div>}
 
-              {canWrite ? <form className="omni-composer" onSubmit={e => { e.preventDefault(); send(); }}>
-                <textarea aria-label="Escribir mensaje" placeholder="Escribí un mensaje…" rows={1} maxLength={4000} value={draft}
+              {canWrite ? <>
+                {emojiOpen && <div className="omni-emoji-picker" role="group" aria-label="Emojis"
+                  onKeyDown={e => { if (e.key === 'Escape') { setEmojiOpen(false); composerRef.current?.focus(); } }}>
+                  {quickEmojis.map(emoji => <button type="button" key={emoji} aria-label={'Insertar ' + emoji}
+                    onMouseDown={e => e.preventDefault()} onClick={() => addEmoji(emoji)}>{emoji}</button>)}
+                </div>}
+                {attachment && <div className="omni-attachment-preview">
+                  <AttachmentPreview file={attachment}/>
+                  <div className="omni-attachment-info"><span>{attachment.name}</span>
+                    {current?.channel === 'whatsapp' && attachment.name.toLowerCase().endsWith('.webp') &&
+                      <label><input type="checkbox" checked={sticker} disabled={busy} onChange={e=>{setSticker(e.target.checked); mediaKey.current=crypto.randomUUID(); uploaded.current='';}}/> Enviar como sticker</label>}
+                    {draft.trim() && <small>El texto queda como borrador para enviarlo por separado.</small>}
+                  </div>
+                  <button type="button" className="omni-icon-button" aria-label="Quitar adjunto" disabled={busy} onClick={clearAttachment}><X size={18}/></button>
+                </div>}
+                {recording && <div className="omni-recording">Grabando audio…
+                  <button type="button" className={btn} onClick={()=>stopRecording(true)}>Cancelar</button>
+                </div>}
+                {converting && <p className="omni-muted">Procesando audio…</p>}
+                <form className="omni-composer" onSubmit={e => { e.preventDefault(); send(); }}>
+                <input ref={fileRef} type="file" hidden onChange={e=>{ const file=e.target.files?.[0]; if(file) chooseFile(file); e.target.value=''; }}/>
+                <button type="button" className="omni-icon-button" aria-label="Adjuntar archivo" title="Adjuntar archivo"
+                  disabled={busy || recording || converting || !current} onClick={()=>fileRef.current?.click()}><Paperclip size={20}/></button>
+                <button type="button" className="omni-icon-button" aria-label={recording ? 'Detener grabación' : 'Grabar audio'}
+                  title={recording ? 'Detener grabación' : 'Grabar audio'} disabled={busy || converting || !!attachment || !current}
+                  onClick={()=>recording ? stopRecording() : void startRecording()}>{recording ? <Square size={18}/> : <Mic size={20}/>}</button>
+                <button type="button" className="omni-icon-button omni-emoji-toggle" aria-label="Elegir emoji"
+                  aria-expanded={emojiOpen} onClick={() => setEmojiOpen(!emojiOpen)}><Smile size={20}/></button>
+                <textarea ref={composerRef} aria-label="Escribir mensaje" placeholder="Escribí un mensaje…" rows={1} maxLength={4000} value={draft}
                   onChange={e => { setDraft(e.target.value); requestKey.current = null; }}
-                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!busy) send(); } }}/>
-                <button type="submit" className="omni-send" aria-label="Enviar respuesta" disabled={busy || !draft.trim()}><Send size={18}/></button>
-              </form> : <p className="omni-muted">Tenés acceso de lectura a esta conversación.</p>}
+                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!e.repeat) send(); } }}/>
+                <button type="submit" className="omni-send" aria-label="Enviar respuesta" disabled={busy || recording || converting || (!draft.trim() && !attachment)}><Send size={18}/></button>
+                </form>
+              </> : <p className="omni-muted">Tenés acceso de lectura a esta conversación.</p>}
             </div>
           </>}
         </section>
