@@ -7,9 +7,6 @@ $taskName = 'RivaStock Extension Updater'
 $appRoot = Join-Path $env:LOCALAPPDATA 'RivaStock'
 $installedUpdater = Join-Path $appRoot 'rivastock-extension-updater.ps1'
 $sourceUpdater = Join-Path $PSScriptRoot 'rivastock-extension-updater.ps1'
-$sourceLauncher = Join-Path $PSScriptRoot 'run-powershell-hidden.vbs'
-$installedLauncher = Join-Path $appRoot 'run-powershell-hidden.vbs'
-$wscript = Join-Path $env:SystemRoot 'System32\wscript.exe'
 $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 
 if (-not (Test-Path -LiteralPath $sourceUpdater -PathType Leaf)) { throw 'No se encontró el actualizador junto al instalador.' }
@@ -36,7 +33,7 @@ $taskXml = @"
     <AllowStartOnDemand>true</AllowStartOnDemand><Enabled>true</Enabled><Hidden>false</Hidden>
     <ExecutionTimeLimit>PT15M</ExecutionTimeLimit><Priority>7</Priority>
   </Settings>
-  <Actions Context="RivaStockUser"><Exec><Command>$([Security.SecurityElement]::Escape($wscript))</Command><Arguments>//B //NoLogo &quot;$([Security.SecurityElement]::Escape($installedLauncher))&quot; &quot;$escapedPowerShell&quot; &quot;$escapedUpdater&quot;</Arguments><WorkingDirectory>$escapedRoot</WorkingDirectory></Exec></Actions>
+  <Actions Context="RivaStockUser"><Exec><Command>$escapedPowerShell</Command><Arguments>-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$escapedUpdater&quot;</Arguments><WorkingDirectory>$escapedRoot</WorkingDirectory></Exec></Actions>
 </Task>
 "@
 
@@ -61,7 +58,6 @@ try {
   if (Test-Path -LiteralPath $backupUpdater) { Remove-Item -LiteralPath $backupUpdater -Force }
 }
 
-Copy-Item -LiteralPath $sourceLauncher -Destination $installedLauncher -Force
 Register-ScheduledTask -TaskName $taskName -Xml $taskXml -Force | Out-Null
 Start-ScheduledTask -TaskName $taskName
 Write-Host 'Actualizador instalado para esta cuenta. El primer chequeo ya empezó.'
