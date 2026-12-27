@@ -37,17 +37,20 @@ jobs:
           node-version: 24
       - id: install
         run: npm ci --no-audit --no-fund
-      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - id: worker-install
+        working-directory: tools/rivastock-ai-bridge
+        run: npm ci --no-audit --no-fund
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
         run: npm run lint
-      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
         env:
           VITE_SUPABASE_URL: https://example.supabase.co
-          VITE_SUPABASE_PUBLISHABLE_KEY: test-public-key
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test_public_key
         run: npm test
-      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
         run: npm run check:no-secrets
       - id: build
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
         run: npm run build
       - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: npm run perf:check
