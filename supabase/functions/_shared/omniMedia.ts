@@ -32,7 +32,7 @@ export function mediaSpec(name: string, mime: string, size: number, channel: Cha
   if (channel === 'whatsapp') {
     if (kind === 'image' && !['jpg','jpeg','png'].includes(ext)) return null;
     if (kind === 'video' && !['mp4','3gp'].includes(ext)) return null;
-    if (kind === 'audio' && !voice && !['mp3','ogg','aac','amr','m4a'].includes(ext)) return null;
+    if (kind === 'audio' && !voice && !['mp3','ogg','aac','amr'].includes(ext)) return null;
     if ((kind === 'image' && size > 5 * 1024 * 1024) || (['video','audio'].includes(kind) && size > 16 * 1024 * 1024)) return null;
   }
   if (channel === 'instagram') {

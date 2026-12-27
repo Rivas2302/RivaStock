@@ -32,3 +32,7 @@ it('conserva solo identificadores de medios válidos',()=>{
   expect(attachmentDescriptor({type:'audio',payload:{id:'1234'},url:'https://evil.invalid'},0,'whatsapp')).toEqual({index:0,type:'audio',providerMediaId:'1234'});
   expect(attachmentDescriptor({type:'image',url:'https://evil.invalid/x'},1,'instagram')).toEqual({index:1,type:'image'});
 });
+
+it('rechaza formatos de audio incompatibles con WhatsApp',()=>{
+  expect(mediaSpec('audio.m4a','audio/mp4',100,'whatsapp')).toBeNull();
+});

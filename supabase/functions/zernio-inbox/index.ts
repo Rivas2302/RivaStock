@@ -47,13 +47,22 @@ function mediaResponse(blob: Blob, mime: string, origin: string | null): Respons
 }
 async function attachment(owner: string, messageId: string, index: number, origin: string | null): Promise<Response> {
   if (!db) throw new Error('config');
-  const {data:msg,error} = await db.from('omni_messages').select('conversation_id,external_id,attachments')
+  const {data:msg,error} = await db.from('omni_messages').select('conversation_id,external_id,attachments,direction')
     .eq('owner_uid',owner).eq('id',messageId).maybeSingle();
   const att = Array.isArray(msg?.attachments) ? msg.attachments.find((a: {index:number}) => a.index === index) : null;
   if (error || !msg || !att) return response({error:'Adjunto inexistente'},404,origin);
   if (uuid(att.mediaId)) {
     const {blob,row} = await readStoredMedia(db,owner,att.mediaId,msg.conversation_id);
     return mediaResponse(blob,row.mime,origin);
+  }
+  // A webhook can arrive before the send result. Prefer the private original once it is linked.
+  if (msg.direction === 'outgoing' && index === 0) {
+    const {data:out} = await db.from('omni_outbox').select('media_id').eq('owner_uid',owner)
+      .eq('conversation_id',msg.conversation_id).eq('provider_message_id',msg.external_id).eq('status','accepted').maybeSingle();
+    if (uuid(out?.media_id)) {
+      const {blob,row}=await readStoredMedia(db,owner,out.media_id,msg.conversation_id);
+      return mediaResponse(blob,row.mime,origin);
+    }
   }
   if (!['image','audio','video','file','sticker'].includes(att.type)) return response({error:'Adjunto no disponible'},404,origin);
   const {data:conv,error:ce} = await db.from('omni_conversations').select('external_id,connection_id')
