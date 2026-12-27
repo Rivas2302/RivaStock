@@ -32,9 +32,9 @@ jobs:
           let packageVersion;
           for (let offset = 0; offset + 512 <= tar.length;) {
             const header = tar.subarray(offset, offset + 512);
-            const name = header.subarray(0, 100).toString().replace(/\\0.*$/s, '');
+            const name = header.subarray(0, 100).toString().split(String.fromCharCode(0))[0];
             if (!name) break;
-            const size = parseInt(header.subarray(124, 136).toString().replace(/\\0.*$/s, '').trim(), 8);
+            const size = parseInt(header.subarray(124, 136).toString().split(String.fromCharCode(0))[0].trim(), 8);
             if (!Number.isSafeInteger(size) || size < 0 || offset + 512 + size > tar.length) throw new Error('Invalid tar');
             if (name === 'package/package.json') packageVersion = JSON.parse(tar.subarray(offset + 512, offset + 512 + size).toString()).version;
             offset += 512 + Math.ceil(size / 512) * 512;
