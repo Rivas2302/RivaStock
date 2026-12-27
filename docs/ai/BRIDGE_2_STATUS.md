@@ -38,8 +38,8 @@
 | B5.3 | `check:no-secrets`, pruebas específicas del panel y PGlite aprobados | Lint/typecheck no pasan con las dependencias incompletas de este entorno; la app también muestra un diagnóstico TS en `publicCatalog.ts` |
 | B5.3 | App suite: 32 archivos fallidos/232 pasados; 26 casos fallidos/1355 pasados/18 omitidos | El build se detiene porque falta `tesseract.js/dist/worker.min.js`; no se pudo verificar un build completo |
 | B5.3 | Bridge suite completa y typecheck bloqueados por dependencias y `EPERM` al crear symlinks | Las 9 pruebas dirigidas de launcher/updater pasan; no afirmar que la suite completa pase |
-| B6 | PR #30 Preview de Vercel: Ready. Producción sin cambios | El respaldo de staging falló en el plan de conexión de Supabase; no usar copias parciales. Por la regla de `AGENTS.md`, no se aplicó la migración ni se desplegó la Edge Function |
-| B6 | Sin firma de publicación permanente ni prueba completa de staging/Windows | El build de producción ahora falla cerrado sin `RIVASTOCK_BRIDGE_SIGNING_KEY_BASE64`. Falta custodiar la clave y validar antes de merge |
+| B6 | PR #30 Preview de Vercel: Ready. Producción sin cambios | El respaldo automático de CLI falló por timeout. Staging se verificó vacío por SQL y se usó para validar migración aditiva y Edge Function v14; producción no se modificó |
+| B6 | Firma permanente configurada y paquete firmado verificado | Migración y Edge Function validadas solo en staging; falta prueba HTTP desde entorno con conectividad y flujo con cuenta de staging |
 
 ## Informe final
 
@@ -67,3 +67,5 @@
 - La CLI de Supabase no consigue preparar la conexion del respaldo; ENOTFOUND para api.supabase.com y registry.npmjs.org desde la sesion. El script ahora clasifica la causa sin imprimir tokens ni salida cruda. No se hizo ninguna migracion, ni siquiera en staging, ni se modifico la instalacion real.
 - Estado: NO LISTO PARA DESPLEGAR. Falta respaldo verificado, pruebas completas y validacion de migracion/recuperacion/arranque de sesion Windows y staging.
 - Suite completa Bridge: 143 aprobadas, 5 fallidas, 1 omitida (149). La prueba de eliminacion de sesion seleccionada paso al repetirla en una ruta temporal normal con espacios; las pruebas de enlaces simbolicos siguen bloqueadas por EPERM y dos suites tienen dependencias ausentes.
+
+- En staging: tabla i_bridge_control con RLS activo; anon no puede leer ni invocar RPC de propietario; authenticated puede solicitar control y service_role sincronizar. El linter global muestra advertencias SECURITY DEFINER de 65 funciones, incluida la RPC protegida de propietario; no reporta como anon el nuevo control. El request HTTP desde este entorno no pudo ejecutarse por bloqueo de red.

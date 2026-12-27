@@ -58,3 +58,7 @@ borra solo directorios con la identidad del Bridge.
 ## Actualizador manual de instalaciones anteriores
 
 Desde Conexion de tu PC se puede descargar el actualizador manual. Verifica el manifiesto Ed25519 y el hash del paquete, rechaza una version anterior o igual y prepara las dependencias antes de drenar el worker. Conserva los archivos originales y las credenciales del vinculo. El primer traslado confia en HTTPS; las actualizaciones administradas posteriores verifican la clave publicada y fijada en el lanzamiento. No usar en produccion hasta probar el ciclo completo en una PC de prueba. Independientemente del permiso de instalacion automatica, el lanzador consulta solo el manifiesto cada seis horas.
+
+## Validacion en staging
+
+Se aplico i_bridge_control solo a RivaStock_Staging_AI, despues de verificar que uth.users, i_bridge_devices, i_jobs, i_chats, i_chat_messages y storage.objects tenian cero filas. La Edge Function i-bridge quedo en version 14. Se verificaron RLS y grants: non no tiene lectura ni ejecucion del control; la RPC de solicitud es uthenticated y la sincronizacion solo service_role. No existe cuenta vinculada de staging, y el entorno de ejecucion no pudo acceder por HTTP al endpoint; por eso falta la prueba de flujo real. Produccion sigue sin migracion ni cambio de funcion. El respaldo completo permanece obligatorio antes de produccion.
