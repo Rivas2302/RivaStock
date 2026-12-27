@@ -11,7 +11,7 @@ CREATE TABLE public.ai_bridge_control (
   command_pending boolean NOT NULL DEFAULT false,
   command_at timestamptz,
   profile text NOT NULL DEFAULT 'balanced' CHECK (profile IN ('savings', 'balanced', 'performance')),
-  auto_update boolean NOT NULL DEFAULT true
+  auto_update boolean NOT NULL DEFAULT false
 );
 ALTER TABLE public.ai_bridge_control ENABLE ROW LEVEL SECURITY;
 CREATE POLICY ai_bridge_control_read ON public.ai_bridge_control

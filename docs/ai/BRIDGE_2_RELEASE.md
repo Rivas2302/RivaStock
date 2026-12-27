@@ -40,7 +40,17 @@ migración. Publicar desde main actualizado y pusheado después de aprobar las
 pruebas de staging. Aplicar la migración antes de la Edge Function nueva.
 Las instalaciones previas conservan su protocolo de trabajo.
 
-Una vez instalado el lanzador firmado, las versiones normales se consultan
-cada seis horas con variación aleatoria. El paquete se prepara en otra carpeta
-antes de solicitar el drenaje. El lanzador conserva la versión anterior para
-recuperarse de una activación incompleta.
+La actualización automática empieza desactivada. El propietario la activa
+desde Control del Bridge en RivaStock. Con esa autorización, las versiones se
+consultan cada seis horas con variación aleatoria. El paquete se prepara en
+otra carpeta antes de solicitar el drenaje. El lanzador conserva la versión
+anterior para recuperarse de una activación incompleta.
+
+## Desinstalación
+
+La instalación crea en el menú Inicio un acceso llamado
+`RivaStock AI Bridge - Desinstalar`. Al ejecutarlo, la primera confirmación
+inicia la desinstalación; la segunda elige si conserva o elimina los datos
+locales, incluidas las sesiones del proveedor. Los chats persistidos en
+Supabase no se eliminan. La desinstalación conserva los datos por defecto y
+borra solo directorios con la identidad del Bridge.

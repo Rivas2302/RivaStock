@@ -36,6 +36,7 @@ test('Bridge control enforces ownership, closed commands and busy update guard',
     await db.exec('RESET ROLE; SET ROLE service_role');
     const synced = await db.query('SELECT ai_bridge_control_sync($1,$2,$3,$4) AS value', [owner, device, '{}', id]);
     assert.equal(synced.rows[0].value.profile, 'savings');
+    assert.equal(synced.rows[0].value.autoUpdate, false);
     assert.equal(synced.rows[0].value.command, null);
     await db.exec('RESET ROLE');
     await db.query('INSERT INTO ai_jobs VALUES ($1,$2,$3)', [owner, device, 'processing']);

@@ -76,7 +76,7 @@ async function syncControl(config, report, ack) {
   return response.json();
 }
 
-async function acquireSupervisorLock(state) {
+export async function acquireSupervisorLock(state) {
   const lock = join(state, 'supervisor.lock');
   const nonce = randomUUID();
   await mkdir(state, { recursive: true });
@@ -178,7 +178,7 @@ export async function installFromDirectory(source, configFile, root = defaultRoo
     await rename(stage, destination);
     await atomicJson(join(root, 'active.json'), { current: manifest.version, previous: null, pending: null });
     activated = true;
-    await atomicJson(join(state, 'settings.json'), { profile: 'balanced', autoUpdate: true, paused: false });
+    await atomicJson(join(state, 'settings.json'), { profile: 'balanced', autoUpdate: false, paused: false });
     if (process.platform === 'win32' && configureWindows) {
       await command(join(process.env.WINDIR, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
         ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
@@ -373,7 +373,8 @@ export async function runSupervisor(root = defaultRoot(), state = defaultState()
       lastRemoteAt = 0;
     };
     while (!stopping) {
-      let settings = await json(join(state, 'settings.json'), { profile: 'balanced', autoUpdate: true, paused: false });
+  let settings = await json(join(state, 'settings.json'), { profile: 'balanced', autoUpdate: false, paused: false });
+  settings = { ...settings, autoUpdate: settings.autoUpdate === true };
       runtimeState = settings.paused ? 'paused' : 'reconnecting';
       await pollRemote();
       const initialControl = await json(join(state, 'control.json'));
@@ -523,7 +524,7 @@ export async function sendControl(action, value, state = defaultState()) {
     || (action === 'profile' && !PROFILES.includes(value))
     || (action === 'auto' && typeof value !== 'boolean')) throw new Error('Control inválido.');
   if (action === 'resume') {
-    const settings = await json(join(state, 'settings.json'), { profile: 'balanced', autoUpdate: true });
+    const settings = await json(join(state, 'settings.json'), { profile: 'balanced', autoUpdate: false });
     await atomicJson(join(state, 'settings.json'), { ...settings, paused: false });
     return;
   }

@@ -93,7 +93,8 @@ export default function BridgeControlPanel({ status, canWrite, refresh }: {
       </ul>
     </details>}
     <p className="break-words text-xs text-[var(--ink-muted)]">
-      Para desinstalar en Windows, abre %LOCALAPPDATA%\RivaStock\AI-Bridge\launcher\uninstall.vbs.
+      Para desinstalar, abrí Inicio y buscá “RivaStock AI Bridge - Desinstalar”. Los chats de RivaStock quedan en la nube;
+      la segunda confirmación permite borrar también las sesiones y credenciales locales del proveedor.
     </p>
   </section>;
 }

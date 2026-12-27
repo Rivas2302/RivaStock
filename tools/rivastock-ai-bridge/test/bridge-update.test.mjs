@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { compareVersions, downloadBounded, extractPackage, verifyManifest, verifyPackage } from '../windows/update-core.mjs';
+import { prepareUpdate } from '../windows/bridge-launcher.mjs';
 
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');
 const key = publicKey.export({ type: 'spki', format: 'pem' });
@@ -42,6 +43,7 @@ test('requires a signed compatible newer version from the same origin', () => {
   assert.equal(compareVersions('2.10.0', '2.9.9'), 1);
   assert.equal(verifyManifest(envelope(manifest), key, url, '2.1.0').version, '2.2.0');
   assert.equal(verifyManifest(envelope(manifest), key, url, '2.2.0'), null);
+  assert.equal(verifyManifest(envelope({ ...manifest, version: '2.1.9', packageUrl: '/downloads/rivastock-ai-bridge-2.1.9.tgz' }), key, url, '2.2.0'), null);
   const forged = envelope(manifest);
   forged.payload = Buffer.from(JSON.stringify({ ...manifest, version: '9.0.0' })).toString('base64');
   assert.throws(() => verifyManifest(forged, key, url, '2.1.0'));
@@ -50,6 +52,32 @@ test('requires a signed compatible newer version from the same origin', () => {
   assert.throws(() => verifyManifest(envelope(manifest), key, url.replace('https:', 'http:'), '2.1.0'));
   verifyPackage(archive, manifest);
   assert.throws(() => verifyPackage(Buffer.from('changed'), manifest));
+});
+
+test('failed npm preparation leaves the previous version untouched and removes its stage', async () => {
+  const temp = await mkdtemp(join(tmpdir(), 'RivaStock Bridge update recovery - '));
+  const root = join(temp, 'install with spaces');
+  const previous = join(root, 'versions', '2.1.0');
+  const stage = join(root, 'versions');
+  const bytes = tar([
+    { name: 'package/package.json', content: JSON.stringify({ name: 'rivastock-ai-bridge', version: '2.2.0' }) },
+    { name: 'package/npm-shrinkwrap.json', content: '{ invalid lockfile' },
+  ]);
+  const original = globalThis.fetch;
+  try {
+    await mkdir(previous, { recursive: true });
+    await writeFile(join(previous, 'still-active.txt'), 'previous version');
+    const update = { ...manifest, packageUrl: 'https://example.com/downloads/rivastock-ai-bridge-2.2.0.tgz',
+      bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+    globalThis.fetch = async () => new Response(bytes, { headers: { 'content-length': String(bytes.length) } });
+    await assert.rejects(prepareUpdate(root, join(temp, 'state'), {}, '2.1.0', update));
+    assert.equal(await readFile(join(previous, 'still-active.txt'), 'utf8'), 'previous version');
+    const remaining = await readdir(stage);
+    assert.deepEqual(remaining, ['2.1.0']);
+  } finally {
+    globalThis.fetch = original;
+    await rm(temp, { recursive: true, force: true });
+  }
 });
 
 test('extracts ordinary files and rejects traversal, links and case collisions', async () => {
