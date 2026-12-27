@@ -32,6 +32,9 @@ jobs:
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run lint
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          VITE_SUPABASE_URL: https://example.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: test-public-key
         run: npm test
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run check:no-secrets
