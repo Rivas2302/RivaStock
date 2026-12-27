@@ -3,6 +3,12 @@ import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { record } from './omnichannel.ts';
 import { providerId, ZernioError, ZernioV2 } from './zernio.ts';
 
+export function formatReplyText(body:string, preview:unknown) {
+  const p=record(preview);
+  const label=typeof p?.body === 'string' && p.body.trim() ? p.body.trim().replace(/\s+/g,' ').slice(0,180) : 'Archivo o mensaje';
+  return '↪ En respuesta a: ' + label + '\n\n' + body;
+}
+
 export async function dispatchOutbox(db: SupabaseClient, provider: ZernioV2, owner: string, id: string): Promise<void> {
   const { data: claim, error } = await db.rpc('omni_outbox_claim', { p_owner: owner, p_id: id });
   if (error) throw new Error('db');
@@ -24,6 +30,10 @@ export async function dispatchOutbox(db: SupabaseClient, provider: ZernioV2, own
         stickerUrl = data.signedUrl;
       }
       sent = await provider.sendAttachment(item.conversationId,String(item.accountId),media.blob,media.row.filename,media.row.voice_note,item.key,stickerUrl);
+    } else if (item.isReply === true && item.channel === 'whatsapp' && typeof item.replyTo === 'string' && /^wamid\.[a-zA-Z0-9_.:+/=-]{1,194}$/.test(item.replyTo)) {
+      sent = await provider.sendReply(item.conversationId,String(item.accountId),item.body,item.key,item.replyTo);
+    } else if (item.isReply === true) {
+      sent = await provider.send(item.conversationId,formatReplyText(item.body,item.replyPreview),item.key);
     } else sent = await provider.send(item.conversationId, item.body, item.key);
     message = typeof sent.messageId === 'string' && sent.messageId.length > 0 && sent.messageId.length <= 200 ? sent.messageId : null;
     if (message && (!sent.conversationId || sent.conversationId === item.conversationId)) { status = 'accepted'; code = null; }

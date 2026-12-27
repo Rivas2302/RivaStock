@@ -41,6 +41,8 @@ export async function importHistoryPage(provider: ZernioV2, profile: string, acc
     await ingest({id:await eventId(account,conversation,id),type:m.direction === 'incoming' ? 'message.received' : 'message.sent',
       createdAt:m.createdAt,accountId:account,profileId:profile,channel,conversationId:conversation,messageId:id,
       direction:m.direction,text:typeof m.message === 'string' ? m.message.slice(0,8000) : null,
+      platformMessageId:typeof m.platformMessageId === 'string' ? m.platformMessageId.slice(0,200) : (id.startsWith('wamid.') ? id : null),
+      quotedMessageId:typeof record(m.metadata)?.quotedMessageId === 'string' ? String(record(m.metadata)?.quotedMessageId).slice(0,200) : null,
       senderName:typeof raw.participantName === 'string' ? raw.participantName.slice(0,160) : null,
       attachments:Array.isArray(m.attachments) ? m.attachments.slice(0,20).map((v,index)=>attachmentDescriptor(v,index,channel)) : [],standby:false,test:false,historical:true});
     imported++;

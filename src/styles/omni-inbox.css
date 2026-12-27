@@ -369,3 +369,53 @@
   .omni-attachment-preview audio { flex-basis:100%; width:100%; }
   .omni-attachment-preview .omni-attachment-info { flex:1; }
 }
+
+/* Message actions, quotes and forwarding */
+.omni-message-row { display:flex; align-items:flex-start; gap:4px; position:relative; }
+.omni-message-row-outgoing { flex-direction:row-reverse; }
+.omni-message-row .omni-message { margin-left:0; max-width:min(84%,560px); }
+.omni-message-actions { position:relative; align-self:flex-start; margin-top:5px; flex:none; opacity:0; }
+.omni-message-row:hover .omni-message-actions, .omni-message-row:focus-within .omni-message-actions,
+.omni-message-actions.is-open { opacity:1; }
+.omni-message-menu-trigger { display:grid; place-items:center; width:30px; height:30px; border:1px solid var(--oi-line);
+  border-radius:8px; background:var(--oi-bubble); color:var(--oi-muted); cursor:pointer; }
+.omni-message-menu { position:absolute; z-index:12; top:100%; left:0; min-width:145px; padding:4px;
+  border:1px solid var(--oi-line); border-radius:10px; background:var(--oi-bubble); box-shadow:0 5px 18px #0003; }
+.omni-message-row-outgoing .omni-message-menu { left:auto; right:0; }
+.omni-message-menu button { display:flex; align-items:center; gap:8px; width:100%; padding:9px; border:0;
+  border-radius:6px; background:transparent; color:inherit; text-align:left; cursor:pointer; }
+.omni-message-menu button:hover, .omni-message-menu button:focus-visible { background:var(--oi-out); }
+.omni-message-menu button:disabled { opacity:.45; cursor:not-allowed; }
+.omni-quote { display:flex; flex-direction:column; gap:2px; text-align:left; width:100%; padding:6px 9px;
+  margin-bottom:6px; border:0; border-left:3px solid var(--oi-accent-ink); border-radius:5px;
+  background:rgb(120 140 150 / .15); color:inherit; cursor:pointer; }
+.omni-quote strong, .omni-reply-bar strong { color:var(--oi-accent-ink); font-size:.75rem; }
+.omni-quote span, .omni-reply-bar span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.82rem; max-width:100%; }
+.omni-forward-label { color:var(--oi-muted); font-size:.72rem; font-style:italic; margin-bottom:3px; }
+.omni-reply-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px;
+  margin:4px 0; border-left:3px solid var(--oi-accent-ink); background:var(--oi-bubble); border-radius:8px; }
+.omni-reply-bar > div { display:flex; flex:1; min-width:0; flex-direction:column; }
+.omni-reply-bar small { color:var(--oi-muted); font-size:.7rem; }
+.omni-quote-flash .omni-message { outline:2px solid var(--oi-accent-ink); }
+.omni-forward-dialog { position:fixed; inset:0; margin:auto; width:min(440px,calc(100% - 24px)); max-height:min(680px,90dvh);
+  padding:16px; border:1px solid var(--oi-line,#88949c); border-radius:16px; background:var(--oi-bubble,#fff);
+  color:inherit; box-shadow:0 14px 55px #0005; overflow:auto; }
+.omni-forward-dialog::backdrop { background:#0007; }
+.omni-forward-head, .omni-forward-footer, .omni-forward-pages { display:flex; align-items:center; gap:8px; }
+.omni-forward-head { justify-content:space-between; margin-bottom:10px; }
+.omni-forward-head h2 { font-size:1.1rem; font-weight:650; }
+.omni-forward-excerpt { padding:8px; border-left:3px solid var(--oi-accent-ink,#15977e); margin:0 0 10px; overflow-wrap:anywhere; }
+.omni-forward-list { display:flex; flex-direction:column; gap:4px; overflow:auto; max-height:40dvh; margin:10px 0; }
+.omni-forward-list button { display:flex; flex-direction:column; text-align:left; padding:8px; border:1px solid var(--oi-line,#aaa);
+  border-radius:8px; background:transparent; color:inherit; cursor:pointer; }
+.omni-forward-list button.is-selected { border-color:var(--oi-accent-ink,#15977e); background:rgb(40 180 145 / .12); }
+.omni-forward-list button span { font-size:.75rem; opacity:.8; }
+.omni-forward-footer { justify-content:flex-end; margin-top:12px; }
+.omni-forward-footer .omni-send { width:auto; padding:8px 12px; gap:6px; }
+@media (hover:none), (pointer:coarse) { .omni-message-actions { opacity:1; } }
+@media (max-width:760px) {
+  .omni-message-row .omni-message { max-width:calc(100% - 38px); }
+  .omni-message-menu-trigger { width:32px; height:32px; }
+  .omni-forward-dialog { inset:auto 0 0; margin:0 auto; width:100%; max-width:100%; border-radius:16px 16px 0 0;
+    padding-bottom:max(16px,env(safe-area-inset-bottom)); }
+}

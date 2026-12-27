@@ -5,8 +5,9 @@ import { contactIdentity } from '../_shared/contact-identity.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { isChannel, record, readBytesLimited } from '../_shared/omnichannel.ts';
 import { providerId, ZernioError, ZernioV2 } from '../_shared/zernio.ts';
-import { dispatchOutbox } from '../_shared/omniDispatch.ts';
+import { dispatchOutbox, formatReplyText } from '../_shared/omniDispatch.ts';
 import { importHistoryPage } from '../_shared/omniHistory.ts';
+import { forwardMessage } from '../_shared/omniForward.ts';
 
 const url = Deno.env.get('SUPABASE_URL') ?? '';
 const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -118,13 +119,13 @@ async function attachment(owner: string, messageId: string, index: number, origi
 }
 async function reconcile(owner: string, id: string, confirmId: unknown): Promise<Record<string, unknown>> {
   if (!db) throw new Error('config');
-  const { data: out, error } = await db.from('omni_outbox').select('conversation_id,body,media_id,created_at,status')
+  const { data: out, error } = await db.from('omni_outbox').select('conversation_id,body,media_id,created_at,status,reply_to_external_id,reply_to_platform_id,reply_preview')
     .eq('owner_uid',owner).eq('id',id).single();
   if (error || !out || out.status !== 'uncertain') throw new Error('outbox');
   const { data: conv, error: ce } = await db.from('omni_conversations').select('external_id,connection_id')
     .eq('owner_uid',owner).eq('id',out.conversation_id).single();
   if (ce || !conv) throw new Error('conversation');
-  const { data: conn, error: ae } = await db.from('omni_connections').select('account_id')
+  const { data: conn, error: ae } = await db.from('omni_connections').select('account_id,channel')
     .eq('owner_uid',owner).eq('id',conv.connection_id).single();
   if (ae || !conn) throw new Error('account');
   const result = await provider.request(`/conversations/${encodeURIComponent(conv.external_id)}/messages?accountId=${encodeURIComponent(conn.account_id)}&limit=100`);
@@ -136,9 +137,14 @@ async function reconcile(owner: string, id: string, confirmId: unknown): Promise
     if (!m || m.direction !== 'outgoing' || typeof m.id !== 'string') return false;
     if (out.media_id) {
       if (!media || !Array.isArray(m.attachments) || !m.attachments.some(a => {
-        const v=record(a); return v?.type === media.kind && (v.filename === media.filename || v.name === media.filename);
+        const v=record(a); return !!v && v.type === media.kind && (v.filename === media.filename || v.name === media.filename);
       })) return false;
-    } else if (m.message !== out.body) return false;
+    } else {
+      const native=conn.channel === 'whatsapp' && typeof out.reply_to_platform_id === 'string'
+        && /^wamid\.[a-zA-Z0-9_.:+/=-]{1,194}$/.test(out.reply_to_platform_id);
+      const expected=out.reply_to_external_id && !native ? formatReplyText(out.body,out.reply_preview) : out.body;
+      if (m.message !== expected) return false;
+    }
     const at = Date.parse(String(m.createdAt ?? ''));
     return Number.isFinite(at) && at >= start - 30_000 && at <= start + 300_000;
   });
@@ -407,13 +413,27 @@ Deno.serve(async (req: Request) => {
   try { body = record(JSON.parse(new TextDecoder().decode(bytes))); } catch { body = null; }
   if (!body) return response({ error: 'Solicitud inválida' }, 400, origin);
   const action = body.action;
-  if (!['health','connect','sync','disconnect','dispatch','attachment','media-prepare','media-ready','reconcile','history','contacts'].includes(String(action))) return response({ error: 'Acción inválida' }, 400, origin);
+  if (!['health','connect','sync','disconnect','dispatch','attachment','media-prepare','media-ready','reconcile','history','contacts','forward'].includes(String(action))) return response({ error: 'Acción inválida' }, 400, origin);
   const { data: owner, error: ownerError } = await userClient.rpc('omni_owner_for', {
-    p_action: ['dispatch','reconcile','media-prepare','media-ready'].includes(String(action)) ? 'write' : action === 'attachment' ? 'read' : 'admin',
+    p_action: ['dispatch','reconcile','media-prepare','media-ready','forward'].includes(String(action)) ? 'write' : action === 'attachment' ? 'read' : 'admin',
   });
   if (ownerError || !uuid(owner)) return response({ error: 'Sin permiso' }, 403, origin);
   if (!key) return response({ error: 'Falta configurar ZERNIO_API_KEY en Supabase.' }, 503, origin);
   try {
+    if (action === 'forward') {
+      if (!db || !uuid(body.source) || !uuid(body.destination) || !uuid(body.key)) return response({error:'Solicitud inválida'},400,origin);
+      try {
+        const ids=await forwardMessage(db,owner,auth.user.id,body.source,body.destination,body.key,
+          (index:number)=>attachment(owner,body.source as string,index,null));
+        // The scheduled dispatcher continues the group if the first send is delayed.
+        if (ids[0]) await dispatchOutbox(db,provider,owner,ids[0]).catch(()=>undefined);
+        return response({ok:true,ids},200,origin);
+      } catch (e) {
+        return response({error:e instanceof Error && e.message === 'format'
+          ? 'El adjunto no es compatible con el canal de destino.'
+          : 'No se pudo reenviar este mensaje. Revisá el destino y los adjuntos.'},400,origin);
+      }
+    }
     if (action === 'media-prepare') {
       if (!db || !uuid(body.conversation)) return response({error:'Conversación inválida'},400,origin);
       try { return response(await prepareMedia(db,owner,body.conversation,body),200,origin); }

@@ -8,6 +8,8 @@ export interface Conversation {
 }
 export interface Message {
   id: string; direction: 'incoming' | 'outgoing'; body: string | null; status: string; occurred_at: string;
+  external_id: string; platform_message_id: string | null; reply_to_external_id: string | null;
+  reply_preview: { id: string; body: string | null; kind: string } | null; forwarded: boolean;
   attachments: Array<{ index: number; type: string; filename?: string }>;
 }
 export interface Suggestion {
