@@ -29,7 +29,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           git init .
-          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\\n')
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '[:space:]')
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-recurse-submodules --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
           git -c advice.detachedHead=false checkout --detach --no-recurse-submodules FETCH_HEAD
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -67,7 +67,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           git init .
-          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\\n')
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '[:space:]')
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-recurse-submodules --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
           git -c advice.detachedHead=false checkout --detach --no-recurse-submodules FETCH_HEAD
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
