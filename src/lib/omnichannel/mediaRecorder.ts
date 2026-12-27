@@ -1,5 +1,16 @@
 // Encode mono Opus in Ogg for WhatsApp voice messages.
 const encoder = new TextEncoder();
+
+// Prefer a high-quality mono stream. Browsers may choose a different bitrate.
+export function createVoiceRecorder(stream:MediaStream):MediaRecorder {
+  const mime=['audio/ogg;codecs=opus','audio/webm;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
+  try {
+    return new MediaRecorder(stream,{...(mime ? {mimeType:mime} : {}),audioBitsPerSecond:128000});
+  } catch {
+    // Some mobile browsers reject explicit encoding options.
+    return new MediaRecorder(stream);
+  }
+}
 function crc32(bytes: Uint8Array) {
   let crc = 0;
   for (const b of bytes) {
@@ -147,6 +158,7 @@ function wav(samples:Float32Array) {
   return new Blob([bytes],{type:'audio/wav'});
 }
 export async function recordingFile(blob:Blob, whatsapp:boolean):Promise<File> {
+  if (!blob.size) throw new Error('La grabación quedó vacía. Volvé a intentar con el micrófono activo.');
   if (whatsapp && blob.type.startsWith('audio/ogg')) {
     const head=new Uint8Array(await blob.slice(0,64).arrayBuffer());
     const at=new TextDecoder('latin1').decode(head).indexOf('OpusHead');
@@ -159,7 +171,7 @@ export async function recordingFile(blob:Blob, whatsapp:boolean):Promise<File> {
   const samples=await monoSamples(blob);
   if (!whatsapp) return new File([wav(samples)],'audio.wav',{type:'audio/wav'});
   const {AudioEncoder,AudioData}=globalThis as unknown as AudioCodecs;
-  const config={codec:'opus',sampleRate:48000,numberOfChannels:1,bitrate:32000};
+  const config={codec:'opus',sampleRate:48000,numberOfChannels:1,bitrate:96000};
   if (!AudioEncoder || !AudioData || !(await AudioEncoder.isConfigSupported(config)).supported)
     throw new Error('Este navegador no permite grabar notas de voz para WhatsApp. Adjuntá un audio Ogg Opus.');
   const packets:Array<{data:Uint8Array;duration:number}>=[]; let head:Uint8Array|undefined, failure:Error|undefined;

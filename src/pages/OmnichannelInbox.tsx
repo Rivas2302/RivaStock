@@ -3,7 +3,7 @@ import MessageMenu from '../components/omnichannel/MessageMenu';
 import MessageAudio from '../components/omnichannel/MessageAudio';
 import MessageImage from '../components/omnichannel/MessageImage';
 import { mediaSpec } from '../../supabase/functions/_shared/omniMedia';
-import { recordingFile } from '../lib/omnichannel/mediaRecorder';
+import { createVoiceRecorder, recordingFile } from '../lib/omnichannel/mediaRecorder';
 import { microphonePolicyAllowed, microphoneIssueFromError, type MicrophoneIssue } from '../lib/omnichannel/microphone';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AlertCircle, ArrowLeft, Check, CheckCheck, ChevronLeft, ChevronRight, Clock, Inbox, Instagram, MessageCircle, PanelRightClose, PanelRightOpen, Search, Send, Settings2, Smile, Sparkles, Zap, Paperclip, Mic, Square, X, Download } from 'lucide-react';
@@ -144,17 +144,29 @@ export default function OmnichannelInbox() {
   const mediaKey=useRef(''), uploaded=useRef('');
   const recorder=useRef<MediaRecorder | null>(null), stream=useRef<MediaStream | null>(null);
   const recordingTimer=useRef<number | null>(null), recordingGeneration=useRef(0);
+  const wakeLock=useRef<WakeLockSentinel | null>(null);
+  const releaseWakeLock=useCallback(()=>{
+    const lock=wakeLock.current; wakeLock.current=null;
+    if (lock && !lock.released) void lock.release().catch(()=>undefined);
+  },[]);
   const stopRecording=useCallback((cancel=false) => {
     if (cancel) recordingGeneration.current++;
     if (recordingTimer.current !== null) { window.clearTimeout(recordingTimer.current); recordingTimer.current=null; }
-    if (recorder.current && recorder.current.state !== 'inactive') recorder.current.stop();
-    stream.current?.getTracks().forEach(t=>t.stop()); stream.current=null;
+    releaseWakeLock();
+    const rec=recorder.current;
+    let active=Boolean(rec && rec.state !== 'inactive');
+    if (active) {
+      if (!cancel) setConverting(true);
+      try { rec?.stop(); } catch { active=false; setConverting(false); }
+    }
+    // Wait for the final dataavailable event before closing an active track.
+    if (cancel || !active) { stream.current?.getTracks().forEach(t=>t.stop()); stream.current=null; }
     setRecording(false);
-    if (cancel) setRequestingMic(false);
-  },[]);
+    if (cancel) { setRequestingMic(false); setConverting(false); }
+  },[releaseWakeLock]);
   useEffect(()=>()=>{ recordingGeneration.current++; if(recordingTimer.current !== null) window.clearTimeout(recordingTimer.current);
     if(recorder.current && recorder.current.state !== 'inactive') recorder.current.stop();
-    stream.current?.getTracks().forEach(t=>t.stop()); },[]);
+    stream.current?.getTracks().forEach(t=>t.stop()); releaseWakeLock(); },[releaseWakeLock]);
   useEffect(()=>{
     if (!recording) {setRecordSeconds(0);return;}
     const start=Date.now();
@@ -185,30 +197,51 @@ export default function OmnichannelInbox() {
     try {
       let mic:MediaStream;
       try {
-        mic=await navigator.mediaDevices.getUserMedia({audio:{channelCount:{ideal:1},echoCancellation:true,noiseSuppression:true}});
+        mic=await navigator.mediaDevices.getUserMedia({audio:{
+          channelCount:{ideal:1},sampleRate:{ideal:48000},echoCancellation:{ideal:true},
+          noiseSuppression:{ideal:false},autoGainControl:{ideal:true}
+        }});
       } catch (error) {
         if (microphoneIssueFromError(error) !== 'constraints') throw error;
         mic=await navigator.mediaDevices.getUserMedia({audio:true});
       }
       if (gen !== recordingGeneration.current || selectedRef.current !== id) { mic.getTracks().forEach(t=>t.stop()); return; }
       stream.current=mic;
-      const mime=['audio/ogg;codecs=opus','audio/webm;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
-      const rec=mime ? new MediaRecorder(mic,{mimeType:mime}) : new MediaRecorder(mic), chunks:Blob[]=[];
+      window.dispatchEvent(new CustomEvent('omni-audio-play',{detail:null}));
+      const rec=createVoiceRecorder(mic), chunks:Blob[]=[];
       recorder.current=rec;
       rec.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); };
-      rec.onerror=()=>{ stopRecording(true); setNotice('No se pudo grabar el audio.'); };
+      rec.onerror=()=>{
+        setNotice('La grabación se interrumpió. Revisá el audio antes de enviarlo.');
+        if (rec.state !== 'inactive') stopRecording();
+      };
       rec.onstop=async()=>{
         mic.getTracks().forEach(t=>t.stop());
+        if (stream.current === mic) stream.current=null;
         if (recorder.current === rec) recorder.current=null;
         if(gen !== recordingGeneration.current || selectedRef.current !== id) return;
-        setConverting(true);
+        if (recordingTimer.current !== null) { window.clearTimeout(recordingTimer.current); recordingTimer.current=null; }
+        releaseWakeLock(); setRecording(false); setConverting(true);
         try {
-          const file=await recordingFile(new Blob(chunks,{type:rec.mimeType}),ch === 'whatsapp');
+          const file=await recordingFile(new Blob(chunks,{type:rec.mimeType || chunks[0]?.type || 'audio/webm'}),ch === 'whatsapp');
           if(gen === recordingGeneration.current && selectedRef.current === id) chooseFile(file,ch === 'whatsapp');
         } catch(e) { setNotice(e instanceof Error ? e.message : 'No se pudo procesar el audio.'); }
         finally { if(gen === recordingGeneration.current) setConverting(false); }
       };
-      rec.start(); setRecording(true);
+      rec.start(250); setRecording(true);
+      for (const track of mic.getAudioTracks()) {
+        track.onmute=()=>{ if (gen === recordingGeneration.current && rec.state === 'recording')
+          setNotice('El micrófono se interrumpió. Revisá la grabación antes de enviarla.'); };
+        track.onended=()=>{ if (gen === recordingGeneration.current && rec.state === 'recording') {
+          setNotice('El micrófono se desconectó. Revisá el audio grabado.'); stopRecording();
+        }};
+      }
+      if (navigator.wakeLock?.request) {
+        void navigator.wakeLock.request('screen').then(lock=>{
+          if (gen !== recordingGeneration.current || rec.state !== 'recording') void lock.release().catch(()=>undefined);
+          else wakeLock.current=lock;
+        }).catch(()=>undefined);
+      }
       recordingTimer.current=window.setTimeout(()=>stopRecording(),120000);
     } catch (e) {
       stream.current?.getTracks().forEach(t=>t.stop()); stream.current=null;
