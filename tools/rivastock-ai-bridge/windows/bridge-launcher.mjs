@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { compareVersions, downloadBounded, extractPackage, LAUNCHER_VERSION, verifyManifest, verifyPackage } from './update-core.mjs';
+import { compareVersions, downloadBounded, extractPackage, LAUNCHER_VERSION, shouldInstallUpdate, verifyManifest, verifyPackage } from './update-core.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const defaultRoot = () => join(process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'), 'RivaStock', 'AI-Bridge');
@@ -419,7 +419,6 @@ export async function runSupervisor(root = defaultRoot(), state = defaultState()
         await pollRemote();
         const control = await json(join(state, 'control.json'));
         let manual = queuedManual;
-        queuedManual = null;
         if (control && control.id !== lastCommand) {
           await processed(control.id);
           if (control.action === 'stop') {
@@ -436,7 +435,7 @@ export async function runSupervisor(root = defaultRoot(), state = defaultState()
             await atomicJson(join(state, 'settings.json'), settings);
           }
           else if (control.action === 'check' || control.action === 'update') {
-            manual = control.action;
+            manual = queuedManual = control.action;
             nextCheck = 0;
           }
           else if (control.action === 'profile' && PROFILES.includes(control.value)) {
@@ -448,18 +447,19 @@ export async function runSupervisor(root = defaultRoot(), state = defaultState()
             await atomicJson(join(state, 'settings.json'), settings);
           }
         }
-        if (!requestRestart && Date.now() >= nextCheck && (settings.autoUpdate !== false || manual)) {
+        if (!requestRestart && Date.now() >= nextCheck && config.AI_BRIDGE_UPDATE_MANIFEST_URL
+          && existsSync(join(root, 'launcher', 'trusted-update-key.pem'))) {
           nextCheck = Date.now() + jitter(CHECK_INTERVAL);
           try {
             const manifest = await findUpdate(root, config, active.current);
             await atomicJson(join(state, 'available.json'), { version: manifest?.version ?? null,
               checkedAt: new Date().toISOString() });
             const failed = await json(join(state, 'failed-update.json'));
-            const deferred = Date.parse(settings.deferredUntil ?? '') > Date.now();
-            if (manifest && manual !== 'check' && (manual === 'update' || !deferred) && failed?.version !== manifest.version) {
+            if (shouldInstallUpdate(settings, manual, manifest, failed?.version)) {
               prepared = await prepareUpdate(root, state, config, active.current, manifest);
               const reservation = await action(config, 'worker_update_prepare');
               if (reservation.data?.ready === true) {
+                queuedManual = null;
                 runtimeState = 'updating';
                 lastRemoteAt = 0;
                 await pollRemote();
@@ -493,10 +493,16 @@ export async function runSupervisor(root = defaultRoot(), state = defaultState()
                 }
                 prepared = null;
               } else {
+                queuedManual = manual === 'update' ? 'update' : null;
                 nextCheck = Date.now() + 15000;
               }
+            } else {
+              queuedManual = null;
             }
-          } catch { await log(safeError()); }
+          } catch {
+            queuedManual = null;
+            await log(safeError());
+          }
         }
         if (!requestRestart) await delay(5000);
       }

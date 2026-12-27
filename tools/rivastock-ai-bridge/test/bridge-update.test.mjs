@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { compareVersions, downloadBounded, extractPackage, verifyManifest, verifyPackage } from '../windows/update-core.mjs';
+import { compareVersions, downloadBounded, extractPackage, shouldInstallUpdate, verifyManifest, verifyPackage } from '../windows/update-core.mjs';
 import { prepareUpdate } from '../windows/bridge-launcher.mjs';
 
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');
@@ -108,3 +108,15 @@ test('bounds both declared and streamed download sizes', async () => {
     assert.equal((await downloadBounded(url, 3)).toString(), 'abc');
   } finally { globalThis.fetch = original; }
 });
+
+ test('discovery is independent of authorization and manual intent can retry', () => {
+  const disabled = { autoUpdate: false };
+  assert.equal(shouldInstallUpdate(disabled, null, manifest), false);
+  assert.equal(shouldInstallUpdate(disabled, 'check', manifest), false);
+  assert.equal(shouldInstallUpdate(disabled, 'update', manifest), true);
+  assert.equal(shouldInstallUpdate(disabled, 'update', manifest, manifest.version), true);
+  assert.equal(shouldInstallUpdate({ autoUpdate: true }, null, manifest), true);
+  assert.equal(shouldInstallUpdate({ autoUpdate: true }, 'check', manifest), false);
+  assert.equal(shouldInstallUpdate({ autoUpdate: true }, null, manifest, manifest.version), false);
+  assert.equal(shouldInstallUpdate({ autoUpdate: true, deferredUntil: '2030-01-01T00:00:00Z' }, null, manifest, null, Date.parse('2026-12-27')), false);
+ });

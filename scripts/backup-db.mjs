@@ -293,7 +293,19 @@ function runSupabaseDryRun() {
     maxBuffer: 8 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  if (result.error || result.status !== 0) throw new Error('Supabase connection plan failed');
+  if (result.error || result.status !== 0) {
+    // Do not propagate CLI output; it may contain temporary database credentials.
+    const diagnostic = String(result.stdout || '') + '\n' + String(result.stderr || '');
+    const category = result.error?.code === 'ETIMEDOUT' ? 'connection-timeout'
+      : /ENOTFOUND|EAI_AGAIN|could not resolve|no such host|dns resolution/i.test(diagnostic) ? 'dns-resolution'
+      : /not logged in|access token.*(?:missing|required|not provided)|unauthorized|authentication failed/i.test(diagnostic) ? 'authentication'
+      : /EPERM|EACCES|permission denied|access denied/i.test(diagnostic) ? 'permission'
+      : /network error|connection refused|connection timed out|fetch failed|ECONNRESET/i.test(diagnostic) ? 'network'
+      : /not linked|project ref not found/i.test(diagnostic) ? 'project-link'
+      : /unknown flag|unrecognized option/i.test(diagnostic) ? 'cli-arguments'
+      : 'unknown';
+    throw new Error('Supabase connection plan failed (' + category + ')');
+  }
 
   const outputCandidates = [result.stdout || '', result.stderr || ''];
   for (const candidate of outputCandidates) {

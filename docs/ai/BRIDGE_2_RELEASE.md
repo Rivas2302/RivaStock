@@ -54,3 +54,7 @@ inicia la desinstalación; la segunda elige si conserva o elimina los datos
 locales, incluidas las sesiones del proveedor. Los chats persistidos en
 Supabase no se eliminan. La desinstalación conserva los datos por defecto y
 borra solo directorios con la identidad del Bridge.
+
+## Actualizador manual de instalaciones anteriores
+
+Desde Conexion de tu PC se puede descargar el actualizador manual. Verifica el manifiesto Ed25519 y el hash del paquete, rechaza una version anterior o igual y prepara las dependencias antes de drenar el worker. Conserva los archivos originales y las credenciales del vinculo. El primer traslado confia en HTTPS; las actualizaciones administradas posteriores verifican la clave publicada y fijada en el lanzamiento. No usar en produccion hasta probar el ciclo completo en una PC de prueba. Independientemente del permiso de instalacion automatica, el lanzador consulta solo el manifiesto cada seis horas.

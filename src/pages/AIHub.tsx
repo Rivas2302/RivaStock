@@ -7,7 +7,7 @@ import { useBusinessWriteAccess } from '../hooks/useBusinessWriteAccess';
 import AIChats from '../components/AIChats';
 import ConnectionBadge from '../components/ai/ConnectionBadge';
 import KnowledgeSources from '../components/ai/KnowledgeSources';
-import { createAIBridgeWindowsInstaller } from '../lib/aiBridgeInstaller';
+import { createAIBridgeWindowsInstaller, createAIBridgeWindowsUpdater } from '../lib/aiBridgeInstaller';
 import BridgeControlPanel from '../components/ai/BridgeControlPanel';
 import { CODEX_MODELS, PROVIDERS, modelLabel, providerLabel, reasoningLabel } from '../lib/aiOptions';
 import {
@@ -634,6 +634,19 @@ export default function AIHub() {
   };
 
 
+  const downloadManualBridgeUpdater = () => {
+    if (!canWriteBusiness || !bridgeStatus?.device) return;
+    try {
+      const bytes = createAIBridgeWindowsUpdater(new URL('/downloads/rivastock-ai-bridge-latest.tgz', window.location.origin).href, bridgeStatus.device.id);
+      const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+      const url = URL.createObjectURL(new Blob([buffer], { type: 'application/octet-stream' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'Actualizar-RivaStock-Bridge.bat';
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    } catch { setConnectionError('No se pudo preparar el actualizador.'); }
+  };
   const renderTaskRow = (job: AIJob) => <li key={job.id} className="flex items-stretch gap-1.5">
     <button type="button" onClick={() => setActiveJob(job)} aria-current={activeJob?.id === job.id ? 'true' : undefined} className={`min-w-0 flex-1 rounded-xl border p-3 text-left transition-colors ${activeJob?.id === job.id ? 'border-[var(--brand)] bg-[var(--brand-soft)]' : 'border-[var(--line)] hover:bg-[var(--surface-muted)]'}`}>
       <span className="block truncate text-xs font-bold">{taskLabel(job)}</span>
@@ -865,6 +878,10 @@ export default function AIHub() {
           setBridgeState(status.state);
         }}/>
 
+        {bridgeStatus?.device && canWriteBusiness && <div className="flex flex-wrap items-center gap-3">
+          <button type="button" onClick={downloadManualBridgeUpdater} className="inline-flex items-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm font-semibold"><Download size={14}/>Descargar actualizador manual</button>
+          <span className="text-xs text-[var(--ink-muted)]">Para migrar una instalacion anterior o actualizar desde Windows.</span>
+        </div>}
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]">
           <section className="space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm md:p-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -885,7 +902,7 @@ export default function AIHub() {
               <button type="button" onClick={() => void downloadBridgeInstaller()} disabled={installerBusy} className="inline-flex items-center gap-2 rounded-lg bg-[var(--action-bg)] px-3 py-2.5 text-xs font-bold text-[var(--action-ink)] disabled:opacity-50"><Download size={14}/>{installerBusy ? 'Preparando instalador…' : 'Descargar instalador para Windows'}</button>
               <ol className="list-decimal space-y-1 pl-5 text-xs leading-5 text-[var(--ink-subtle)]"><li>Extraé el ZIP descargado.</li><li>Hacé doble clic en <code>Iniciar RivaStock AI Bridge.bat</code>.</li><li>La primera vez se abre el navegador para iniciar sesión en Codex. Después, el Bridge queda en segundo plano.</li></ol>
               <p className="text-xs leading-5 text-[var(--ink-subtle)]">Necesita Windows, Internet y Node.js 20.6 o posterior. El ZIP contiene una credencial privada: no lo compartas y borrá el ZIP después de extraerlo.</p>
-              <details className="rounded-lg border border-[var(--line)] p-3 text-xs"><summary className="cursor-pointer font-semibold">Configuración manual u otro sistema operativo</summary><div className="mt-3 space-y-3"><a href="/downloads/rivastock-ai-bridge-latest.tgz" download className="inline-flex items-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 py-2 font-bold"><Download size={14}/>Descargar AI Bridge (.tgz)</a><pre className="overflow-x-auto rounded-lg bg-slate-950 p-3 text-slate-100">{`AI_BRIDGE_ENDPOINT=${pairing.endpoint}\nAI_BRIDGE_TOKEN=${pairing.pairing.pairing_code}\nAI_BRIDGE_WORKER_ID=${pairing.pairing.device_id}\nAI_BRIDGE_ENABLE_CODEX=true`}</pre><button type="button" onClick={() => void copyPairingConfiguration()} className="inline-flex items-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 py-2 font-bold"><Copy size={14}/>{pairingCopied ? 'Configuración copiada' : 'Copiar configuración'}</button></div></details>
+              <details className="rounded-lg border border-[var(--line)] p-3 text-xs"><summary className="cursor-pointer font-semibold">Configuración manual u otro sistema operativo</summary><div className="mt-3 space-y-3"><a href="/downloads/rivastock-ai-bridge-latest.tgz" download className="inline-flex items-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 py-2 font-bold"><Download size={14}/>Descargar AI Bridge (.tgz)</a><p>La configuracion contiene una credencial privada. Copiala solo en tu equipo.</p><button type="button" onClick={() => void copyPairingConfiguration()} className="inline-flex items-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 py-2 font-bold"><Copy size={14}/>{pairingCopied ? 'Configuración copiada' : 'Copiar configuración'}</button></div></details>
             </div>}
           </section>
 

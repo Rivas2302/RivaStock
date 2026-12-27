@@ -18,6 +18,15 @@ export function compareVersions(left, right) {
   return 0;
 }
 
+// Discovery must work even when installation is not authorized. Explicit checks
+// only discover versions; explicit updates can retry a previously failed version.
+export function shouldInstallUpdate(settings, manual, manifest, failedVersion, now = Date.now()) {
+  if (!manifest || manual === 'check') return false;
+  if (manual === 'update') return true;
+  return settings.autoUpdate === true && failedVersion !== manifest.version
+    && !(Date.parse(settings.deferredUntil ?? '') > now);
+}
+
 export function verifyManifest(envelope, publicKey, manifestUrl, installedVersion) {
   if (!envelope || envelope.schema !== 1 || typeof envelope.payload !== 'string'
     || typeof envelope.signature !== 'string' || envelope.payload.length > 32_768) {

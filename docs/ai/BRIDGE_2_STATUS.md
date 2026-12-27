@@ -55,3 +55,15 @@
 10. Vercel Preview está listo; no se desplegó nada a producción.
 11. Quedan respaldo verificable, migración/prueba staging, clave permanente y validación Windows. Ver la guía de publicación.
 12. La documentación está en `docs/ai/BRIDGE_2_EXECUTION_PLAN.md`, `BRIDGE_2_STATUS.md` y `BRIDGE_2_RELEASE.md`.
+
+## Revalidacion 27/12/2026
+
+- La clave Ed25519 permanente esta configurada como secreto de build de Vercel Production, con copia protegida fuera de Git. Se verificaron firma e integridad de un paquete generado con esa clave. No se publico.
+- La deteccion de versiones firmadas funciona sin autorizar instalaciones; la instalacion automatica sigue desactivada por defecto. La solicitud manual se mantiene si el worker esta ocupado.
+- El actualizador heredado verifica firma, hash, origen y version; prepara dependencias en una carpeta temporal y solo luego solicita la reserva. No reemplaza los archivos originales ni fuerza el cierre. La migracion inicial confia en el origen HTTPS; despues se usa la clave fijada en el paquete. El recorrido de migracion y restauracion real sigue pendiente en Windows aislado.
+- El panel permite descargar el actualizador manual y no renderiza la credencial de vinculo en pantalla.
+- 11 pruebas Node de control SQL, empaquetado, lanzador y actualizacion aprobadas; verificador heredado (5 escenarios) aprobado; 2 pruebas UI del panel aprobadas. El analizador PowerShell no mostro errores.
+- Se copiaron dependencias disponibles desde la copia original sin modificarla. El test global de la app arrojo 1355 aprobadas, 26 fallidas, 18 omitidas, con 32 archivos fallidos; lint/typecheck y build siguen fallando por dependencias ausentes y diagnosticos de otros modulos. No se atribuyen todos los fallos a la red.
+- La CLI de Supabase no consigue preparar la conexion del respaldo; ENOTFOUND para api.supabase.com y registry.npmjs.org desde la sesion. El script ahora clasifica la causa sin imprimir tokens ni salida cruda. No se hizo ninguna migracion, ni siquiera en staging, ni se modifico la instalacion real.
+- Estado: NO LISTO PARA DESPLEGAR. Falta respaldo verificado, pruebas completas y validacion de migracion/recuperacion/arranque de sesion Windows y staging.
+- Suite completa Bridge: 143 aprobadas, 5 fallidas, 1 omitida (149). La prueba de eliminacion de sesion seleccionada paso al repetirla en una ruta temporal normal con espacios; las pruebas de enlaces simbolicos siguen bloqueadas por EPERM y dos suites tienen dependencias ausentes.
