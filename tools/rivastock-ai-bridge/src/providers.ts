@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { ThreadEvent, ThreadItem } from '@openai/codex-sdk';
 import { DEFAULT_CODEX_SECURITY, type BridgeConfig, type AIProvider, type AIProviderId, type AIProviderOptions, type CodexSecuritySettings } from './types.ts';
@@ -366,7 +366,7 @@ export async function cleanChatSessionDirectory(
 async function ensureSafeDirectory(path: string): Promise<void> {
   const info = await lstat(path);
   if (info.isSymbolicLink() || !info.isDirectory()) throw new Error('La carpeta de sesión contiene un enlace simbólico.');
-  if (resolve(await realpath(path)) !== resolve(path)) throw new Error('La carpeta de sesión sale del directorio permitido.');
+  if (relative(resolve(path), resolve(await realpath(path))) !== '') throw new Error('La carpeta de sesión sale del directorio permitido.');
 }
 
 async function assertNoSymlinks(path: string): Promise<void> {

@@ -71,3 +71,16 @@ test('chat cleanup refuses linked children instead of traversing them', async ()
     await rm(outside, { recursive: true, force: true });
   }
 });
+
+test('chat cleanup accepts Windows paths with different casing', { skip: process.platform !== 'win32' }, async () => {
+  const root = await mkdtemp(join(tmpdir(), 'rivastock-chat-case-'));
+  try {
+    const target = join(root, 'codex', CHAT_ID);
+    await mkdir(target, { recursive: true });
+    await writeFile(join(target, 'session.json'), 'session');
+    await cleanChatSessionDirectory(root.toUpperCase(), 'codex', CHAT_ID);
+    await assert.rejects(readFile(join(target, 'session.json')));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

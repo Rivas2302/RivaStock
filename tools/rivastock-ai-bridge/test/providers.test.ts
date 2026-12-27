@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { activityForCodexItem, buildProviderPrompt, codexExecutionPolicy, MockProvider, providerFor, stoppedStreamOutput } from '../src/providers.ts';
@@ -117,19 +118,20 @@ test('bridge config requires HTTPS and a long token', () => {
 });
 
 test('bridge config derives the Knowledge endpoint and local model settings', () => {
+  const configuredProfile = resolve('RivaTestProfile');
   const config = loadConfig({
     AI_BRIDGE_ENDPOINT: 'https://demo.supabase.co/functions/v1/ai-bridge/',
     AI_BRIDGE_TOKEN: 'x'.repeat(40),
     AI_BRIDGE_WORKER_ID: '7c86fb4d-751c-44f5-8db5-1d97d5f4d3e2',
-    USERPROFILE: 'C:\\Users\\Riva',
+    USERPROFILE: configuredProfile,
     AI_BRIDGE_ENABLE_OCR: 'true',
     AI_BRIDGE_LOCAL_LLM_URL: 'http://127.0.0.1:1234/v1',
     AI_BRIDGE_LOCAL_LLM_MODEL: 'qwen-test',
   });
   assert.equal(config.knowledgeEndpoint, 'https://demo.supabase.co/functions/v1/knowledge');
   assert.equal(config.knowledgeEnabled, true);
-  assert.equal(config.modelsDirectory, 'C:\\Users\\Riva\\.rivastock-ai-bridge\\models');
-  assert.equal(config.centralStoreDirectory, 'C:\\Users\\Riva\\RivaStock Central\\Conocimientos');
+  assert.equal(config.modelsDirectory, resolve(configuredProfile, '.rivastock-ai-bridge', 'models'));
+  assert.equal(config.centralStoreDirectory, resolve(configuredProfile, 'RivaStock Central', 'Conocimientos'));
   assert.equal(config.centralMirrorDirectory, null);
   assert.equal(config.ocrEnabled, true);
   assert.equal(config.localLlmUrl, 'http://127.0.0.1:1234/v1');
@@ -140,7 +142,7 @@ test('bridge config derives the Knowledge endpoint and local model settings', ()
     USERPROFILE: 'C:\\Users\\Riva',
     AI_BRIDGE_STORE_DIR: 'D:\\Central',
     AI_BRIDGE_MIRROR_DIR: 'E:\\RivaStock Backup',
-  }).centralMirrorDirectory, 'E:\\RivaStock Backup');
+  }).centralMirrorDirectory, resolve('E:\\RivaStock Backup'));
 
   const unsupportedEndpoint = loadConfig({
     AI_BRIDGE_ENDPOINT: 'https://demo.supabase.co/custom/ai-bridge',
