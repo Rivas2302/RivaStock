@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AlertCircle, ArrowLeft, Check, CheckCheck, ChevronLeft, ChevronRight, Clock, Inbox, Instagram, MessageCircle, PanelRightClose, PanelRightOpen, Search, Send, Settings2, Sparkles, Zap } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, CheckCheck, ChevronLeft, ChevronRight, Clock, Inbox, Instagram, MessageCircle, PanelRightClose, PanelRightOpen, Search, Send, Settings2, Smile, Sparkles, Zap } from 'lucide-react';
+import { insertAtSelection, quickEmojis } from '../lib/omnichannel/composer';
 import { useInboxLive } from '../lib/omnichannel/useInboxLive';
 import '../styles/omni-inbox.css';
 import { Link } from 'react-router-dom';
@@ -82,6 +83,9 @@ export default function OmnichannelInbox() {
   const [candidate,setCandidate] = useState<{outboxId:string;id:string;createdAt:string;message:string} | null>(null);
   const [operators,setOperators] = useState<Operator[]>([]);
   const [draft,setDraft] = useState('');
+  const [emojiOpen,setEmojiOpen] = useState(false);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const sendingRef = useRef(false);
   const [note,setNote] = useState('');
   const [notice,setNotice] = useState('');
   const [busy,setBusy] = useState(false);
@@ -158,6 +162,11 @@ export default function OmnichannelInbox() {
     void operate('read',selected).then(refreshList).catch(() => { readKey.current = ''; });
   },[selected,current?.unread,current?.version,canWrite,refreshList]);
   useLayoutEffect(() => {
+    if (selected && canWrite && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      composerRef.current?.focus({ preventScroll: true });
+    }
+  }, [selected, canWrite]);
+  useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     if (previousPage.current !== page) {
@@ -173,24 +182,45 @@ export default function OmnichannelInbox() {
     finally { setBusy(false); }
   }
   function open(id: string) {
+    if (selected === id) {
+      if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) composerRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    setEmojiOpen(false);
     setSelectedConversation(items.find(c => c.id === id) ?? null);
     setSelected(id); setPage(0); stickToBottom.current = true; previousPage.current = 0; setDraft(''); setNote(''); setSuggestion(null); setMessages([]); setNotes([]); setOutbox([]); setCandidate(null);
     requestKey.current = null;
     readKey.current = '';
     setDetailsOpen(window.innerWidth >= 1440);
   }
+  function addEmoji(emoji: string) {
+    const input = composerRef.current;
+    if (!input) return;
+    const next = insertAtSelection(draft, input.selectionStart, input.selectionEnd, emoji);
+    if (next.value.length > 4000) return;
+    setDraft(next.value);
+    requestKey.current = null;
+    setEmojiOpen(false);
+    window.requestAnimationFrame(() => {
+      if (composerRef.current !== input) return;
+      input.focus({ preventScroll: true });
+      input.setSelectionRange(next.caret, next.caret);
+    });
+  }
   function send() {
-    if (!selected || !draft.trim() || !window.confirm('¿Enviar esta respuesta al cliente?')) return;
-    const id = selected, body = draft.trim();
+    if (!selected || !draft.trim() || busy || sendingRef.current) return;
+    const id = selected, rawDraft = draft, body = draft.trim();
+    sendingRef.current = true;
+    setEmojiOpen(false);
     requestKey.current ??= crypto.randomUUID();
     const key = requestKey.current;
     void act(async () => {
       const result = await operate('send',id,{body,request_key:key});
       if (!result.outbox_id) throw new Error('No se pudo registrar la salida.');
-      requestKey.current = null; setDraft('');
+      if (requestKey.current === key) requestKey.current = null;
+      if (selectedRef.current === id) setDraft(value => value === rawDraft ? '' : value);
       await channelAction('dispatch',{id:result.outbox_id});
-      setNotice('Respuesta puesta en la bandeja de salida. Revisá su estado.');
-    });
+    }).finally(() => { sendingRef.current = false; });
   }
 
   return <main className="omni-inbox">
@@ -315,12 +345,21 @@ export default function OmnichannelInbox() {
             }}>Confirmar conciliación</button>
           </div>}
 
-              {canWrite ? <form className="omni-composer" onSubmit={e => { e.preventDefault(); send(); }}>
-                <textarea aria-label="Escribir mensaje" placeholder="Escribí un mensaje…" rows={1} maxLength={4000} value={draft}
+              {canWrite ? <>
+                {emojiOpen && <div className="omni-emoji-picker" role="group" aria-label="Emojis"
+                  onKeyDown={e => { if (e.key === 'Escape') { setEmojiOpen(false); composerRef.current?.focus(); } }}>
+                  {quickEmojis.map(emoji => <button type="button" key={emoji} aria-label={'Insertar ' + emoji}
+                    onMouseDown={e => e.preventDefault()} onClick={() => addEmoji(emoji)}>{emoji}</button>)}
+                </div>}
+                <form className="omni-composer" onSubmit={e => { e.preventDefault(); send(); }}>
+                <button type="button" className="omni-icon-button omni-emoji-toggle" aria-label="Elegir emoji"
+                  aria-expanded={emojiOpen} onClick={() => setEmojiOpen(!emojiOpen)}><Smile size={20}/></button>
+                <textarea ref={composerRef} aria-label="Escribir mensaje" placeholder="Escribí un mensaje…" rows={1} maxLength={4000} value={draft}
                   onChange={e => { setDraft(e.target.value); requestKey.current = null; }}
-                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!busy) send(); } }}/>
+                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!e.repeat) send(); } }}/>
                 <button type="submit" className="omni-send" aria-label="Enviar respuesta" disabled={busy || !draft.trim()}><Send size={18}/></button>
-              </form> : <p className="omni-muted">Tenés acceso de lectura a esta conversación.</p>}
+                </form>
+              </> : <p className="omni-muted">Tenés acceso de lectura a esta conversación.</p>}
             </div>
           </>}
         </section>

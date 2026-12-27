@@ -213,3 +213,14 @@
   .omni-page-header { gap: 9px; margin-bottom: 12px; }
   .omni-header-actions { gap: 8px; }
 }
+
+.omni-emoji-picker {
+  display: flex; flex-wrap: wrap; gap: 3px; padding: 8px; margin-bottom: 8px;
+  border: 1px solid var(--oi-line); border-radius: 12px; background: var(--oi-canvas);
+}
+.omni-emoji-picker button {
+  display: grid; place-items: center; width: 34px; height: 34px;
+  border-radius: 8px; font-size: 1.2rem; cursor: pointer;
+}
+.omni-emoji-picker button:hover, .omni-emoji-picker button:focus-visible { background: var(--oi-hover); }
+.omni-emoji-toggle { flex: 0 0 auto; align-self: flex-end; }
