@@ -35,6 +35,90 @@ export function muxOpus(packets: Array<{data:Uint8Array; duration:number}>, samp
   });
   return new Blob(pages.map(p => p.slice().buffer as ArrayBuffer),{type:'audio/ogg'});
 }
+type Element = {id:number; start:number; end:number; unknown:boolean};
+function vint(bytes:Uint8Array,at:number,identifier=false) {
+  const first=bytes[at]; if (!first) throw new Error('WebM inválido.');
+  let length=1, mask=0x80;
+  while (!(first & mask) && length<8) {length++;mask>>=1;}
+  if (at+length>bytes.length || (identifier && length>4)) throw new Error('WebM inválido.');
+  let value=identifier ? first : first & (mask-1);
+  let unknown=!identifier && (first & (mask-1)) === mask-1;
+  for(let i=1;i<length;i++) {value=value*256+bytes[at+i];unknown=unknown && bytes[at+i] === 255;}
+  return {length,value,unknown};
+}
+function element(bytes:Uint8Array,at:number,limit:number):Element {
+  const id=vint(bytes,at,true), size=vint(bytes,at+id.length);
+  const start=at+id.length+size.length, end=size.unknown ? limit : start+size.value;
+  if (start>limit || end>limit || end<start) throw new Error('WebM inválido.');
+  return {id:id.value,start,end,unknown:size.unknown};
+}
+function opusDuration(packet:Uint8Array) {
+  if (!packet.length) throw new Error('Paquete Opus inválido.');
+  const config=packet[0]>>3, code=packet[0]&3;
+  const frame=config>=16 ? 120<<(config&3) : config>=12 ? 480<<(config&1)
+    : (config&3)===3 ? 2880 : 480<<(config&3);
+  const count=code===0 ? 1 : code===3 ? (packet[1] ?? 0)&63 : 2;
+  const samples=frame*count;
+  if (!count || samples>5760) throw new Error('Paquete Opus inválido.');
+  return samples;
+}
+// MediaRecorder commonly produces WebM/Opus. Repackage the original packets as Ogg.
+export async function webmOpusToOgg(blob:Blob):Promise<Blob> {
+  const bytes=new Uint8Array(await blob.arrayBuffer());
+  let segment:Element|undefined;
+  for(let pos=0;pos<bytes.length;) {
+    const e=element(bytes,pos,bytes.length);
+    if(e.id===0x18538067) {segment=e;break;}
+    if(e.end<=pos) throw new Error('WebM inválido.');
+    pos=e.end;
+  }
+  if(!segment) throw new Error('WebM inválido.');
+  let track=0, head:Uint8Array|undefined;
+  const packets:Array<{data:Uint8Array;duration:number}>=[];
+  const top=new Set([0x114d9b74,0x1549a966,0x1654ae6b,0x1f43b675,0x1c53bb6b,0x1254c367,0x1941a469,0x1043a770]);
+  function block(e:Element) {
+    const t=vint(bytes,e.start), p=e.start+t.length;
+    if(t.value!==track || p+3>e.end) return;
+    if(bytes[p+2]&6) throw new Error('Audio con lacing no compatible.');
+    const data=bytes.slice(p+3,e.end), samples=opusDuration(data);
+    packets.push({data,duration:samples*1000000/48000});
+  }
+  for(let pos=segment.start;pos<segment.end;) {
+    const e=element(bytes,pos,segment.end);
+    if(e.id===0x1654ae6b) {
+      for(let p=e.start;p<e.end;) {
+        const entry=element(bytes,p,e.end); p=entry.end;
+        if(entry.id!==0xae) continue;
+        let number=0, codec='', priv:Uint8Array|undefined;
+        for(let q=entry.start;q<entry.end;) {
+          const v=element(bytes,q,entry.end); q=v.end;
+          if(v.id===0xd7) {number=0;for(const b of bytes.slice(v.start,v.end)) number=number*256+b;}
+          if(v.id===0x86) codec=new TextDecoder().decode(bytes.slice(v.start,v.end));
+          if(v.id===0x63a2) priv=bytes.slice(v.start,v.end);
+        }
+        if(codec==='A_OPUS' && priv && priv.length>=19 && priv[9]===1) {track=number;head=priv;}
+      }
+    }
+    if(e.id===0x1f43b675) {
+      let q=e.start;
+      while(q<e.end) {
+        const v=element(bytes,q,e.end);
+        if(e.unknown && top.has(v.id)) break;
+        if(v.id===0xa3 && track) block(v);
+        if(v.id===0xa0 && track) {
+          for(let r=v.start;r<v.end;) {const sub=element(bytes,r,v.end);r=sub.end;if(sub.id===0xa1) block(sub);}
+        }
+        if(v.end<=q) throw new Error('WebM inválido.');
+        q=v.end;
+      }
+      pos=q;
+    } else pos=e.end;
+  }
+  if(!head || !packets.length) throw new Error('No se encontró audio Opus mono.');
+  const total=packets.reduce((n,p)=>n+Math.round(p.duration*48000/1000000),0);
+  const skip=new DataView(head.buffer,head.byteOffset,head.byteLength).getUint16(10,true);
+  return muxOpus(packets,Math.max(0,total-skip),head);
+}
 type Encoded = {byteLength:number; duration:number|null; copyTo:(dest:Uint8Array)=>void};
 type AudioEncoderInstance = {configure:(c:object)=>void; encode:(d:{close:()=>void})=>void; flush:()=>Promise<void>; close:()=>void};
 type AudioCodecs = {
@@ -63,6 +147,15 @@ function wav(samples:Float32Array) {
   return new Blob([bytes],{type:'audio/wav'});
 }
 export async function recordingFile(blob:Blob, whatsapp:boolean):Promise<File> {
+  if (whatsapp && blob.type.startsWith('audio/ogg')) {
+    const head=new Uint8Array(await blob.slice(0,64).arrayBuffer());
+    const at=new TextDecoder('latin1').decode(head).indexOf('OpusHead');
+    if (at>=0 && head[at+9]===1) return new File([blob],'nota-de-voz.ogg',{type:'audio/ogg'});
+  }
+  if (whatsapp && blob.type.startsWith('audio/webm')) {
+    try {return new File([await webmOpusToOgg(blob)],'nota-de-voz.ogg',{type:'audio/ogg'});}
+    catch { /* Fall back to PCM and the browser's Opus encoder. */ }
+  }
   const samples=await monoSamples(blob);
   if (!whatsapp) return new File([wav(samples)],'audio.wav',{type:'audio/wav'});
   const {AudioEncoder,AudioData}=globalThis as unknown as AudioCodecs;

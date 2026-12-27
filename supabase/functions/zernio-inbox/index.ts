@@ -1,3 +1,4 @@
+import { audioMime, imageMime } from '../_shared/omniAudio.ts';
 import { prepareMedia, readStoredMedia, readyMedia } from '../_shared/omniMediaStorage.ts';
 import { MAX_MEDIA_BYTES } from '../_shared/omniMedia.ts';
 import { contactIdentity } from '../_shared/contact-identity.ts';
@@ -88,7 +89,7 @@ async function attachment(owner: string, messageId: string, index: number, origi
   const mime = (res.headers.get('content-type') ?? '').split(';')[0].toLowerCase();
   const safe = ['image/jpeg','image/png','image/webp','image/gif','audio/mpeg','audio/mp4','audio/ogg',
     'audio/aac','audio/wav','audio/x-wav','audio/webm','audio/amr','video/mp4','video/webm','video/quicktime','video/3gpp'].includes(mime);
-  if (!res.ok || !res.body || (!safe && att.type !== 'file') || Number(res.headers.get('content-length') ?? 0) > MAX_MEDIA_BYTES) throw new Error('media');
+  if (!res.ok || !res.body || (!safe && !['file','audio','image','sticker'].includes(att.type)) || Number(res.headers.get('content-length') ?? 0) > MAX_MEDIA_BYTES) throw new Error('media');
   const reader=res.body.getReader(), chunks: Uint8Array[]=[];
   let size=0;
   try {
@@ -103,6 +104,16 @@ async function attachment(owner: string, messageId: string, index: number, origi
   const bytes=new Uint8Array(size);
   let offset=0;
   for (const chunk of chunks) { bytes.set(chunk,offset); offset+=chunk.length; }
+  if (att.type === 'image' || att.type === 'sticker') {
+    const detected=imageMime(bytes);
+    if (!detected) throw new Error('image format');
+    return mediaResponse(new Blob([bytes]),detected,origin);
+  }
+  if (att.type === 'audio') {
+    const detected=audioMime(bytes);
+    if (!detected) throw new Error('audio format');
+    return mediaResponse(new Blob([bytes]),detected,origin);
+  }
   return mediaResponse(new Blob([bytes]),safe ? mime : 'application/octet-stream',origin);
 }
 async function reconcile(owner: string, id: string, confirmId: unknown): Promise<Record<string, unknown>> {
