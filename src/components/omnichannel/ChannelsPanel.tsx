@@ -63,6 +63,7 @@ export default function ChannelsPanel() {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [enabled, setEnabled] = useState(false);
   const [automatic, setAutomatic] = useState(false);
+  const [allChats, setAllChats] = useState(false);
   const [retention, setRetention] = useState(false);
   const [days, setDays] = useState(90);
   const [busy, setBusy] = useState(false);
@@ -74,12 +75,13 @@ export default function ChannelsPanel() {
   const refresh = useCallback(async () => {
     const [a, b] = await Promise.all([
       supabase.from('omni_connections').select('id,channel,label,status').order('updated_at', { ascending: false }),
-      supabase.from('omni_settings').select('suggestions_enabled,auto_reply_enabled,retention_enabled,retention_days').maybeSingle(),
+      supabase.from('omni_settings').select('suggestions_enabled,auto_reply_enabled,auto_scope_all,retention_enabled,retention_days').maybeSingle(),
     ]);
     if (a.error || b.error) throw new Error('No se pudieron leer los canales. Volvé a intentar.');
     setConnections((a.data ?? []) as Connection[]);
     setEnabled(b.data?.suggestions_enabled === true);
     setAutomatic(b.data?.auto_reply_enabled === true);
+    setAllChats(b.data?.auto_scope_all === true);
     setRetention(b.data?.retention_enabled === true);
     setDays(b.data?.retention_days ?? 90);
   }, []);
@@ -249,10 +251,20 @@ export default function ChannelsPanel() {
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]"><Zap size={20} aria-hidden="true" /></span>
           <div className="min-w-0 flex-1">
             <h4 className="font-semibold">Respuestas automáticas</h4>
-            <p className="mt-1 text-sm leading-relaxed text-[var(--ink-muted)]">Envía respuestas de IA en conversaciones con IA y en conversaciones nuevas. Tomar control detiene el envío automático de ese chat.</p>
+            <p className="mt-1 text-sm leading-relaxed text-[var(--ink-muted)]">Envía respuestas en las conversaciones habilitadas para IA. Podés activar el alcance global abajo. Tomar control detiene el envío automático de ese chat.</p>
           </div>
           <Switch checked={automatic} disabled={busy || loading} label="Enviar respuestas automáticamente" onChange={value => void run(async () => {
             await rpc('omni_auto_settings', { p_enabled: value }); await refresh();
+          })} />
+        </div>
+        <div className="flex items-start gap-3 px-4 py-4 sm:px-5">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]"><Sparkles size={20} aria-hidden="true" /></span>
+          <div className="min-w-0 flex-1">
+            <h4 className="font-semibold">IA para todos los chats recibidos</h4>
+            <p className="mt-1 text-sm leading-relaxed text-[var(--ink-muted)]">Activa el envío automático en los chats existentes y nuevos. Los chats tomados o asignados a una persona siguen bajo control humano hasta que habilites IA de nuevo.</p>
+          </div>
+          <Switch checked={allChats} disabled={busy || loading} label="IA para todos los chats recibidos" onChange={value => void run(async () => {
+            await rpc('omni_auto_scope_settings', { p_enabled: value }); await refresh();
           })} />
         </div>
         <details className="group px-4 py-4 sm:px-5">
