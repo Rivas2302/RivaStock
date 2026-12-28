@@ -10,6 +10,8 @@ import { validateProductEditorForm } from '../../lib/productEditorValidation';
 import NumberField from '../NumberField';
 import MoneyInput from '../MoneyInput';
 import './mobileProductForm.css';
+import ProductVariantFields, { isVariantNameLocked } from './ProductVariantFields';
+import { getProductVariant, isVariantField } from '../../lib/productVariants';
 import {
   ProductEditorImageField,
   ProductEditorSelectField,
@@ -96,6 +98,8 @@ function useUnsavedProductNavigationBlocker(shouldBlock: boolean) {
 
 interface Props {
   product: Product | null;
+  products?: Product[];
+  onLinkExistingVariant?: (anchorId: string, productId: string, value: string) => Promise<void>;
   formData: Partial<Product>;
   setFormData: SetValue<Partial<Product>>;
   holdingDrafts: InventoryHoldingDraft[];
@@ -133,6 +137,8 @@ function money(value: number): string {
 
 export default function MobileProductForm({
   product,
+  products = [],
+  onLinkExistingVariant,
   formData,
   setFormData,
   holdingDrafts,
@@ -336,6 +342,7 @@ export default function MobileProductForm({
             label="Nombre"
             value={formData.name ?? ''}
             onChange={(value) => updateForm('name', value)}
+            readOnly={isVariantNameLocked(formData, products)}
             inputRef={nameRef}
             inputClassName={inputClass}
             labelClassName={labelClass}
@@ -344,6 +351,10 @@ export default function MobileProductForm({
           >
             {errors.name && <span className="mt-1 block text-sm text-[var(--danger-ink)]">{errors.name}</span>}
           </ProductEditorTextField>
+
+          {!creatingProductForReseller && !promotingCatalogProduct && !product?.catalogOnly &&
+            <ProductVariantFields form={formData} setForm={setFormData} products={products}
+              onLinkExisting={onLinkExistingVariant} />}
 
           <div className="grid grid-cols-2 gap-2">
             <ProductEditorSelectField
@@ -540,10 +551,10 @@ export default function MobileProductForm({
                 labelClassName={labelClass}
                 textareaClassName={`${inputClass} h-auto py-3`}
               />
-              {Object.keys(formData.customFields ?? {}).length > 0 && (
+              {Object.keys(formData.customFields ?? {}).some(key => !isVariantField(key)) && (
                 <fieldset className="space-y-3 rounded-xl border border-[var(--line)] p-3">
                   <legend className="px-1 text-sm font-semibold">Campos propios</legend>
-                  {Object.entries(formData.customFields ?? {}).map(([name, value]) => (
+                  {Object.entries(formData.customFields ?? {}).filter(([name]) => !isVariantField(name)).map(([name, value]) => (
                     <label key={name} className="block">
                       <span className={labelClass}>{name}</span>
                       {typeof value === 'boolean' ? (
@@ -586,7 +597,7 @@ export default function MobileProductForm({
 
         <footer className="shrink-0 border-t border-[var(--line)] bg-[var(--surface)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className={product || creatingProductForReseller || promotingCatalogProduct ? '' : 'grid grid-cols-2 gap-2'}>
-            {!product && !creatingProductForReseller && !promotingCatalogProduct && (
+            {!product && !creatingProductForReseller && !promotingCatalogProduct && !getProductVariant(formData) && (
               <button type="submit" data-save-another="true" disabled={isUploadingImage || saving} className="min-h-13 rounded-xl border border-[var(--line)] px-2 py-3 text-sm font-semibold text-[var(--ink)] disabled:opacity-60">
                 Guardar y cargar otro
               </button>
@@ -595,6 +606,12 @@ export default function MobileProductForm({
               {isUploadingImage ? 'Subiendo imagen…' : saving ? 'Guardando…' : promotingCatalogProduct ? 'Agregar al stock' : 'Guardar producto'}
             </button>
           </div>
+          {getProductVariant(formData) && !creatingProductForReseller && !promotingCatalogProduct && (
+            <button type="submit" data-add-variant="true" disabled={isUploadingImage || saving}
+              className="mb-2 min-h-12 w-full rounded-xl border border-[var(--line)] px-3 font-semibold disabled:opacity-60">
+              Guardar y agregar otra variante
+            </button>
+          )}
         </footer>
       </form>
 

@@ -3,7 +3,9 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import { ProductPreviewImage } from '../components/ProductPreviewImage';
 import type { CatalogConfig, PublicCatalogProduct } from '../types';
 import { formatCurrency, cn, roundPrice } from '../lib/utils';
-import { getPublicCatalogConfig, getPublicCatalogProduct, getPublicRelatedProducts } from '../lib/publicCatalog';
+import { getPublicCatalogConfig, getPublicCatalogProduct, getPublicCatalogVariants, getPublicRelatedProducts } from '../lib/publicCatalog';
+import { getProductVariant } from '../lib/productVariants';
+import CatalogProductVariants from '../components/catalog/CatalogProductVariants';
 import { getCatalogShareUrl } from '../lib/catalogShare';
 import { defaultCatalogPresentation, formatCatalogWhatsAppMessage, getCatalogOfferPrice } from '../lib/catalogPresentation';
 import {
@@ -27,6 +29,7 @@ export default function PublicProductPage() {
   const [copied, setCopied] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [relatedProducts, setRelatedProducts] = useState<PublicCatalogProduct[]>([]);
+  const [variants, setVariants] = useState<PublicCatalogProduct[]>([]);
 
   useEffect(() => {
     const relatedRequest = new AbortController();
@@ -34,6 +37,7 @@ export default function PublicProductPage() {
     setLoading(true);
     setError(null);
     setProduct(null);
+    setVariants([]);
     setImageIndex(0);
     const init = async () => {
       if (!slug || !productId) {
@@ -63,6 +67,12 @@ export default function PublicProductPage() {
       setProduct(publicProduct);
       setRelatedProducts([]);
       setLoading(false);
+      const groupId = getProductVariant(publicProduct)?.groupId;
+      if (groupId) {
+        void getPublicCatalogVariants(slug, groupId).then(rows => {
+          if (!cancelled) setVariants(rows);
+        }).catch(() => undefined);
+      }
       void getPublicRelatedProducts(slug, publicProduct, relatedRequest.signal).then(rows => {
         if (!cancelled) setRelatedProducts(rows);
       }).catch(() => {
@@ -261,6 +271,9 @@ export default function PublicProductPage() {
                 {product.name}
               </h1>
             </div>
+
+            <CatalogProductVariants product={product} products={variants}
+              onSelect={item => navigate(`/catalogo/${encodeURIComponent(slug ?? '')}/${encodeURIComponent(item.id)}`)} />
 
             {config.showPrices && (
               <p

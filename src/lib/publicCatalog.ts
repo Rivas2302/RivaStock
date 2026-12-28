@@ -10,27 +10,33 @@ import { getCatalogOrderAnalyticsContext } from './catalogAnalytics';
 import { fromDb } from './db';
 import { publicSupabase, supabase } from './supabase';
 import { shouldNotifyPublicOrderOwner } from './publicCatalogNotification';
+import { withProductVariant, type ProductVariant } from './productVariants';
 
-type PublicProductPayload = Partial<PublicCatalogProduct> & Pick<PublicCatalogProduct, 'id' | 'name'>;
+type PublicProductPayload = Partial<PublicCatalogProduct> & Pick<PublicCatalogProduct, 'id' | 'name'> & {
+  variant?: ProductVariant | null;
+};
 
-const normalizePublicProduct = (payload: PublicProductPayload): PublicCatalogProduct => ({
-  id: payload.id,
-  name: payload.name,
-  categoryId: payload.categoryId ?? '',
-  category: payload.category ?? '',
-  purchasePrice: 0,
-  salePrice: Number(payload.salePrice ?? 0),
-  stock: Number(payload.stock ?? 0),
-  minStock: 0,
-  imageUrl: payload.imageUrl,
-  images: payload.images ?? [],
-  showInCatalog: true,
-  description: payload.description,
-  ownerUid: '',
-  createdAt: payload.createdAt ?? '',
-  updatedAt: '',
-  availability: payload.availability ?? 'out_of_stock',
-});
+const normalizePublicProduct = (payload: PublicProductPayload): PublicCatalogProduct => {
+  const product: PublicCatalogProduct = {
+    id: payload.id,
+    name: payload.name,
+    categoryId: payload.categoryId ?? '',
+    category: payload.category ?? '',
+    purchasePrice: 0,
+    salePrice: Number(payload.salePrice ?? 0),
+    stock: Number(payload.stock ?? 0),
+    minStock: 0,
+    imageUrl: payload.imageUrl,
+    images: payload.images ?? [],
+    showInCatalog: true,
+    description: payload.description,
+    ownerUid: '',
+    createdAt: payload.createdAt ?? '',
+    updatedAt: '',
+    availability: payload.availability ?? 'out_of_stock',
+  };
+  return payload.variant ? withProductVariant(product, payload.variant) : product;
+};
 
 const PUBLIC_CATALOG_CONFIG_COLUMNS = [
   'id', 'user_id', 'slug', 'enabled', 'allow_orders', 'business_name', 'tagline', 'about_text',
@@ -59,7 +65,7 @@ export const getPublicCatalogConfig = sharePendingRead(async (slug): Promise<Cat
     .limit(1);
   if (error) throw new Error(`[getPublicCatalogConfig] ${error.message}`);
 
-  const row = data?.[0] as Record<string, unknown> | undefined;
+  const row = data?.[0] as unknown as Record<string, unknown> | undefined;
   if (!row) return null;
   const config = fromDb<CatalogConfig>(row);
 
@@ -177,6 +183,15 @@ export async function getPublicCatalogProduct(slug: string, productId: string): 
   }
   if (error) throw new Error(`[get_public_catalog_product] ${error.message}`);
   return data ? normalizePublicProduct(data as PublicProductPayload) : null;
+}
+
+export async function getPublicCatalogVariants(slug: string, groupId: string): Promise<PublicCatalogProduct[]> {
+  const { data, error } = await publicSupabase.rpc('get_public_catalog_variants', {
+    p_slug: slug, p_group_id: groupId,
+  });
+  if (error?.code === 'PGRST202' || error?.code === '42883') return [];
+  if (error) throw new Error(`[get_public_catalog_variants] ${error.message}`);
+  return Array.isArray(data) ? data.map(row => normalizePublicProduct(row as PublicProductPayload)) : [];
 }
 
 export const getResellerCatalogStatus = sharePendingRead(async (slug): Promise<boolean> => {

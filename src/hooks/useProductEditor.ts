@@ -18,6 +18,9 @@ import { clearMobileProductDraft, hasMobileProductDraftContent, restoreMobilePro
 import { getProductEditorRoute } from '../lib/productEditorRoute';
 import { firstProductEditorValidationError, validateProductEditorForm } from '../lib/productEditorValidation';
 import {
+  createNextVariantDraft, getProductVariant, validateProductVariant, variantProductName, withProductVariant,
+} from '../lib/productVariants';
+import {
   addProductToResellerPriceList,
   promoteResellerCatalogProduct,
   saveResellerSupplierList,
@@ -154,6 +157,7 @@ export default function useProductEditor({
     const forReseller = Boolean(options?.forReseller || (product?.catalogOnly && !promoteToStock));
     const next = product ? {
       ...product,
+      name: getProductVariant(product)?.name || product.name,
       purchasePrice: promoteToStock ? Number(product.catalogCost ?? 0) : product.purchasePrice,
       minStock: promoteToStock ? 2 : product.minStock,
     } : {
@@ -218,6 +222,13 @@ export default function useProductEditor({
       showToast(validationMessage, 'error');
       return;
     }
+    const variantError = !creatingProductForReseller && !promotingCatalogProduct
+      ? validateProductVariant(formData, products, editingProduct?.id)
+      : null;
+    if (variantError) {
+      showToast(variantError, 'error');
+      return;
+    }
     setValidationErrors({});
     setSaveError(null);
     if (!beginSubmission(productSubmitInFlightRef)) return;
@@ -226,6 +237,8 @@ export default function useProductEditor({
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
     const saveAndAddAnother = submitter?.getAttribute('data-save-another') === 'true'
       && !editingProduct && !creatingProductForReseller && !promotingCatalogProduct;
+    const saveAndAddVariant = submitter?.getAttribute('data-add-variant') === 'true'
+      && !creatingProductForReseller && !promotingCatalogProduct;
 
     try {
       let savedProduct: Product | null = null;
@@ -261,8 +274,13 @@ export default function useProductEditor({
           productId,
         );
       }
+      const variant = !creatingProductForReseller && !promotingCatalogProduct ? getProductVariant(formData) : null;
+      const normalizedVariant = variant ? {
+        ...variant, name: formData.name?.trim() ?? '', attribute: variant.attribute.trim(), value: variant.value.trim(),
+      } : null;
       const productData = {
-        ...formData,
+        ...(normalizedVariant ? withProductVariant(formData, normalizedVariant) : formData),
+        name: normalizedVariant ? variantProductName(normalizedVariant) : formData.name,
         id: productId,
         images: pendingSupplierPhotoUrl ? [...(formData.images ?? []), pendingSupplierPhotoUrl] : (formData.images ?? []),
         barcode: normalizedBarcode || undefined,
@@ -323,7 +341,7 @@ export default function useProductEditor({
       } else {
         const cutoff = new Date(Date.now() - DUPLICATE_DETECTION_WINDOW_MS).toISOString();
         const potentialDuplicate = products.find((product) => (
-          product.name.toLowerCase() === (formData.name || '').toLowerCase()
+          product.name.toLowerCase() === (productData.name || '').toLowerCase()
           && product.inventoryOwnerId === productData.inventoryOwnerId
           && product.createdAt && product.createdAt > cutoff
         ));
@@ -379,6 +397,29 @@ export default function useProductEditor({
         savedProduct = promoted;
         setProducts((previous) => previous.map((product) => product.id === promoted.id ? promoted : product));
         showToast('Producto incorporado al stock y separado de la lista por pedido.', 'success');
+      }
+
+      if (saveAndAddVariant && savedProduct && getProductVariant(savedProduct)) {
+        const next = createNextVariantDraft(savedProduct);
+        setEditingProduct(null);
+        productIntentRef.current = null;
+        setFormData(next);
+        setHoldingDrafts(holdingDrafts.map(draft => ({ ...draft, stock: 0 })));
+        setValidationErrors({});
+        setSaveError(null);
+        if (user.uid) clearMobileProductDraft(user.uid);
+        if (isMobile) {
+          const params = new URLSearchParams(location.search);
+          params.delete('editar');
+          params.delete('producto');
+          params.delete('ajustar');
+          params.set('nuevo', '1');
+          navigate({ pathname: location.pathname, search: params.toString() }, {
+            replace: true, state: { productEditorEntry: true },
+          });
+        }
+        showToast('Variante guardada. Completá la siguiente.', 'success');
+        return;
       }
 
       if (!saveAndAddAnother && !promotingCatalogProduct && !(creatingProductForReseller && !editingProduct)) {

@@ -15,7 +15,7 @@ import {
   getAssignableInventoryOwners,
   getInventoryOwnerName,
 } from '../lib/inventoryOwners';
-import { db, deleteFromStorage, invalidateDbCache } from '../lib/db';
+import { callRpc, db, deleteFromStorage, invalidateDbCache } from '../lib/db';
 import { supabase } from '../lib/supabase';
 import {
   filterProductsByHoldingOwner,
@@ -63,6 +63,8 @@ import {
 } from 'lucide-react';
 import Modal from '../components/Modal';
 import ProductThumbnail from '../components/stock/ProductThumbnail';
+import ProductVariantFields, { isVariantNameLocked } from '../components/stock/ProductVariantFields';
+import { getProductVariant } from '../lib/productVariants';
 import {
   ProductEditorImageField,
   ProductEditorSelectField,
@@ -292,6 +294,13 @@ export default function Stock() {
     location,
     navigate,
   });
+  const linkExistingVariant = async (anchorId: string, productId: string, value: string) => {
+    const linked = await callRpc<Pick<Product, 'id' | 'name' | 'customFields' | 'updatedAt'>>('link_product_variant', {
+      p_anchor_id: anchorId, p_product_id: productId, p_value: value,
+    });
+    setProducts(current => current.map(product => product.id === linked.id ? { ...product, ...linked } : product));
+    showToast('Producto vinculado como variante.', 'success');
+  };
   const {
     isModalOpen, isInitialMobileRouteReady, setIsModalOpen, editingProduct, setEditingProduct, formData, setFormData,
     holdingDrafts, setHoldingDrafts, isUploadingImage, setIsUploadingImage, saving,
@@ -1196,6 +1205,8 @@ export default function Stock() {
         <MobileProductForm
           key={editingProduct?.id ?? formData.id ?? 'new-product'}
           product={editingProduct}
+          products={products}
+          onLinkExistingVariant={linkExistingVariant}
           formData={formData}
           setFormData={setFormData}
           holdingDrafts={holdingDrafts}
@@ -1950,6 +1961,7 @@ export default function Stock() {
             <ProductEditorTextField
               label="Nombre del Producto"
               value={formData.name ?? ''}
+              readOnly={isVariantNameLocked(formData, products)}
               onChange={(value) => { setValidationErrors({}); setFormData((previous) => ({ ...previous, name: value })); }}
               required
               ariaInvalid={Boolean(validationErrors.name)}
@@ -1959,6 +1971,12 @@ export default function Stock() {
             >
               {validationErrors.name && <span className="mt-1 block text-sm text-rose-700 dark:text-rose-300">{validationErrors.name}</span>}
             </ProductEditorTextField>
+
+            {!creatingProductForReseller && !promotingCatalogProduct && !editingProduct?.catalogOnly &&
+              <div className="md:col-span-2">
+                <ProductVariantFields key={formData.id ?? 'new'} form={formData} setForm={setFormData} products={products}
+                  onLinkExisting={linkExistingVariant} />
+              </div>}
             
             <ProductEditorSelectField
               label="Categoría"
@@ -2305,7 +2323,7 @@ export default function Stock() {
             >
               Cancelar
             </button>
-            {!editingProduct && !creatingProductForReseller && !promotingCatalogProduct && (
+            {!editingProduct && !creatingProductForReseller && !promotingCatalogProduct && !getProductVariant(formData) && (
               <button
                 type="submit"
                 data-save-another="true"
@@ -2333,6 +2351,12 @@ export default function Stock() {
                       ? 'Guardar Cambios'
                       : 'Crear Producto'}
             </button>
+            {getProductVariant(formData) && !creatingProductForReseller && !promotingCatalogProduct && (
+              <button type="submit" data-add-variant="true" disabled={isUploadingImage || saving}
+                className="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 font-semibold dark:border-slate-700 disabled:opacity-60">
+                Guardar y agregar otra variante
+              </button>
+            )}
           </div>
         </form>
       </Modal>}
