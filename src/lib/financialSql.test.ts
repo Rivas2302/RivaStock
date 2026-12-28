@@ -56,6 +56,8 @@ beforeAll(async () => {
       || file === '20261228220000_ai_agent_delegation.sql'
       || file === '20261228221000_ai_customer_preferences.sql'
       || file === '20261228222000_ai_private_teaching_media.sql'
+      || file === '20261228223000_ai_teaching_regressions.sql'
+      || file === '20261228224000_ai_feedback_clusters.sql'
       || file === '20261112211000_i53_confirmed_actions_and_timings.sql'
       || file === '20261112222454_i53_stage4_relevance_and_errors.sql'
       || file === '20261103225950_platform_suspension_write_guards.sql'

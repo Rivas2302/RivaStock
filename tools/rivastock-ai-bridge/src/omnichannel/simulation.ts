@@ -14,11 +14,16 @@ const fixtures: Fixture[] = [
   {id:'aur-4',name:'Auricular X90',category:'auriculares',description:'Bluetooth',availability:'in_stock',price:38900},
   {id:'par-1',name:'Parlante GTS 3',category:'parlantes',description:'Bluetooth',availability:'in_stock',price:23500},
   {id:'par-2',name:'Parlante Mini 2',category:'parlantes',description:'Bluetooth',availability:'out_of_stock',price:19000},
+  {id:'joy-1',name:'Joystick PS3 Negro',category:'joysticks',description:'Inalámbrico, negro',availability:'in_stock',price:12480},
+  {id:'per-1',name:'Perfume 9PM Night Out',category:'perfumes',description:'Perfume',availability:'in_stock',price:28000},
+  {id:'tec-1',name:'P9 Pro Max',category:'tecnologia',description:'Producto de prueba',availability:'in_stock',price:24000},
 ];
 const norm = (s:string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function category(s:string): string | null {
   const text=norm(s);
-  return /auricular|audifono|s20|t10|x90/.test(text)?'auriculares':/parlante|altavoz|gts/.test(text)?'parlantes':null;
+  return /auricular|audifono|s20|t10|x90/.test(text)?'auriculares':/parlante|altavoz|gts/.test(text)?'parlantes':
+    /joystick|control|ps3/.test(text)?'joysticks':/perfume|9pm/.test(text)?'perfumes':
+    /\bp9\b/.test(text)?'tecnologia':null;
 }
 function budget(s:string): number | null {
   const match=norm(s).match(/(?:hasta|presupuesto(?: de)?|menos de|maximo)\s*\$?\s*(\d[\d.,]*)/);
@@ -27,19 +32,29 @@ function budget(s:string): number | null {
   return Number.isFinite(n)?n:null;
 }
 // A fixed, synthetic catalog keeps the comparison isolated from live stock and contacts.
-export function selectSimulationProducts(question:string, previousQuestions:string[], shown:string[]): Fixture[] {
+export function selectSimulationProducts(question:string, previousQuestions:string[], shown:string[], lastShown=shown): Fixture[] {
   let kind=category(question), max=budget(question);
-  const modelCode=(s:string)=>norm(s).match(/\b[a-z]{1,5}\d{1,4}\b/)?.[0]??null;
+  const modelCode=(s:string)=>norm(s).match(/\b(?:[a-z]{1,5}\d{1,4}|\d{1,3}[a-z]{1,5})\b/)?.[0]??null;
   let model=modelCode(question);
-  const continuation=/\b(mas|otros|otras|otro|otra|siguiente)\b/.test(norm(question));
-  for (const prior of [...previousQuestions].reverse()) {
+  const continuation=/\b(mas|otros|otras|otro|otra|siguiente|ese|esa|el|la)\b/.test(norm(question)) && !kind;
+  const more=/\b(mas|otros|otras|otro|otra|siguiente)\b/.test(norm(question));
+  const ordinal=norm(question).match(/\b(primero|primera|segundo|segunda|tercero|tercera|ultimo|ultima)\b/);
+  if(ordinal) {
+    const index=/primer/.test(ordinal[1])?0:/segund/.test(ordinal[1])?1:/tercer/.test(ordinal[1])?2:lastShown.length-1;
+    const selected=fixtures.find(p=>p.id===lastShown[index]);
+    if(!selected)return [];
+    const color=norm(question).match(/\b(azul|rosa|negro|verde|blanco|rojo)\b/)?.[0];
+    if(!color)return selected.availability==='in_stock'?[selected]:[];
+    const base=norm(selected.name).replace(/\b(azul|rosa|negro|verde|blanco|rojo)\b/g,'').trim();
+    return fixtures.filter(p=>p.availability==='in_stock' && norm(p.name).includes(base) && norm(p.name).includes(color));
+  }
+  for (const prior of continuation || more ? [...previousQuestions].reverse() : []) {
     const priorKind=category(prior);
     if (kind && priorKind && priorKind!==kind) break;
     kind??=priorKind; max??=budget(prior);
     if (continuation) model??=modelCode(prior);
   }
   if (!kind) return [];
-  const more=/\b(mas|otros|otras|otro|otra|siguiente)\b/.test(norm(question));
   return fixtures.filter(p=>p.category===kind && p.availability==='in_stock' && (!model || norm(p.name).includes(model)) && (max===null || p.price!<=max)
     && (!more || !shown.includes(p.id)));
 }
@@ -63,18 +78,21 @@ export async function runTeachingSimulation(job:TeachingSimulation, generateCode
   const boundedGenerate:CodexGenerate|undefined=generateCodex ? request=>generateCodex({...request,signal:AbortSignal.any([request.signal,deadline])}) : undefined;
   async function branch(rules:string[]) {
     const history:AgentHistoryMessage[]=[];
-    const previous:string[]=[]; const shown:string[]=[];
+    const previous:string[]=[]; const shown:string[]=[]; let lastShown:string[]=[];
     const turns:Array<{question:string;answer:string;selected_ids:string[];shown_ids:string[]}>=[];
     for (const [index,question] of job.questions.entries()) {
       deadline.throwIfAborted();
-      const products=selectSimulationProducts(question,previous,shown);
+      const products=selectSimulationProducts(question,previous,shown,lastShown);
       const retrievalQuestion=contextualQuestion(question,history);
       const answer=await answerTurn({question,retrievalQuestion,history,sources:[],products,
         model:job.model,rules,skills:job.skills_by_turn?.[index]??[],generateCodex:boundedGenerate,runInference});
       if (!answer) throw new Error('No se obtuvo una respuesta respaldada.');
-      const shownIds=products.filter(p=>norm(answer).includes(norm(p.name))).map(p=>p.id);
+      const normalizedAnswer=norm(answer);
+      const shownIds=products.map(p=>({id:p.id,index:normalizedAnswer.indexOf(norm(p.name))}))
+        .filter(p=>p.index>=0).sort((a,b)=>a.index-b.index).map(p=>p.id);
       turns.push({question,answer,selected_ids:products.map(p=>p.id),shown_ids:shownIds});
       shown.push(...shownIds);
+      if(shownIds.length)lastShown=shownIds;
       previous.push(question);
       history.push({role:'customer',text:question},{role:'assistant',text:answer});
     }

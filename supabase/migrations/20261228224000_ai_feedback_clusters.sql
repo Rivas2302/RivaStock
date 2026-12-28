@@ -36,7 +36,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,extensions,pg_temp AS $
 DECLARE result jsonb; src jsonb; fp text; vec extensions.vector(384); q text;
 BEGIN
   result:=omni_suggestion_context_before_feedback(p_owner,p_worker,p_id,p_payload);
-  IF result IS NULL OR coalesce(p_payload->>'unified_protocol','')<>'1' THEN RETURN result; END IF;
+  IF result IS NULL OR coalesce(p_payload->>'unified_protocol','')<>'2' THEN RETURN result; END IF;
   SELECT sources INTO src FROM omni_suggestions WHERE owner_uid=p_owner AND id=p_id
     AND worker_id=p_worker AND status='processing';
   IF NOT FOUND THEN RETURN result; END IF;

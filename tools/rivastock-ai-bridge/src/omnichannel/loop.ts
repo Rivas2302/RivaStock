@@ -1,4 +1,5 @@
 import { TurnTiming } from './turnTiming.ts';
+import { createInferenceQueue } from './inferenceQueue.ts';
 import { runTeachingSimulation, type TeachingSimulation } from './simulation.ts';
 import { analyzeMedia, warmMedia } from './media.ts';
 import { readTeachingMediaBytes } from './teachingMedia.ts';
@@ -60,17 +61,7 @@ export async function runOmnichannelLoop(options: {
   // Independent conversations can make progress while a model turn is running.
   // Bound inference separately to keep CPU and memory use predictable.
   const maxInference = Math.max(1, Math.min(2, availableParallelism() - 1));
-  let running = 0;
-  const waiting: Array<() => void> = [], background: Array<() => void> = [];
-  async function infer<T>(work: () => Promise<T>, lowPriority = false): Promise<T> {
-    if (running >= maxInference) await new Promise<void>(resolve => (lowPriority ? background : waiting).push(resolve));
-    else running++;
-    try { return await work(); }
-    finally {
-      const next = waiting.shift() ?? background.shift();
-      if (next) next(); else running--;
-    }
-  }
+  const infer=createInferenceQueue(maxInference);
   function scheduleCompaction(id: string, initial: ConversationMemoryState, model: ReturnType<typeof agentTextModel>) {
     if (!initial.token || !initial.batch.length || compacting.has(initial.token)) return;
     const key = initial.token;

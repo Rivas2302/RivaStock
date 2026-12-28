@@ -13,7 +13,7 @@ test('similar feedback groups within a tenant and can be silenced independently'
  const manage=(action,id=null,reason=null)=>q('SELECT ai_feedback_clusters_manage($1,$2,$3) x',[action,id,reason]);
  const record=id=>q("SELECT ai_suggestion_feedback_manage('record',$1,'corregir') x",[id]);
  const context=(uid,id,question,axis)=>q('SELECT omni_suggestion_context_v2($1,$2,$3,$4) x',
-   [uid,worker,id,JSON.stringify({unified_protocol:'1',question,model:'Xenova/multilingual-e5-small',
+   [uid,worker,id,JSON.stringify({unified_protocol:2,question,model:'Xenova/multilingual-e5-small',
      embedding:Array.from({length:384},(_,i)=>i===axis?1:0)})]);
  try{
  await db.exec(`
