@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { prepareModelCache } from '../knowledge/embed.ts';
 
 const require=createRequire(import.meta.url);
 const VISION='HuggingFaceTB/SmolVLM-256M-Instruct';
@@ -96,6 +97,7 @@ export async function warmMedia():Promise<void> {
   wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(16000,24);wav.writeUInt32LE(32000,28);
   wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(32000,40);
   await runDecoder(wav,['-map','0:a:0','-f','f32le'],100000);
+  await prepareModelCache();
   await getSpeech(); await getVision();
   const sharp=await getSharp();
   const sample=await sharp({create:{width:64,height:64,channels:3,background:'#ffffff'}}).png().toBuffer();

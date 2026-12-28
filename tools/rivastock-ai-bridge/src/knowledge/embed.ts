@@ -19,6 +19,12 @@ export function configureModelCache(directory: string): void {
   if (transformerEnv) transformerEnv.cacheDir = directory;
 }
 
+export async function prepareModelCache(): Promise<void> {
+  const { env } = await import('@huggingface/transformers');
+  transformerEnv = env;
+  if (modelCacheDirectory) env.cacheDir = modelCacheDirectory;
+}
+
 function getExtractor(): Promise<FeatureExtractionPipeline> {
   if (!extractor) {
     extractor = import('@huggingface/transformers').then(({ env, pipeline }) => {
