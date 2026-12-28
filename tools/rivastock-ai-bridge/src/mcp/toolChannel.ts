@@ -128,7 +128,7 @@ async function processRequest(line: string, expectedNonce: string, options: Tool
     return response;
   }
   const requestArgs = { ...args };
-  if (tool.name === 'conocimiento_buscar') {
+  if (tool.name === 'conocimiento_buscar' || tool.name === 'skills_buscar') {
     try { requestArgs.__embedding = await embedQuery(String(args.consulta)); }
     catch { /* Keyword search remains available when the local model cannot embed. */ }
   }

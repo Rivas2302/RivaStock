@@ -64,6 +64,8 @@ export const READ_TOOLS: ReadToolDefinition[] = [
   { name: 'lista_revendedores_buscar', description: 'Busca productos de la lista de revendedores; no muestra información del proveedor.', module: 'resellers', inputSchema: { type: 'object', properties: { texto: { type: 'string', maxLength: 120 }, pagina: { type: 'integer', minimum: 1, maximum: 1000 } }, additionalProperties: false } },
   { name: 'stock_movimientos', description: 'Consulta los movimientos recientes de stock de un producto.', module: 'stock', inputSchema: { type: 'object', properties: { product_id: uuid, limite: { type: 'integer', minimum: 1, maximum: 50 } }, required: ['product_id'], additionalProperties: false } },
   { name: 'conocimiento_buscar', description: 'Busca información en los documentos publicados de Conocimientos.', module: 'knowledge', inputSchema: { type: 'object', properties: { consulta: { type: 'string', minLength: 2, maxLength: 500 } }, required: ['consulta'], additionalProperties: false } },
+  { name:'skills_buscar', description:'Busca procedimientos autorizados pertinentes para una tarea.',module:'knowledge',inputSchema:{type:'object',properties:{consulta:{type:'string',minLength:2,maxLength:500}},required:['consulta'],additionalProperties:false} },
+  { name:'skill_leer', description:'Lee los pasos de una Skill encontrada. Continuá con next_offset hasta terminar.',module:'knowledge',inputSchema:{type:'object',properties:{document_id:uuid,version_id:uuid,revision:uuid,offset:{type:'integer',minimum:0,maximum:11999}},required:['document_id','version_id','revision'],additionalProperties:false} },
 ];
 
 export function findReadTool(name: string): ReadToolDefinition | undefined {

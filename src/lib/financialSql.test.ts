@@ -51,6 +51,7 @@ beforeAll(async () => {
       || file === '20261228215000_ai_internal_automations.sql'
       || file === '20261228216000_ai_marketing_drafts.sql'
       || file === '20261228217000_ai_conversation_compaction.sql'
+      || file === '20261228218000_ai_versioned_skills.sql'
       || file === '20261112211000_i53_confirmed_actions_and_timings.sql'
       || file === '20261112222454_i53_stage4_relevance_and_errors.sql'
       || file === '20261103225950_platform_suspension_write_guards.sql'

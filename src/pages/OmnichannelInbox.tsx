@@ -585,8 +585,9 @@ export default function OmnichannelInbox() {
               <p>Fuentes usadas al preparar esta sugerencia.</p>
               {suggestion.sources?.documents?.map((d,i) => <p key={i}>{d.title} · {d.section_path}
                 {d.version_id ? ` · Versión ${d.version_id}` : ''}</p>)}
+              {suggestion.sources?.skills?.map(t => <p key={t.revision}>Skill · {t.title} · Versión {t.version_id}</p>)}
               {suggestion.sources?.teaching_versions?.map(t => <p key={t.version_id}>Enseñanza · Versión {t.version_id}</p>)}
-              {!suggestion.sources?.documents?.length && !suggestion.sources?.teaching_versions?.length && <p>Sin fuentes registradas.</p>}
+              {!suggestion.sources?.documents?.length && !suggestion.sources?.teaching_versions?.length && !suggestion.sources?.skills?.length && <p>Sin fuentes registradas.</p>}
             </details>
             {canWrite && <button className={btn} onClick={() => { setDraft(suggestion.answer || ''); requestKey.current = null; }}>Usar borrador</button>}
             {canWrite && <SuggestionFeedback key={suggestion.id} suggestionId={suggestion.id}/>}

@@ -16,6 +16,7 @@ export interface Suggestion {
   id: string; version: number; status: string; answer: string | null;
   sources: { documents: Array<{ title: string; section_path: string; document_id?: string; version_id?: string }>;
     products: Array<{ name: string; price: number | null; imageUrl?: string | null }>;
+    skills?: Array<{ document_id:string; version_id:string; revision:string; title:string }>;
     teaching_versions?: Array<{ teaching_id: string; version_id: string }> };
 }
 export interface Connection { id: string; channel: Channel; label: string; status: string }

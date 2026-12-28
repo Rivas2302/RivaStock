@@ -39,7 +39,7 @@ No hay comparación de latencia integral con la base. Estos valores no demuestra
 | U0 | Base GitHub contrastada, lectura de instrucciones y capacidades | Prototipo Windows y recorridos integrados |
 | U1 | Permisos por versión, importación repetida, aislamiento y revocación en SQL | Skills, actualización completa e instalación desde cero en Supabase |
 | U2 | Chat, borrador, edición, restauración y cola de simulación aislada | Luna real, varias propuestas por mensaje y prueba humana |
-| U3 | Referencias de entregas aceptadas, búsqueda, presupuesto de bytes y compactación por posición con prueba SQL de 100 mensajes | Memoria entre visitas con olvido, presupuesto por tokens y selección completa de Skills |
+| U3 | Referencias de entregas aceptadas, búsqueda, presupuesto de bytes y compactación por posición con prueba SQL de 100 mensajes | Memoria entre visitas con olvido y presupuesto por tokens |
 | U4 | Valoraciones persistentes y agrupación por tema | Regresión automática vinculada y agrupación semántica |
 | U5 | Tiempos por etapa y microbenchmark | Comparación integral con base, carga y recuperación de cola |
 | U6 | Perfiles internos de lectura, control por llamada y pausa | Creación conversacional, escritura confirmada y delegación |
@@ -76,10 +76,14 @@ En Agentes internos se configura un perfil de lectura y se activa para vincularl
 
 No se ejecutó ninguna operación remota. Antes de promover se debe verificar la punta de main, resolver diferencias con otros cambios, ensayar instalación y actualización en una base descartable y verificar la matriz completa. Confirmar respaldo de base y Storage según AGENTS.md y comprobar su recuperación en un entorno aislado.
 
-El Bridge de este árbol declara 2.4.4. La versión instalada en Windows sigue sin verificar. Con autorización expresa, preparar un paquete firmado, verificar compatibilidad del protocolo y desplegar esquema y funciones compatibles antes de habilitar un negocio piloto bajo revisión humana. Activar respuestas o automatizaciones requiere una decisión independiente.
+El Bridge de este árbol declara 2.4.5. La versión instalada en Windows sigue sin verificar. Con autorización expresa, preparar un paquete firmado, verificar compatibilidad del protocolo y desplegar esquema y funciones compatibles antes de habilitar un negocio piloto bajo revisión humana. Activar respuestas o automatizaciones requiere una decisión independiente.
 
 Si hay cruces de datos o respuestas obsoletas, pausar Atención unificada y las automatizaciones afectadas. Reconciliar envíos inciertos antes de reintentar. Volver solo a una versión compatible que respete revocaciones. Conservar revisiones y auditoría y evitar restaurar una base sobre ventas nuevas.
 
 ## Validación adicional de compactación
 
 `node --test scripts/test-ai-compaction.mjs` aprobó el escenario SQL de 100 mensajes, con rechazo de token obsoleto, aislamiento por negocio, reconstrucción tras edición y llegada tardía, y revocación. Dos pruebas del Bridge comprueban el lote acotado y la exclusión de contactos, precios y respuestas no enviadas. Typecheck del Bridge 2.4.4 correcto.
+
+## Skills versionadas
+
+`node --test scripts/test-ai-skills.mjs` verifica permisos, aislamiento, selección léxica y vectorial, revocación y cancelación de simulaciones. Tres pruebas del Bridge verifican la incorporación de pasos completos y el límite de contexto. Las pruebas de modelo real siguen pendientes.

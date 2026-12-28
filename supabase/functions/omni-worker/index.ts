@@ -32,7 +32,7 @@ Deno.serve(async (req: Request) => {
   }
   const owner = await authorizeWorker(req, body, db);
   if (!owner) return jsonResponse({ error: 'Worker inválido' }, 401);
-  if ((body.action==='claim' || body.action==='claim_v2') && body.unified_protocol!==1) {
+  if ((body.action==='claim' || body.action==='claim_v2') && body.unified_protocol!==1 && body.unified_protocol!==2) {
     const {data,error}=await db.from('ai_unified_attention').select('owner_uid').eq('owner_uid',owner).maybeSingle();
     if(error || data) return jsonResponse({error:'Actualizá el Bridge para usar la atención unificada.'},409);
   }
@@ -105,7 +105,7 @@ Deno.serve(async (req: Request) => {
       p_owner: owner, p_worker: body.worker_id, p_id: body.id,
       p_payload: { embedding: body.embedding, model: body.model, question: typeof body.question === 'string' ? body.question.slice(0,1500) : '',
         original_question: typeof body.original_question === 'string' ? body.original_question.slice(0,1500) : undefined,
-        unified_protocol:body.unified_protocol===1?1:null },
+        unified_protocol:body.unified_protocol===2?2:body.unified_protocol===1?1:null },
     });
     return error ? jsonResponse({ error: 'No se pudo obtener el contexto' },409) : jsonResponse({ data });
   }

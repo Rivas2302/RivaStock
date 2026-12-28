@@ -1,6 +1,6 @@
 import { buildAgentPrompt, codexModelId, generateCatalogBotAnswer } from './generate.ts';
 import { groundedQuickReply } from './quickReply.ts';
-import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type CatalogBotSource } from './types.ts';
+import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type CatalogBotSource, type CatalogBotSkill } from './types.ts';
 import type { CodexModelId } from '../types.ts';
 
 export type CodexGenerate = (input: {
@@ -20,6 +20,7 @@ export function hasSupportedPrices(answer: string, products: CatalogBotProduct[]
 export async function answerTurn(input: {
   question: string; retrievalQuestion: string; history: AgentHistoryMessage[]; sources: CatalogBotSource[];
   products: CatalogBotProduct[]; model: string; memorySummary?: string | null; rules?: string[];
+  skills?: CatalogBotSkill[];
   generateCodex?: CodexGenerate;
   taskState?: unknown;
   runInference?: <T>(work: () => Promise<T>) => Promise<T>;
@@ -28,7 +29,7 @@ export async function answerTurn(input: {
   const codexId = codexModelId(model);
   const notice = input.taskState && typeof input.taskState === 'object' && 'search_notice' in input.taskState
     && typeof input.taskState.search_notice === 'string' ? input.taskState.search_notice : null;
-  const quick = !codexId && !input.rules?.length && input.retrievalQuestion === input.question
+  const quick = !codexId && !input.rules?.length && !input.skills?.length && input.retrievalQuestion === input.question
     ? (notice ?? ((input.sources.length || input.products.length) ? groundedQuickReply(input.question,input.products) : null)) : null;
   let answer = quick;
   const run = input.runInference ?? (<T>(work: () => Promise<T>) => work());

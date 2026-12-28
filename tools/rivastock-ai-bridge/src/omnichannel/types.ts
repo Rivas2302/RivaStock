@@ -3,6 +3,9 @@ export interface CatalogBotSource {
   section_path: string;
   content: string;
 }
+export interface CatalogBotSkill {
+  document_id:string; version_id:string; revision:string; title:string; description:string; steps:string;
+}
 
 export interface CatalogBotProduct {
   name: string;

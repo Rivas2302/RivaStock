@@ -1,9 +1,10 @@
 import { answerTurn, type CodexGenerate } from './answerTurn.ts';
 import { contextualQuestion } from './context.ts';
-import type { AgentHistoryMessage, CatalogBotProduct } from './types.ts';
+import type { AgentHistoryMessage, CatalogBotProduct, CatalogBotSkill } from './types.ts';
 
 export interface TeachingSimulation {
   id: string; questions: string[]; current_rules: string[]; candidate_rules: string[]; model: string;
+  skills_by_turn?: CatalogBotSkill[][];
 }
 type Fixture = CatalogBotProduct & { id: string };
 const fixtures: Fixture[] = [
@@ -64,12 +65,12 @@ export async function runTeachingSimulation(job:TeachingSimulation, generateCode
     const history:AgentHistoryMessage[]=[];
     const previous:string[]=[]; const shown:string[]=[];
     const turns:Array<{question:string;answer:string;selected_ids:string[];shown_ids:string[]}>=[];
-    for (const question of job.questions) {
+    for (const [index,question] of job.questions.entries()) {
       deadline.throwIfAborted();
       const products=selectSimulationProducts(question,previous,shown);
       const retrievalQuestion=contextualQuestion(question,history);
       const answer=await answerTurn({question,retrievalQuestion,history,sources:[],products,
-        model:job.model,rules,generateCodex:boundedGenerate,runInference});
+        model:job.model,rules,skills:job.skills_by_turn?.[index]??[],generateCodex:boundedGenerate,runInference});
       if (!answer) throw new Error('No se obtuvo una respuesta respaldada.');
       const shownIds=products.filter(p=>norm(answer).includes(norm(p.name))).map(p=>p.id);
       turns.push({question,answer,selected_ids:products.map(p=>p.id),shown_ids:shownIds});

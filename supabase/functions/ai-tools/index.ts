@@ -60,7 +60,7 @@ function isUuid(value: unknown): value is string {
 function validateInternalEmbedding(tool: string, args: Record<string, unknown>): boolean {
   if (!('__embedding' in args)) return true;
   const embedding = args.__embedding;
-  return tool === 'conocimiento_buscar' && Array.isArray(embedding) && embedding.length === 384
+  return (tool === 'conocimiento_buscar' || tool === 'skills_buscar') && Array.isArray(embedding) && embedding.length === 384
     && embedding.every((value) => typeof value === 'number' && Number.isFinite(value));
 }
 
@@ -179,6 +179,10 @@ serve(withSupabaseAdminKeyMode(async (req) => {
   try {
     const { data, error } = isPreview
       ? await serviceClient.rpc('ai_action_preview', { p_owner: ownerUid, p_action_key: args.accion, p_params: args.parametros })
+      : tool?.name === 'skills_buscar' || tool?.name === 'skill_leer'
+        ? await serviceClient.rpc('ai_agent_skill_read', {
+          p_owner: ownerUid,p_worker:body.worker_id,p_job_id:job.id,p_tool:tool.name,p_args:fullArgs,
+        })
       : tool?.name === 'conocimiento_buscar'
         ? await serviceClient.rpc(agent?.restricted ? 'ai_agent_knowledge_search' : 'ai_tool_knowledge_search', {
           p_owner: ownerUid, p_worker: body.worker_id, p_job_id: job.id, p_args: fullArgs,

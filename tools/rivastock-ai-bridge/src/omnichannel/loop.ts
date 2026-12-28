@@ -9,10 +9,10 @@ import { answerTurn, type CodexGenerate } from './answerTurn.ts';
 export { hasSupportedPrices } from './answerTurn.ts';
 import { contextualQuestion } from './context.ts';
 import { boundedEmbedding, parseTrainingReply, trainingPrompt, type TrainingTurn } from './training.ts';
-import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type CatalogBotSource } from './types.ts';
+import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type CatalogBotSource, type CatalogBotSkill } from './types.ts';
 
 interface Task { id: string; question: string; history?: AgentHistoryMessage[]; model?: string; media?: Array<{messageId:string;index:number;kind:string}> }
-interface Context { sources: CatalogBotSource[]; products: CatalogBotProduct[]; rules?: string[]; task_state?: unknown }
+interface Context { sources: CatalogBotSource[]; products: CatalogBotProduct[]; rules?: string[]; skills?: CatalogBotSkill[]; task_state?: unknown }
 interface ConversationMemoryState { summary: string; batch: AgentHistoryMessage[]; token: string | null }
 function clean(text: string): string { return (typeof text === 'string' ? text : '').replace(/<\|[^<>]{0,80}\|>/g, ' ').slice(0, 1500); }
 
@@ -24,7 +24,7 @@ export async function runOmnichannelLoop(options: {
   async function call<T>(action: string, fields: Record<string, unknown> = {}): Promise<T | null> {
     const response = await fetch(options.endpoint, {
       method: 'POST', headers: { Authorization: `Bearer ${options.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, worker_id: options.workerId, unified_protocol:1, ...fields }), signal: AbortSignal.timeout(12_000),
+      body: JSON.stringify({ action, worker_id: options.workerId, unified_protocol:2, ...fields }), signal: AbortSignal.timeout(12_000),
     });
     if (!response.ok) throw new Error('No se pudo procesar el turno de la bandeja.');
     const payload = await response.json() as { data: T | null };
@@ -122,7 +122,7 @@ export async function runOmnichannelLoop(options: {
         const products = context.products.map(p => ({ ...p, name: clean(p.name), category: clean(p.category), description: clean(p.description) }));
         const answer = await timing.measure('generation', () => answerTurn({
           question, retrievalQuestion, sources, products, history, model:selectedModel,
-          memorySummary:memory?.summary, rules:context.rules, taskState:context.task_state,
+          memorySummary:memory?.summary, rules:context.rules, skills:context.skills, taskState:context.task_state,
           generateCodex:options.generateCodex, runInference:infer,
         }));
         if (answer) {
