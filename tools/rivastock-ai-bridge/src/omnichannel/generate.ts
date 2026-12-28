@@ -104,7 +104,11 @@ export interface ConversationMemoryInput {
 
 function redactMemoryText(value: string): string {
   let text = value.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[contacto omitido]')
-    .replace(/(?:\+?\d[\s().-]*){8,}/g, '[número omitido]');
+    .replace(/(?:\+?\d[\s().-]*){8,}/g, '[número omitido]')
+    .replace(/\$\s*\d[\d.,]*/g, '[precio omitido]')
+    .replace(/\b\d[\d.,]*\s*(?:pesos|ARS)\b/gi, '[precio omitido]')
+    .replace(/\b(?:quedan?|hay|stock(?: disponible)?)\s*:?\s*\d+(?:[.,]\d+)?(?:\s+unidades?)?/gi, '[disponibilidad omitida]')
+    .replace(/\b\d+(?:[.,]\d+)?\s*(?:unidades?|en stock)\b/gi, '[disponibilidad omitida]');
   if (/\b(entre|calle|avenida|av\.?|ruta|esquina|domicilio|dirección)\b/i.test(text) && /\d/.test(text)) {
     text = '[el cliente compartió datos de envío omitidos]';
   }
