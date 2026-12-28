@@ -166,7 +166,7 @@ export async function runOmnichannelLoop(options: {
             prompt: trainingPrompt(turn), model: 'gpt-6-luna', effort: 'xhigh', signal: AbortSignal.timeout(120_000),
           }));
           const reply = parseTrainingReply(output);
-          if (!reply) throw new Error('Respuesta de entrenamiento inválida.');
+          if (!reply || (reply.proposals && !turn.multiple_proposals)) throw new Error('Respuesta de entrenamiento inválida.');
           await call('training_complete', { id: turn.id, text: JSON.stringify(reply) });
         } catch {
           options.log('Bandeja IA: no se pudo preparar la enseñanza.');

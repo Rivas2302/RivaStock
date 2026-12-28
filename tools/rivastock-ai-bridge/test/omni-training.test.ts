@@ -31,4 +31,7 @@ test('multiple independent proposals are validated without silently dropping rul
   assert.equal(parseTrainingReply('{"reply":"Listo","proposals":["Ofrecer retiro",42]}'),null);
   assert.equal(parseTrainingReply('{"reply":"Listo","proposals":["Igual","Igual"]}'),null);
   assert.deepEqual(parseTrainingReply('{"reply":"Entendido","proposals":[]}'),{reply:'Entendido',proposal:null});
+  const turn={id:'1',instruction:'Enseñá dos reglas',history:[],rules:[]};
+  assert.match(trainingPrompt({...turn,multiple_proposals:true}),/proposals/);
+  assert.doesNotMatch(trainingPrompt(turn),/proposals/);
 });

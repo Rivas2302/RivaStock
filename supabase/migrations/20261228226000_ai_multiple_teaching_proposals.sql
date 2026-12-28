@@ -12,7 +12,9 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp A
 DECLARE response jsonb; proposals jsonb; result jsonb; t omni_agent_training_turns%ROWTYPE; item jsonb; n integer;
 BEGIN
   IF p_action<>'complete' THEN
-    RETURN omni_training_worker_before_multiple(p_action,p_owner,p_worker,p_id,p_text);
+    result:=omni_training_worker_before_multiple(p_action,p_owner,p_worker,p_id,p_text);
+    IF p_action='claim' AND result IS NOT NULL THEN RETURN result||'{"multiple_proposals":true}'::jsonb; END IF;
+    RETURN result;
   END IF;
   BEGIN response:=p_text::jsonb; EXCEPTION WHEN others THEN response:='{}'; END;
   IF NOT (response ? 'proposals') THEN

@@ -31,7 +31,7 @@ test('independent proposals preserve their conversation and cannot replace a sin
  assert.ok(start>=0 && end>start);await db.exec(original.slice(start,end));
  await db.exec(await readFile(new URL('../supabase/migrations/20261228226000_ai_multiple_teaching_proposals.sql',import.meta.url),'utf8'));
  await db.exec(`SET test.uid='${owner}'`);
- assert.equal((await work('claim')).id,parent);
+ const claim=await work('claim');assert.equal(claim.id,parent);assert.equal(claim.multiple_proposals,true);
  const response=JSON.stringify({reply:'Preparé dos reglas',proposal:'Ofrecer retiro',proposals:['Ofrecer retiro','Informar horario']});
  await work('complete',parent,response);
  assert.equal(await work('complete',parent,response),null);
