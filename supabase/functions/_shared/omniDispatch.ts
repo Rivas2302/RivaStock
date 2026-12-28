@@ -9,6 +9,16 @@ export function formatReplyText(body:string, preview:unknown) {
   return '↪ En respuesta a: ' + label + '\n\n' + body;
 }
 
+// Only public objects in this project's Storage may be shared with the provider.
+export function isOwnProductImage(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 1500) return false;
+  try {
+    const image = new URL(value), project = new URL(Deno.env.get('SUPABASE_URL') ?? '');
+    return image.protocol === 'https:' && image.origin === project.origin && !image.username && !image.password
+      && !image.port && !image.hash && image.pathname.startsWith('/storage/v1/object/public/');
+  } catch { return false; }
+}
+
 export async function dispatchOutbox(db: SupabaseClient, provider: ZernioV2, owner: string, id: string): Promise<void> {
   const { data: claim, error } = await db.rpc('omni_outbox_claim', { p_owner: owner, p_id: id });
   if (error) throw new Error('db');
@@ -19,7 +29,9 @@ export async function dispatchOutbox(db: SupabaseClient, provider: ZernioV2, own
   let status = 'uncertain', code: string | null = 'network_or_timeout', message: string | null = null, delay = 0;
   try {
     let sent;
-    if (typeof item.mediaId === 'string') {
+    if (isOwnProductImage(item.productImageUrl)) {
+      sent = await provider.sendProductImage(item.conversationId,String(item.accountId),item.body,item.productImageUrl,item.key);
+    } else if (typeof item.mediaId === 'string') {
       let media;
       try { media = await readStoredMedia(db,owner,item.mediaId); }
       catch { status = 'failed'; code = 'media_unavailable'; throw new Error('media'); }
