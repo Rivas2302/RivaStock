@@ -47,3 +47,13 @@ Se agregaron propuestas de presupuesto y pedido con permisos por agente, vista p
 La delegación permite consultar hasta cuatro perfiles activos autorizados por el propietario. Cada turno admite hasta tres consultas. El agente delegado recibe una pregunta concreta, su objetivo y las enseñanzas compartidas con el agente principal. Ejecuta una respuesta de texto sin herramientas, archivos, red ni delegaciones adicionales. Antes de devolverla se comprueban otra vez los permisos y la revisión. La configuración pausa el perfil principal.
 
 Las pruebas locales de SQL y del canal cubren acceso entre negocios, cambios, pausa y cancelación. La ejecución con un modelo real y la instalación Windows siguen pendientes. El Bridge declara 2.4.7.
+
+## Memoria entre visitas · revisión actual
+
+Se implementó memoria optativa de preferencias explícitas de color y entrega. Solo usa clientes vinculados mediante confirmación del CRM. Conserva procedencia, vence a los 90 días y permite editar, olvidar, bloquear y volver a habilitar el aprendizaje. Las preferencias se excluyen al vencer. La limpieza se programa si existe pg_cron y también se intenta desde el despachador. Cambios de vínculo o de origen invalidan derivados y se revalida la memoria antes del envío automático. La memoria privada del propietario queda separada.
+
+La prueba SQL local cubre dos conversaciones vinculadas, cliente ajeno, edición, olvido, caducidad y envío cancelado. El Bridge declara 2.4.8. El reconocimiento automático admite únicamente expresiones explícitas de un conjunto acotado. La identificación entre canales requiere vinculación humana al cliente correcto. No se comprobó el recorrido con un proveedor real.
+
+## Validación general local
+
+La última pasada de `npm test` aprobó 289 archivos Vitest, 1587 pruebas y 15 pruebas Node. También aprobaron lint, compilación, control de secretos, presupuesto de 33 rutas y typecheck del Bridge. La primera pasada encontró una prueba que fijaba la cantidad de herramientas en 14. Se reemplazó por comprobaciones de unicidad, presencia y paridad entre Edge y Bridge. Las pruebas SQL y de Bridge usan datos sintéticos. La matriz integral del plan y las pruebas reales siguen pendientes.

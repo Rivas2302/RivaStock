@@ -12,7 +12,7 @@ import { boundedEmbedding, parseTrainingReply, trainingPrompt, type TrainingTurn
 import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type CatalogBotSource, type CatalogBotSkill } from './types.ts';
 
 interface Task { id: string; question: string; history?: AgentHistoryMessage[]; model?: string; media?: Array<{messageId:string;index:number;kind:string}> }
-interface Context { sources: CatalogBotSource[]; products: CatalogBotProduct[]; rules?: string[]; skills?: CatalogBotSkill[]; task_state?: unknown }
+interface Context { sources: CatalogBotSource[]; products: CatalogBotProduct[]; rules?: string[]; skills?: CatalogBotSkill[]; task_state?: unknown; preferences?: Array<{key:string;value:string}> }
 interface ConversationMemoryState { summary: string; batch: AgentHistoryMessage[]; token: string | null }
 function clean(text: string): string { return (typeof text === 'string' ? text : '').replace(/<\|[^<>]{0,80}\|>/g, ' ').slice(0, 1500); }
 
@@ -122,7 +122,7 @@ export async function runOmnichannelLoop(options: {
         const products = context.products.map(p => ({ ...p, name: clean(p.name), category: clean(p.category), description: clean(p.description) }));
         const answer = await timing.measure('generation', () => answerTurn({
           question, retrievalQuestion, sources, products, history, model:selectedModel,
-          memorySummary:memory?.summary, rules:context.rules, skills:context.skills, taskState:context.task_state,
+          memorySummary:memory?.summary, rules:context.rules, skills:context.skills, taskState:context.task_state, preferences:context.preferences,
           generateCodex:options.generateCodex, runInference:infer,
         }));
         if (answer) {

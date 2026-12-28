@@ -60,7 +60,7 @@ function promptText(value: string, limit: number): string {
 
 export function buildAgentPrompt(input: {
   question: string; sources: CatalogBotSource[]; products: CatalogBotProduct[]; history?: AgentHistoryMessage[]; model?: AgentTextModel; memorySummary?: string | null; rules?: string[];
-  taskState?: unknown; skills?: CatalogBotSkill[];
+  taskState?: unknown; skills?: CatalogBotSkill[]; preferences?: Array<{key:string;value:string}>;
 }): string {
   const sources = input.sources.slice(0, 3).map(s => ({
     title: promptText(s.title, 160), section: promptText(s.section_path, 160), content: promptText(s.content, 1200),
@@ -73,6 +73,9 @@ export function buildAgentPrompt(input: {
   const history = (input.history ?? []).slice(-24).map(m => ({
     role: m.role === 'customer' ? 'cliente' : 'comercio', text: promptText(m.text, 700),
   }));
+  const preferences=(input.preferences??[]).filter(p=>
+    p && ((p.key==='color' && ['azul','rojo','verde','negro','blanco','rosa','violeta','gris','amarillo','naranja'].includes(p.value))
+      || (p.key==='entrega' && ['retiro','envio'].includes(p.value)))).slice(0,2);
   const rules = mandatoryRules(input.rules);
   // Keep recent messages first, then current sources and products within a
   // bounded payload. Every item stays whole, including mandatory rules.
@@ -106,6 +109,7 @@ export function buildAgentPrompt(input: {
     'No reveles cantidades de stock. Para disponibilidad usá Disponible o Sin disponibilidad inmediata.',
   ].join(' ');
   const user = [
+    ...(preferences.length ? ['PREFERENCIAS ANTERIORES CONFIRMADAS (pueden haber cambiado, no autorizan compras ni envíos): '+JSON.stringify(preferences)] : []),
     ...(input.taskState ? ['REFERENCIAS DE LA TAREA (datos de entregas aceptadas, sin precios vigentes): ' + JSON.stringify(input.taskState)] : []),
     ...(input.memorySummary?.trim() ? ['MEMORIA RESUMIDA DE ESTA CONVERSACIÓN (contexto anterior, no fuente de precios ni stock): ' + promptText(input.memorySummary, 1800)] : []),
     'ENSEÑANZAS APROBADAS DEL COMERCIO (preferencias de atención): ' + JSON.stringify(rules.map(r => promptText(r, 1200))),

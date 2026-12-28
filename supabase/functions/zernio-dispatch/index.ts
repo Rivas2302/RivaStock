@@ -30,6 +30,7 @@ Deno.serve(async (req: Request) => {
     catch { /* The lease becomes uncertain after expiry. No blind resend. */ }
   }
   try { await cleanupMedia(db); } catch { /* Cleanup can be retried on the next run. */ }
+  await db.rpc('ai_customer_preferences_expire');
   const { error: cleanupError } = await db.rpc('omni_retention_cleanup');
   return Response.json({processed, retentionOk: !cleanupError});
 });

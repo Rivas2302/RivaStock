@@ -95,3 +95,13 @@ Si hay cruces de datos o respuestas obsoletas, pausar Atención unificada y las 
 ## Delegación
 
 `node --test scripts/test-ai-delegation.mjs` y las dos pruebas de `test/delegation.test.ts` del Bridge aprobaron. Se verificaron destinos explícitos, revocación, revisión y cancelación. El proveedor real aún requiere validación en un entorno autorizado.
+
+## Memoria de clientes y controles generales
+
+`node --test scripts/test-ai-customer-preferences.mjs` verifica captura explícita, aislamiento por cliente y negocio, edición, olvido, vencimiento y cancelación antes del despacho. La política está desactivada por defecto. No se probó con un canal externo.
+
+`npm test` aprobó 289 archivos Vitest con 1587 pruebas y 15 pruebas Node. `npm run lint`, `npm run build`, `npm run check:no-secrets`, `npm run perf:check` y el typecheck del Bridge aprobaron en la copia local. Se usaron valores públicos ficticios de Supabase para la compilación.
+
+## Evaluación de Codex app-server
+
+La documentación oficial de [Codex como plataforma](https://developers.openai.com/blog/codex-as-a-platform) describe control de hilos, eventos y aprobaciones. En este entorno, Codex CLI 0.172.0-alpha.2 respondió a `initialize` por stdio con un directorio de configuración vacío. El SDK instalado en el Bridge usa la CLI mediante JSONL. Se conserva el adaptador SDK hasta medir continuidad, latencia y cancelación con el proveedor real en un entorno autorizado. No se consumió cuota de inferencia para esta evaluación.

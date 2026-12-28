@@ -6,7 +6,8 @@ it('keeps the Edge and Bridge tool registries byte-identical', () => {
   const bridge = readFileSync('tools/rivastock-ai-bridge/src/mcp/toolDefinitions.ts', 'utf8').replace(/\r\n/g, '\n');
   const edge = readFileSync('supabase/functions/_shared/aiToolDefinitions.ts', 'utf8').replace(/\r\n/g, '\n');
   expect(edge).toBe(bridge);
-  expect(READ_TOOLS).toHaveLength(14);
+  expect(new Set(READ_TOOLS.map(tool => tool.name)).size).toBe(READ_TOOLS.length);
+  expect(READ_TOOLS.map(tool => tool.name)).toEqual(expect.arrayContaining(['skills_buscar', 'skill_leer', 'agente_consultar']));
   expect(bridge).toContain("name: 'previsualizar_cambio'");
   expect(bridge).toContain('readOnlyHint: true, destructiveHint: false, idempotentHint: true');
 });
