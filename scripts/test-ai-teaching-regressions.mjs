@@ -73,6 +73,7 @@ test('corrections require a reviewed, current, tenant-scoped regression',async()
  await assert.rejects(manage('approve',candidate),/regresiones pendientes/);
  await review(sim.id,'retirar en el local');
  const retry=await q("SELECT ai_teaching_simulation_worker('claim',$1,$2) x",[own,worker]);
+ assert.equal(await q('SELECT count(*)::int x FROM ai_teaching_simulations WHERE owner_uid=$1 AND regression_replay',[own]),2);
  await q("SELECT ai_teaching_simulation_worker('complete',$1,$2,$3,$4) x",
    [own,worker,retry.id,JSON.stringify({candidate:[{answer:'Tiene garantía'}]})]);
  assert.equal((await q("SELECT ai_teaching_regression_manage('get',$1) x",[candidate])).checks[0].status,'passed');

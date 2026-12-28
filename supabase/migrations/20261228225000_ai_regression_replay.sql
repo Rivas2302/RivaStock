@@ -1,6 +1,9 @@
 -- Replay previously reviewed corrections against a proposed policy before it can
 -- become active. Jobs use the existing isolated simulation worker and never dispatch.
 BEGIN;
+ALTER TABLE ai_teaching_simulations ADD COLUMN regression_replay boolean NOT NULL DEFAULT false;
+CREATE INDEX ai_teaching_replay_budget ON ai_teaching_simulations(owner_uid,created_at)
+  WHERE regression_replay;
 CREATE TABLE ai_teaching_regression_batches (
   owner_uid uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   candidate_id uuid NOT NULL,
@@ -117,9 +120,8 @@ BEGIN
     PERFORM pg_advisory_xact_lock(hashtextextended(p_owner::text,885));
     -- Bound the active queue and daily replay cost. Foreground simulations retain priority.
     IF (SELECT count(*) FROM ai_teaching_simulations WHERE owner_uid=p_owner AND status IN ('queued','processing'))<3
-      AND (SELECT count(*) FROM ai_teaching_regression_checks c JOIN ai_teaching_simulations s
-        ON (s.owner_uid,s.id)=(c.owner_uid,c.simulation_id)
-        WHERE c.owner_uid=p_owner AND s.created_at>now()-interval '24 hours')<20 THEN
+      AND (SELECT count(*) FROM ai_teaching_simulations
+        WHERE owner_uid=p_owner AND regression_replay AND created_at>now()-interval '24 hours')<20 THEN
       SELECT c.*,b.base_simulation_id INTO job FROM ai_teaching_regression_checks c
         JOIN ai_teaching_regression_batches b USING(owner_uid,candidate_id)
         JOIN ai_teaching_regressions r ON (r.owner_uid,r.candidate_id,r.simulation_id)=(b.owner_uid,b.candidate_id,b.base_simulation_id)
@@ -128,8 +130,8 @@ BEGIN
         ORDER BY b.created_at,c.prior_candidate_id LIMIT 1 FOR UPDATE OF c SKIP LOCKED;
       IF FOUND THEN
         SELECT * INTO base FROM ai_teaching_simulations WHERE owner_uid=p_owner AND id=job.base_simulation_id;
-        INSERT INTO ai_teaching_simulations(owner_uid,candidate_id,candidate_text,questions,current_rules,candidate_rules,source_versions,model)
-          VALUES(p_owner,job.candidate_id,base.candidate_text,job.questions,base.current_rules,base.candidate_rules,base.source_versions,base.model)
+        INSERT INTO ai_teaching_simulations(owner_uid,candidate_id,candidate_text,questions,current_rules,candidate_rules,source_versions,model,regression_replay)
+          VALUES(p_owner,job.candidate_id,base.candidate_text,job.questions,base.current_rules,base.candidate_rules,base.source_versions,base.model,true)
           RETURNING id INTO new_id;
         UPDATE ai_teaching_regression_checks SET simulation_id=new_id
           WHERE owner_uid=p_owner AND candidate_id=job.candidate_id AND prior_candidate_id=job.prior_candidate_id;
