@@ -1,6 +1,7 @@
 import { DEFAULT_CODEX_SECURITY, type AIJob, type AIJobContext, type AIProviderId, type AIWorkspaceFile, type CodexSecuritySettings } from './types.ts';
 import type { StreamPayload } from './streamReporter.ts';
 import { parsePendingWork, type PendingWork } from './workMonitor.ts';
+import type { CodexUsage } from '../windows/codex-usage.mjs';
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const WORKER_WAIT_TIMEOUT_MS = 65_000;
@@ -16,6 +17,10 @@ export interface AIChatTombstone {
 
 export class BridgeClient {
   constructor(private readonly endpoint: string, private readonly token: string) {}
+
+  async reportCodexUsage(workerId: string, report: CodexUsage): Promise<void> {
+    await this.post('worker_codex_usage', { worker_id: workerId, report });
+  }
 
   async heartbeat(workerId: string, state: 'idle' | 'busy', jobId: string | null = null): Promise<CodexSecuritySettings> {
     const response = await this.post<{ security?: unknown }>('worker_heartbeat', { worker_id: workerId, state, job_id: jobId });

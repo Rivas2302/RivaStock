@@ -20,6 +20,16 @@ export interface AIBridgeStatus {
   device: { id: string; name: string } | null;
   security?: AIBridgeSecurity;
   control?: AIBridgeControlStatus | null;
+  codex_usage?: {
+    checked_at: string;
+    report: {
+      state: 'chatgpt' | 'signed_out' | 'api_key' | 'unavailable';
+      email: string | null;
+      plan: string | null;
+      allowed: boolean | null;
+      windows: Array<{ used_percent: number; window_minutes: number | null; resets_at: number | null }>;
+    };
+  } | null;
 }
 
 export type AIBridgeProfile = 'savings' | 'balanced' | 'performance';

@@ -6,6 +6,7 @@ import { useAuth } from '../AuthContext';
 import { useBusinessWriteAccess } from '../hooks/useBusinessWriteAccess';
 import AIChats from '../components/AIChats';
 import ConnectionBadge from '../components/ai/ConnectionBadge';
+import CodexUsagePanel from '../components/ai/CodexUsagePanel';
 import KnowledgeSources from '../components/ai/KnowledgeSources';
 import { createAIBridgeWindowsInstaller, createAIBridgeWindowsUpdater } from '../lib/aiBridgeInstaller';
 import { CODEX_MODELS, PROVIDERS, modelLabel, providerLabel, reasoningLabel } from '../lib/aiOptions';
@@ -872,6 +873,7 @@ export default function AIHub() {
 
       {view === 'connection' && <section className="space-y-5">
         <header><h3 className="text-xl font-bold">Conexión de tu PC</h3><p className="mt-1 text-sm text-[var(--ink-muted)]">El agente trabaja desde la computadora vinculada a este negocio.</p></header>
+        {bridgeStatus?.device && <CodexUsagePanel status={bridgeStatus}/>}
         <BridgeControlPanel status={bridgeStatus} canWrite={canWriteBusiness} refresh={async () => {
           const status = await getAIBridgeState();
           setBridgeStatus(status);

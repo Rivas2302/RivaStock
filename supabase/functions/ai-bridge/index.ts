@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supa
 import { createSupabaseApiKeyFetch, withSupabaseAdminKeyMode, resolveSupabaseAdminKey, SUPABASE_PUBLISHABLE_KEY } from '../_shared/supabaseAdminKey.ts';
 import { waitForPendingWork, type WorkerWaitListener } from './workerWait.ts';
 import { authorizeWorkerRequest } from '../_shared/aiBridgeWorkerAuth.ts';
+import { parseCodexUsage } from '../_shared/codexUsage.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const { key: SUPABASE_ADMIN_KEY, mode: SUPABASE_ADMIN_KEY_MODE } = resolveSupabaseAdminKey(
@@ -320,7 +321,7 @@ serve(withSupabaseAdminKeyMode(async (req) => {
     || action === 'worker_workspace' || action === 'worker_context'
     || action === 'worker_timing' || action === 'worker_metrics'
     || action === 'worker_update_prepare' || action === 'worker_start' || action === 'worker_bridge_control'
-    || action === 'worker_chat_tombstones' || action === 'worker_chat_tombstones_ack') {
+    || action === 'worker_chat_tombstones' || action === 'worker_chat_tombstones_ack' || action === 'worker_codex_usage') {
     if (!validateWorkerConfiguration()) return jsonResponse({ error: 'El AI Bridge no está configurado en el servidor.' }, 503, origin);
     if (!isUuid(body.worker_id)) return jsonResponse({ error: 'Identificador de worker inválido.' }, 400, origin);
 
@@ -331,6 +332,19 @@ serve(withSupabaseAdminKeyMode(async (req) => {
     const { ownerUid } = await authorizeWorkerRequest(serviceClient, body.worker_id,
       req.headers.get('authorization'), { token: AI_BRIDGE_TOKEN, ownerUid: AI_BRIDGE_OWNER_UID });
     if (!ownerUid) return jsonResponse({ error: 'Conexión del AI Bridge inválida, vencida o desvinculada.' }, 401, origin);
+
+    if (action === 'worker_codex_usage') {
+      const report = parseCodexUsage(body.report);
+      if (!report) return jsonResponse({ error: 'Reporte de Codex inválido.' }, 400, origin);
+      const { data: linked, error: linkError } = await serviceClient.from('ai_bridge_devices')
+        .select('id').eq('id', body.worker_id).eq('user_id', ownerUid).is('revoked_at', null).maybeSingle();
+      if (linkError || !linked) return jsonResponse({ error: 'Computadora desvinculada.' }, 403, origin);
+      const { error } = await serviceClient.from('ai_bridge_codex_usage').upsert({
+        device_id: body.worker_id, owner_id: ownerUid, report, checked_at: new Date().toISOString(),
+      }, { onConflict: 'device_id' });
+      if (error) return safeDbError(error, 400, origin);
+      return jsonResponse({ data: true }, 200, origin);
+    }
 
     if (action === 'worker_bridge_control') {
       const r = body.report as Record<string, unknown> | undefined;
@@ -984,6 +998,8 @@ serve(withSupabaseAdminKeyMode(async (req) => {
     if (device) {
       const lastSeenAt = device.last_seen_at ?? null;
       const online = Boolean(lastSeenAt && Date.now() - Date.parse(lastSeenAt) < 180_000);
+        const { data: codexUsage } = await userClient.from('ai_bridge_codex_usage')
+          .select('report, checked_at').eq('device_id', device.id).maybeSingle();
         const { data: control } = await userClient.from('ai_bridge_control')
           .select('report, reported_at, profile, auto_update, command_pending')
           .eq('device_id', device.id).maybeSingle();
@@ -994,6 +1010,7 @@ serve(withSupabaseAdminKeyMode(async (req) => {
         paired: true,
         legacy: false,
         security,
+        codex_usage: codexUsage ?? null,
           control: control ? { ...control.report, reportedAt: control.reported_at,
             profile: control.profile, autoUpdate: control.auto_update, pending: control.command_pending } : null,
       }, 200, origin);

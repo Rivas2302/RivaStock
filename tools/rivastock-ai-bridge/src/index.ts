@@ -29,6 +29,7 @@ import { PendingWorkMonitor, type PendingWorkKey } from './workMonitor.ts';
 import { DEFAULT_CODEX_SECURITY, loadConfig, type AIJob, type AIProviderId, type AIWorkspaceFile, type CodexSecuritySettings } from './types.ts';
 import { createStreamReporter, type StreamReporter } from './streamReporter.ts';
 import { buildBusinessCardContext } from './workspace.ts';
+import { readCodexUsage } from '../windows/codex-usage.mjs';
 
 const POLL_INTERVAL_MS = 3000;
 const EXECUTION_TIMEOUT_MS = 120_000;
@@ -574,6 +575,20 @@ async function runWithInstanceLock(): Promise<void> {
 
   try {
     await client.start(workerId);
+    let usageChecking = false;
+    const reportUsage = async () => {
+      if (!config.workerId || !config.codexEnabled || usageChecking || stopping) return;
+      usageChecking = true;
+      try {
+        const report = await readCodexUsage({ home: config.codexHome, executable: config.codexExecutable });
+        if (!stopping) await client.reportCodexUsage(workerId, report);
+      } catch { /* Optional telemetry must not interrupt the worker. */ }
+      finally { usageChecking = false; }
+    };
+    void reportUsage();
+    const usageTimer = setInterval(() => void reportUsage(), 10 * 60_000);
+    usageTimer.unref();
+    process.once('exit', () => clearInterval(usageTimer));
     configureModelCache(config.modelsDirectory);
     workMonitor = new PendingWorkMonitor(
       () => client.pendingWork(workerId),
