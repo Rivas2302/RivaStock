@@ -106,7 +106,7 @@ export async function runOmnichannelLoop(options: {
         const products = context.products.map(p => ({ ...p, name: clean(p.name), category: clean(p.category), description: clean(p.description) }));
         const selectedModel = agentTextModel(task.model);
         const codexId = codexModelId(selectedModel);
-        const answer = (retrievalQuestion === question && (sources.length || products.length) ? groundedQuickReply(question, products) : null)
+        const answer = (!codexId && retrievalQuestion === question && (sources.length || products.length) ? groundedQuickReply(question, products) : null)
           ?? await infer(async () => {
             if (codexId) {
               if (!options.generateCodex) throw new Error('El Bridge no tiene Codex habilitado para responder en la bandeja.');
@@ -156,3 +156,4 @@ export async function runOmnichannelLoop(options: {
   await Promise.all(Array.from({ length: 3 }, () => consume()));
   await Promise.allSettled(Array.from(memoryJobs));
 }
+
