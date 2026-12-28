@@ -16,6 +16,8 @@ export const DEFAULT_CODEX_SECURITY: CodexSecuritySettings = {
 };
 
 export interface AIProviderOptions {
+  restricted_agent?: boolean;
+  restricted_tools?: string[];
   model_id?: string;
   reasoning_effort?: CodexReasoningEffort;
   chat_id?: string | null;
@@ -47,6 +49,9 @@ export interface AIProjectContext {
 }
 
 export interface AIJobContext {
+  internal_agent?: { restricted: true; id: string; name: string; goal: string; destination: string;
+    tools: string[]; model: CodexModelId; effort: CodexReasoningEffort; revision: number; rules: string[] } | null;
+  teaching_rules?: string[];
   include_business_context: boolean;
   include_project_context: boolean;
   model_id: CodexModelId | null;

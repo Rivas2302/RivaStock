@@ -12,6 +12,7 @@ import StreamingAssistantMessage from './StreamingAssistantMessage';
 import AIChatToolCalls from './AIChatToolCalls';
 import type { AIChatActionRequest } from '../../lib/aiActions';
 
+const ChatAgentBinding = lazyWithRetry('src/components/ai/ChatAgentBinding.tsx', () => import('./ChatAgentBinding'));
 const AIChatActionProposalCard = lazyWithRetry('src/components/ai/AIChatActionProposalCard.tsx', () => import('./AIChatActionProposalCard'));
 
 type ChatSheet = 'menu' | 'settings' | 'rename' | 'delete' | null;
@@ -321,6 +322,7 @@ export default function MobileAIChatConversation(props: MobileAIChatConversation
       <button type="button" onClick={() => setSheet('menu')} aria-label="Opciones del chat" aria-haspopup="dialog" className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand)]"><MoreHorizontal size={21}/></button>
     </header>
 
+    {props.chat?.provider === 'codex' && props.canWrite && <Suspense fallback={null}><ChatAgentBinding key={props.chat.id} chatId={props.chat.id} disabled={props.hasPendingJob || props.sending}/></Suspense>}
     {props.error && <p role="alert" className="border-b border-[var(--danger-line)] bg-[var(--danger-surface)] px-4 py-2 text-sm text-[var(--danger-ink)]">{props.error}</p>}
     {props.bridgeState === 'offline' && <p role="status" className="border-b border-[var(--line)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink-muted)]"><WifiOff size={15} className="mr-2 inline"/>Tu PC no está conectada. La respuesta empieza cuando se conecte; el mensaje queda en cola.</p>}
 

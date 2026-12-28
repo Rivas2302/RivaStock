@@ -2,7 +2,8 @@ import type { CatalogBotProduct } from './types.ts';
 
 const ignored = new Set(['hola','buenas','buenos','dias','tardes','noches','necesito','quiero','tenes','tienen','tengo','busco','para','precio','precios','cuanto','cuanta','cuestan','cuesta','sale','salen','barato','barata','baratos','baratas','economico','economica','economicos','disponible','disponibles','stock','favor','mostrar','mostrame','sobre','cual','cuales','pueden','podrias','podes','tenemos','producto','productos','alguno','alguna','gracias','consultar','consulta','gustaria','muchas']);
 const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const words = (s: string) => normalize(s).split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !ignored.has(w));
+const words = (s: string) => normalize(s).split(/[^a-z0-9]+/).filter(w =>
+  (w.length >= 4 || /^(?=.*[a-z])(?=.*\d)[a-z0-9]{2,12}$/.test(w)) && !ignored.has(w));
 const sameWord = (a: string, b: string) => a === b || a + 's' === b || a + 'es' === b || b + 's' === a || b + 'es' === a;
 
 export function groundedQuickReply(question: string, products: CatalogBotProduct[]): string | null {

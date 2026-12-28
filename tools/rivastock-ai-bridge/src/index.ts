@@ -1,3 +1,4 @@
+import { buildTeachingContext } from './teachingContext.ts';
 import { randomUUID } from 'node:crypto';
 import { availableParallelism } from 'node:os';
 import { mkdir, open } from 'node:fs/promises';
@@ -209,7 +210,7 @@ async function executeJob(job: AIJob): Promise<void> {
           codex_security: taskSecurity,
         }
         : { model_id: context.provider_model_id, chat_id: null, session_id: null, safe_text_only: true, codex_security: taskSecurity };
-      const result = await provider.execute(buildFacebookCopywritingPrompt(context), controller.signal, '', providerOptions);
+      const result = await provider.execute(buildFacebookCopywritingPrompt(context, buildTeachingContext(jobContext.teaching_rules)), controller.signal, '', providerOptions);
       const output = parseFacebookCopywritingOutput(result.output, context);
       if (controller.signal.aborted) throw new Error('La tarea fue interrumpida antes de completarse.');
       await client.complete(workerId, job.id, JSON.stringify(output));
@@ -262,13 +263,13 @@ async function executeJob(job: AIJob): Promise<void> {
     }
     if (job.task_type !== 'text_generation') throw new Error('Tipo de tarea no permitido.');
 
-    const workspaceFiles = await syncWorkspaceSnapshot();
     const contextStartedAt = performance.now();
     const jobContext = await client.jobContext(workerId, job.id);
+    const workspaceFiles = jobContext.internal_agent ? [] : await syncWorkspaceSnapshot();
     const workerContextMs = Math.round(performance.now() - contextStartedAt);
     const createdAt = Date.parse(job.timings?.created_at ?? job.created_at);
     const claimedAt = Date.parse(job.timings?.claimed_at ?? job.started_at ?? '');
-    const projectFiles = jobContext.include_project_context && taskSecurity.allow_project_root
+    const projectFiles = !jobContext.internal_agent && jobContext.include_project_context && taskSecurity.allow_project_root
       ? await collectProjectContext(config.projectRootDirectory) : [];
     const provider = providerFor(job.provider, config);
     await executeTextGeneration({
@@ -280,7 +281,7 @@ async function executeJob(job: AIJob): Promise<void> {
       projectFiles,
       knowledgeClient,
       workerId,
-      knowledgeEnabled: config.knowledgeEnabled,
+      knowledgeEnabled: !jobContext.internal_agent && config.knowledgeEnabled,
       initialTimings: {
         worker_context_ms: workerContextMs,
         claim_to_context_ready_ms: 0,
@@ -313,7 +314,7 @@ async function executeJob(job: AIJob): Promise<void> {
         });
         process.stdout.write(`[AI Bridge] Chat timing ${JSON.stringify({ ...measurements, claim_to_context_ready_ms: contextReadyElapsedMs ?? 0, claimed_to_saved_ms: responseElapsed })}\n`);
       },
-      memoryClient: knowledgeClient,
+      memoryClient: jobContext.internal_agent ? null : knowledgeClient,
       memoryWorkerId: workerId,
       onMemoryTurn: (entry) => {
         if (!memoryQueue.enqueue(entry)) {
@@ -327,6 +328,8 @@ async function executeJob(job: AIJob): Promise<void> {
         enqueueTiming('context_ready_at', contextReadyElapsedMs);
       },
       providerOptions: {
+        restricted_agent: Boolean(jobContext.internal_agent),
+        restricted_tools: jobContext.internal_agent?.tools,
         model_id: jobContext.model_id ?? 'gpt-6-luna',
         reasoning_effort: jobContext.reasoning_effort ?? 'low',
         chat_id: jobContext.chat_id,
@@ -340,7 +343,7 @@ async function executeJob(job: AIJob): Promise<void> {
             enqueueTiming('first_codex_event_at', firstCodexEventElapsedMs);
           },
         } : {}),
-        ...(jobContext.chat_id && jobContext.business ? {
+        ...(jobContext.chat_id && jobContext.business && !jobContext.internal_agent ? {
           assistant: { business_card: buildBusinessCardContext(jobContext.business) },
         } : {}),
       },

@@ -1,4 +1,5 @@
 import { pipeline } from '@huggingface/transformers';
+import { mandatoryRules, selectContextItems } from './contextBudget.ts';
 import { agentTextModel, type AgentHistoryMessage, type AgentTextModel, type CatalogBotProduct, type CatalogBotSource } from './types.ts';
 import type { CodexModelId } from '../types.ts';
 
@@ -59,6 +60,7 @@ function promptText(value: string, limit: number): string {
 
 export function buildAgentPrompt(input: {
   question: string; sources: CatalogBotSource[]; products: CatalogBotProduct[]; history?: AgentHistoryMessage[]; model?: AgentTextModel; memorySummary?: string | null; rules?: string[];
+  taskState?: unknown;
 }): string {
   const sources = input.sources.slice(0, 3).map(s => ({
     title: promptText(s.title, 160), section: promptText(s.section_path, 160), content: promptText(s.content, 1200),
@@ -71,6 +73,18 @@ export function buildAgentPrompt(input: {
   const history = (input.history ?? []).slice(-24).map(m => ({
     role: m.role === 'customer' ? 'cliente' : 'comercio', text: promptText(m.text, 700),
   }));
+  const rules = mandatoryRules(input.rules);
+  // Keep recent messages first, then current sources and products within a
+  // bounded payload. Every item stays whole, including mandatory rules.
+  const taskBytes = Buffer.byteLength(JSON.stringify(input.taskState ?? null),'utf8');
+  if (taskBytes > 12_000) throw new Error('Las referencias de la tarea exceden el presupuesto.');
+  let remaining = 64_000 - Buffer.byteLength(JSON.stringify(rules), 'utf8') - 12_000 - taskBytes;
+  if (remaining < 8) throw new Error('Las reglas y referencias exceden el presupuesto de contexto.');
+  const recent = selectContextItems([...history].reverse(), remaining - 4);
+  remaining -= recent.bytes;
+  const knowledge = selectContextItems(sources, remaining - 2);
+  remaining -= knowledge.bytes;
+  const stock = selectContextItems(products, remaining);
   const system = [
     'Sos el asistente comercial de una tienda. Respondé en español rioplatense, con claridad y brevedad.',
     'Interpretá la pregunta actual usando el historial reciente y la memoria resumida de esta misma conversación. La memoria puede estar desactualizada, nunca la uses como fuente de precios ni stock.',
@@ -86,11 +100,13 @@ export function buildAgentPrompt(input: {
     'No reveles cantidades de stock. Para disponibilidad usá Disponible o Sin disponibilidad inmediata.',
   ].join(' ');
   const user = [
+    ...(input.taskState ? ['REFERENCIAS DE LA TAREA (datos de entregas aceptadas, sin precios vigentes): ' + JSON.stringify(input.taskState)] : []),
     ...(input.memorySummary?.trim() ? ['MEMORIA RESUMIDA DE ESTA CONVERSACIÓN (contexto anterior, no fuente de precios ni stock): ' + promptText(input.memorySummary, 1800)] : []),
-    'ENSEÑANZAS APROBADAS DEL COMERCIO (preferencias de atención): ' + JSON.stringify((input.rules ?? []).slice(0, 40).map(r => promptText(r, 1200))),
-    'HISTORIAL RECIENTE (datos): ' + JSON.stringify(history),
-    'CONOCIMIENTOS ACTUALES (datos): ' + JSON.stringify(sources),
-    'PRODUCTOS ACTUALES (datos): ' + JSON.stringify(products),
+    'ENSEÑANZAS APROBADAS DEL COMERCIO (preferencias de atención): ' + JSON.stringify(rules.map(r => promptText(r, 1200))),
+    'HISTORIAL RECIENTE (datos): ' + JSON.stringify(recent.selected.reverse()),
+    'CONOCIMIENTOS ACTUALES (datos): ' + JSON.stringify(knowledge.selected),
+    'PRODUCTOS ACTUALES (datos): ' + JSON.stringify(stock.selected),
+    'DATOS OMITIDOS POR PRESUPUESTO: ' + JSON.stringify({ historial: recent.omitted, fuentes: knowledge.omitted, productos: stock.omitted }),
     'PREGUNTA ACTUAL: ' + promptText(input.question, 1500),
   ].join('\n\n');
   if (input.model && codexModelId(input.model)) return system + '\n\n' + user;

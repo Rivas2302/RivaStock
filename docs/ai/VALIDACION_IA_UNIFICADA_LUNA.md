@@ -1,0 +1,81 @@
+# IA unificada · Validación local
+
+## Alcance
+
+La referencia remota verificada el 28 de diciembre de 2026 es `9642728167cfaec08c5e5de7cf86a21d39dd6b6f`. El trabajo está en una copia aislada. No se accedió a la carpeta Windows original, al prototipo `64177b7`, a staging ni a producción. Los resultados SQL usan PostgreSQL WASM con datos sintéticos. Las pruebas del proveedor usan dobles.
+
+## Controles de la revisión candidata
+
+| Comando | Resultado |
+| --- | --- |
+| `npm run lint` | 0, TypeScript correcto |
+| `npm test` | 289 archivos Vitest, 1.587 pruebas aprobadas; 10 pruebas SQL aisladas aprobadas |
+| `npm run build` | 0, compilación correcta |
+| `npm run check:no-secrets` | 0 |
+| `npm run perf:check` | 0, presupuestos de 33 rutas |
+| `npm --prefix tools/rivastock-ai-bridge run typecheck` | 0 |
+| Pruebas del Bridge sin sockets | 248 aprobadas y 2 omitidas. Se excluyeron además cuatro casos mediante el filtro indicado abajo |
+| `git -c core.whitespace=cr-at-eol diff --check` | 0 |
+
+La suite completa del Bridge excedió el tiempo disponible de 180 segundos. El entorno rechaza sockets locales y los casos afectados pueden quedar esperando. La ejecución acotada usó `node --import tsx --test --test-skip-pattern='the real MCP stdio server|a bad local nonce|only same-turn successful|a cancelled turn never' test/*.test.ts test/*.test.mjs` desde `tools/rivastock-ai-bridge`. No se modificaron las pruebas para omitirlas. El empaquetado fue local y no constituye una actualización firmada. Deno, Docker, Supabase CLI y Windows no estuvieron disponibles. Las pruebas de navegador de extremo a extremo y el proveedor real siguen pendientes.
+
+## Comparación de tiempos
+
+El microbenchmark sintético de selección de contexto está en `docs/ai/benchmark-contexto-local.json`. Los valores son tiempos por muestra y no incluyen modelo, base remota ni despacho.
+
+| Concurrencia configurada | Muestras | Mediana | p95 |
+| --- | --- | --- | --- |
+| 1 | 20 | 0,015 ms | 0,049 ms |
+| 5 | 100 | 0,011 ms | 0,023 ms |
+| 10 | 200 | 0,010 ms | 0,014 ms |
+| 25 | 500 | 0,009 ms | 0,012 ms |
+
+No hay comparación de latencia integral con la base. Estos valores no demuestran rendimiento del proveedor ni carga simultánea real.
+
+## Decisiones y cobertura
+
+| Etapa | Evidencia local | Pendiente |
+| --- | --- | --- |
+| U0 | Base GitHub contrastada, lectura de instrucciones y capacidades | Prototipo Windows y recorridos integrados |
+| U1 | Permisos por versión, importación repetida, aislamiento y revocación en SQL | Skills, actualización completa e instalación desde cero en Supabase |
+| U2 | Chat, borrador, edición, restauración y cola de simulación aislada | Luna real, varias propuestas por mensaje y prueba humana |
+| U3 | Referencias de entregas aceptadas, búsqueda y presupuesto de bytes | Resumen por posición, memoria con olvido, tokens y selección completa de Skills |
+| U4 | Valoraciones persistentes y agrupación por tema | Regresión automática vinculada y agrupación semántica |
+| U5 | Tiempos por etapa y microbenchmark | Comparación integral con base, carga y recuperación de cola |
+| U6 | Perfiles internos de lectura, control por llamada y pausa | Creación conversacional, escritura confirmada y delegación |
+| U7 | PDF, Word, imágenes, texto, dictado, borradores editables y automatizaciones con reloj controlado | Audio, video, generación de texto, prueba visual del lienzo y ejecución programada real |
+| U8 | Controles generales en verde dentro del alcance indicado | Matriz completa de 100 escenarios, Windows, Deno, staging y modelo real |
+
+Se conserva el SDK existente mientras no haya una comparación autorizada con App Server en el equipo del propietario. La documentación de [Codex como plataforma](https://developers.openai.com/blog/codex-as-a-platform) describe ambas opciones. La elección no demuestra equivalencia de rendimiento.
+
+## Matriz de aceptación
+
+Los grupos siguen la sección 5 del plan. Las pruebas unitarias y SQL cubren partes de estos recorridos. La aceptación integral continúa pendiente.
+
+| Grupo | Evidencia local | Falta comprobar |
+| --- | --- | --- |
+| Enseñanza y versiones | `test-ai-source-grants`, `test-ai-legacy-import`, `test-ai-simulations` | Vencimiento y dos editores concurrentes en Supabase |
+| Memoria y referencias | `conversationMemory.migration.test`, `context.test`, `unified-contracts.test` | Ediciones, olvido, reinicio y recuperación en otra PC |
+| Catálogo y variantes | Pruebas SQL de búsqueda y contratos de presupuesto y modelo | Variantes reales, fotos faltantes y precio cambiado antes del envío |
+| Conocimientos y búsqueda | Pruebas de permisos y recuperación | Selección semántica y métricas de falsos positivos |
+| Privacidad y permisos | Pruebas SQL de dos negocios, lectura y revocación | Recorrido completo con roles en staging y almacenamiento privado |
+| Agentes y acciones | `test-ai-internal-agents` | Pedidos, precios vencidos, confirmación y delegación |
+| Cola y recuperación | Pruebas de Bridge, reservas y cancelación | Caída durante despacho y recuperación con proveedor real |
+| Medios y marketing | `teachingAttachment.test` y `test-ai-marketing-drafts` | Audio, video y validación visual del PNG en navegador |
+| Automatizaciones | `test-ai-automations` con reloj controlado | Ejecución programada real con pg_cron |
+
+## Uso previsto de la interfaz local
+
+En IA → Conocimientos → Enseñar, escribí o dictá la instrucción y revisá la propuesta. Desde Probar se compara con un catálogo ficticio antes de aprobar. En Lo aprendido se eligen los destinos autorizados y se puede revisar la importación de preguntas anteriores. Desde una sugerencia de la bandeja se puede valorar o corregir el ejemplo.
+
+Para S20, la prueba usa productos ficticios y un presupuesto de $30.000. Al pedir más, la selección excluye los identificadores ya mostrados. Una respuesta del modelo real requiere verificar los productos que efectivamente menciona. Para una política compartida, asigná una versión aprobada a Atención y Ventas desde Lo aprendido.
+
+En Agentes internos se configura un perfil de lectura y se activa para vincularlo a un chat interno. En Automatizaciones internas se guarda un borrador, se consulta la vista previa y se activa solo si el programador y los módulos están disponibles. Pausar detiene nuevos informes. En Marketing se puede elegir un producto, editar el texto, guardar y reabrir un borrador privado.
+
+## Publicación posterior y reversión
+
+No se ejecutó ninguna operación remota. Antes de promover se debe verificar la punta de main, resolver diferencias con otros cambios, ensayar instalación y actualización en una base descartable y verificar la matriz completa. Confirmar respaldo de base y Storage según AGENTS.md y comprobar su recuperación en un entorno aislado.
+
+El Bridge de este árbol declara 2.4.3. La versión instalada en Windows sigue sin verificar. Con autorización expresa, preparar un paquete firmado, verificar compatibilidad del protocolo y desplegar esquema y funciones compatibles antes de habilitar un negocio piloto bajo revisión humana. Activar respuestas o automatizaciones requiere una decisión independiente.
+
+Si hay cruces de datos o respuestas obsoletas, pausar Atención unificada y las automatizaciones afectadas. Reconciliar envíos inciertos antes de reintentar. Volver solo a una versión compatible que respete revocaciones. Conservar revisiones y auditoría y evitar restaurar una base sobre ventas nuevas.

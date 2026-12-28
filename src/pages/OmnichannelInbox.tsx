@@ -1,3 +1,4 @@
+import SuggestionFeedback from '../components/omnichannel/SuggestionFeedback';
 import ForwardDialog from '../components/omnichannel/ForwardDialog';
 import MessageMenu from '../components/omnichannel/MessageMenu';
 import MessageAudio from '../components/omnichannel/MessageAudio';
@@ -579,7 +580,16 @@ export default function OmnichannelInbox() {
               <span>{p.name}{p.price != null ? ` · $ ${p.price.toLocaleString('es-AR')}` : ''}</span>
             </div>)}
             {suggestion.sources?.documents?.map((d,i) => <p key={i} className="text-xs omni-muted">Fuente · {d.title}</p>)}
+            <details className="my-2 text-xs omni-muted">
+              <summary>¿Por qué respondió así?</summary>
+              <p>Fuentes usadas al preparar esta sugerencia.</p>
+              {suggestion.sources?.documents?.map((d,i) => <p key={i}>{d.title} · {d.section_path}
+                {d.version_id ? ` · Versión ${d.version_id}` : ''}</p>)}
+              {suggestion.sources?.teaching_versions?.map(t => <p key={t.version_id}>Enseñanza · Versión {t.version_id}</p>)}
+              {!suggestion.sources?.documents?.length && !suggestion.sources?.teaching_versions?.length && <p>Sin fuentes registradas.</p>}
+            </details>
             {canWrite && <button className={btn} onClick={() => { setDraft(suggestion.answer || ''); requestKey.current = null; }}>Usar borrador</button>}
+            {canWrite && <SuggestionFeedback key={suggestion.id} suggestionId={suggestion.id}/>}
           </div>}
           {suggestion && ['pending','processing'].includes(suggestion.status) && <p className="my-3 text-sm omni-muted">Sugerencia pendiente del AI Bridge.</p>}
           {suggestion?.status === 'failed' && suggestion.version === current?.version && <p role="status" className="my-3 text-sm omni-muted">La IA no pudo preparar una respuesta con la información disponible. Podés responder manualmente o esperar un mensaje nuevo.</p>}

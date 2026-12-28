@@ -29,6 +29,7 @@ import StreamingAssistantMessage from './ai/StreamingAssistantMessage';
 import AIChatToolCalls from './ai/AIChatToolCalls';
 import type { AIChatActionRequest } from '../lib/aiActions';
 
+const ChatAgentBinding = lazyWithRetry('src/components/ai/ChatAgentBinding.tsx', () => import('./ai/ChatAgentBinding'));
 const MobileAIChatList = lazyWithRetry('src/components/ai/MobileAIChatList.tsx', () => import('./ai/MobileAIChatList'));
 const MobileAIChatConversation = lazyWithRetry('src/components/ai/MobileAIChatConversation.tsx', () => import('./ai/MobileAIChatConversation'));
 const AIChatActionProposalCard = lazyWithRetry('src/components/ai/AIChatActionProposalCard.tsx', () => import('./ai/AIChatActionProposalCard'));
@@ -553,6 +554,8 @@ export default function AIChats({
             <span className="rounded-xl bg-[var(--brand-soft)] p-2 text-[var(--brand)]"><MessageSquare size={18}/></span>
             <div className="min-w-0"><h3 className="truncate font-bold">{currentChat?.title ?? 'Nuevo chat'}</h3><p className="mt-0.5 text-xs text-[var(--ink-muted)]">{currentChat ? `${providerLabel(currentChat.provider)} · Historial en este negocio; sesión en tu PC` : 'Mensajes guardados en este negocio; sesión del proveedor en tu PC.'}</p></div>
           </header>
+
+          {currentChat?.provider === 'codex' && canWriteBusiness && <Suspense fallback={null}><ChatAgentBinding key={currentChat.id} chatId={currentChat.id} disabled={hasPendingJob || sending}/></Suspense>}
 
           {messages.length >= 100 && <p role="note" className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Este chat es muy largo: para mejores respuestas y menor consumo, empezá un chat nuevo.</p>}
 

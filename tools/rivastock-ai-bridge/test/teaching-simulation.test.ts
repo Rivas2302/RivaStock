@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { runTeachingSimulation, selectSimulationProducts } from '../src/omnichannel/simulation.ts';
+
+test('synthetic catalog keeps budget and excludes previously shown items on more', () => {
+  const first=selectSimulationProducts('Busco auriculares hasta $30.000',[],[]);
+  assert.deepEqual(first.map(p=>p.id),['aur-1','aur-2','aur-3']);
+  assert.deepEqual(selectSimulationProducts('¿Tenés más opciones?',['Busco auriculares hasta $30.000'],['aur-1','aur-2']).map(p=>p.id),['aur-3']);
+  assert.deepEqual(selectSimulationProducts('Ahora parlantes',['Busco auriculares hasta $30.000'],[]).map(p=>p.id),['par-1']);
+});
+
+test('comparison uses independent histories and the same model and effort', async () => {
+  const prompts:string[]=[];
+  const result=await runTeachingSimulation({id:'test',questions:['Busco auriculares hasta $30.000','¿Tenés más opciones?'],
+    current_rules:['Regla anterior'],candidate_rules:['Regla nueva'],model:'codex-luna'},async request=>{
+    assert.equal(request.model,'gpt-6-luna'); assert.equal(request.effort,'xhigh');
+    prompts.push(request.prompt);
+    return prompts.length%2===1?'Auricular S20 Rosa':'Auricular S20 Azul';
+  });
+  assert.equal(prompts.length,4);
+  assert.match(prompts[0],/Regla anterior/); assert.doesNotMatch(prompts[0],/Regla nueva/);
+  assert.match(prompts[2],/Regla nueva/); assert.doesNotMatch(prompts[2],/Regla anterior/);
+  assert.doesNotMatch(prompts[2],/Auricular S20 Rosa.*HISTORIAL RECIENTE/);
+  assert.deepEqual(result.current[0].shown_ids,['aur-1']);
+  assert.deepEqual(result.candidate[1].selected_ids,['aur-2','aur-3']);
+});
+
+test('simulation fails closed without the configured provider', async () => {
+  await assert.rejects(runTeachingSimulation({id:'test',questions:['Busco auriculares'],current_rules:[],candidate_rules:[],model:'codex-luna'}),/Codex/);
+});
+
+test('a cancelled simulation never invokes the provider',async()=>{
+  let called=false;
+  await assert.rejects(runTeachingSimulation({id:'test',questions:['Busco auriculares'],current_rules:[],
+    candidate_rules:[],model:'codex-luna'},async()=>{called=true;return 'Respuesta';},undefined,async()=>false),/cancelada/);
+  assert.equal(called,false);
+});

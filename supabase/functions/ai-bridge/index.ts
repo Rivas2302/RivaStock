@@ -455,14 +455,38 @@ serve(withSupabaseAdminKeyMode(async (req) => {
     if (action === 'worker_context') {
       if (!isUuid(body.job_id)) return jsonResponse({ error: 'Identificador de tarea inválido.' }, 400, origin);
       const { data: job, error: jobError } = await serviceClient.from('ai_jobs')
-        .select('include_business_context, include_project_context, model_id, reasoning_effort, chat_id, provider')
+        .select('include_business_context, include_project_context, model_id, reasoning_effort, chat_id, provider, task_type')
         .eq('id', body.job_id).eq('user_id', ownerUid)
         .eq('worker_id', body.worker_id).eq('status', 'processing').maybeSingle();
       if (jobError) return safeDbError(jobError, 400, origin);
       if (!job) return jsonResponse({ error: 'La tarea no está reservada por este worker.' }, 409, origin);
 
-      let providerSessionId: string | null = null;
+      let internalAgent = null;
       if (job.chat_id) {
+        const { data, error } = await serviceClient.rpc('ai_agent_job_guard', {
+          p_action:'context', p_owner:ownerUid, p_worker:body.worker_id, p_job:body.job_id,
+        });
+        if (error) return jsonResponse({ error:'El agente está pausado o cambió.' },409,origin);
+        internalAgent = data?.restricted === true ? data : null;
+        if (internalAgent && body.internal_agent_protocol !== 1)
+          return jsonResponse({ error:'Este agente requiere un Bridge compatible.' },409,origin);
+      }
+      const destination = internalAgent ? null : job.task_type === 'fb_copywriting' ? 'marketing'
+        : job.task_type === 'text_generation' && job.chat_id ? 'interno' : null;
+      let teachingRules: string[] = [];
+      if (destination) {
+        const { data, error } = await serviceClient.rpc('ai_teaching_rules', {
+          p_owner: ownerUid, p_destination: destination,
+        });
+        if (error) return safeDbError(error, 400, origin);
+        if (!Array.isArray(data) || !data.every((rule: unknown) => typeof rule === 'string')) {
+          return jsonResponse({ error: 'No se pudieron verificar las enseñanzas.' }, 409, origin);
+        }
+        teachingRules = data;
+      }
+
+      let providerSessionId: string | null = null;
+      if (job.chat_id && !internalAgent) {
         const { data: chat, error: chatError } = await serviceClient.from('ai_chats')
           .select('provider_session_id')
           .eq('id', job.chat_id).eq('user_id', ownerUid).maybeSingle();
@@ -472,7 +496,7 @@ serve(withSupabaseAdminKeyMode(async (req) => {
 
       let business = null;
       let businessCardMs = 0;
-      if (job.chat_id) {
+      if (job.chat_id && !internalAgent) {
         const businessCardStarted = performance.now();
         const { data: businessCard, error: businessError } = await serviceClient.rpc('ai_business_card', {
           p_owner: ownerUid,
@@ -484,7 +508,7 @@ serve(withSupabaseAdminKeyMode(async (req) => {
 
       let products: Array<Record<string, unknown>> = [];
       let totalProducts = 0;
-      if (job.include_business_context && job.provider !== 'codex') {
+      if (!internalAgent && job.include_business_context && job.provider !== 'codex') {
         const { data, count, error } = await serviceClient.from('products')
           .select('name, category, description, purchase_price, sale_price, stock, min_stock', { count: 'exact' })
           .eq('user_id', ownerUid)
@@ -498,14 +522,16 @@ serve(withSupabaseAdminKeyMode(async (req) => {
       return jsonResponse({
         include_business_context: job.include_business_context,
         include_project_context: job.include_project_context,
-        model_id: job.model_id ?? 'gpt-6-luna',
-        reasoning_effort: job.reasoning_effort ?? 'low',
+        model_id: internalAgent?.model ?? job.model_id ?? 'gpt-6-luna',
+        reasoning_effort: internalAgent?.effort ?? job.reasoning_effort ?? 'low',
         chat_id: job.chat_id,
-        provider_session_id: providerSessionId,
+        provider_session_id: internalAgent ? null : providerSessionId,
+        internal_agent: internalAgent,
         business_card_ms: businessCardMs,
         business,
         products,
         total_products: totalProducts,
+        teaching_rules: teachingRules,
       }, 200, origin);
     }
 
@@ -589,6 +615,14 @@ serve(withSupabaseAdminKeyMode(async (req) => {
         if (body.action_request_ids !== undefined
           && (!Array.isArray(body.action_request_ids) || body.action_request_ids.length > 10 || !body.action_request_ids.every(isUuid))) {
           return jsonResponse({ error: 'Referencias de propuestas inválidas.' }, 400, origin);
+        }
+        {
+          const { data, error } = await serviceClient.rpc('ai_agent_job_guard', {
+            p_action:'complete', p_owner:ownerUid, p_worker:body.worker_id, p_job:body.job_id,
+          });
+          if (error) return jsonResponse({ error:'La configuración del agente cambió antes de guardar.' },409,origin);
+          if (data?.restricted && (body.session_id || (Array.isArray(body.action_request_ids) && body.action_request_ids.length)))
+            return jsonResponse({ error:'El agente no puede guardar sesiones ni propuestas de escritura.' },403,origin);
         }
         rpcAction = 'complete';
         jobId = body.job_id;

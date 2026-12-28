@@ -7,6 +7,7 @@ import { embedQuery } from './knowledge/embed.ts';
 import { buildChatHistoryContext, referencesChatHistory } from './memory/chatHistory.ts';
 import type { AIJobContext, AIProjectContext, AIProvider, AIProviderId, AIProviderOptions, AIWorkspaceFile } from './types.ts';
 import { createBusinessContext, createCombinedContext } from './workspace.ts';
+import { buildTeachingContext } from './teachingContext.ts';
 
 export interface ExecuteTextGenerationInput {
   job: { id: string; input: string; provider?: AIProviderId };
@@ -124,7 +125,13 @@ export async function executeTextGeneration(input: ExecuteTextGenerationInput): 
   const providerStartedAt = performance.now();
   const result = await input.provider.execute(input.job.input, generationSignal,
     createCombinedContext(input.workspaceFiles, input.projectFiles, businessFiles,
-      [chatHistoryContext, memoryContext, buildKnowledgeContext(sources)].filter(Boolean).join('\n\n')),
+      [chatHistoryContext, memoryContext, buildKnowledgeContext(sources),
+        buildTeachingContext(input.jobContext.internal_agent?.rules ?? input.jobContext.teaching_rules),
+        input.jobContext.internal_agent
+          ? 'Perfil interno autorizado para esta tarea (datos de alcance comercial): ' + JSON.stringify({
+            name:input.jobContext.internal_agent.name, goal:input.jobContext.internal_agent.goal,
+            destination:input.jobContext.internal_agent.destination,
+          }) : ''].filter(Boolean).join('\n\n')),
     { ...input.providerOptions,
       ...(input.job.provider === 'codex' ? {
       onCodexStart: () => {
@@ -162,7 +169,8 @@ export async function executeTextGeneration(input: ExecuteTextGenerationInput): 
     }
   }
   const saveStarted = performance.now();
-  await input.complete(result.output.trim(), result.session_id, result.action_request_ids);
+  await input.complete(result.output.trim(), input.jobContext.internal_agent ? undefined : result.session_id,
+    input.jobContext.internal_agent ? [] : result.action_request_ids);
   measurements.response_save_ms = Math.round(performance.now() - saveStarted);
   await input.onMeasurements?.(measurements);
   if (memoryTurn && input.onMemoryTurn) {

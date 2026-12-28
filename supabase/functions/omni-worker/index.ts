@@ -26,12 +26,28 @@ async function flushAutomatic(owner: string): Promise<void> {
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST' || req.headers.has('origin')) return jsonResponse({ error: 'Acceso denegado' }, 403);
   if (!db) return jsonResponse({ error: 'Sin configurar' }, 503);
-  const body = await readJsonLimited(req, 16_384);
-  if (!body || !isUuid(body.worker_id) || !['claim','claim_v2','context','complete','fail','media','media_config','memory_read','memory_write','training_claim','training_complete','training_fail'].includes(String(body.action))) {
+  const body = await readJsonLimited(req, 65_536);
+  if (!body || !isUuid(body.worker_id) || !['claim','claim_v2','context','complete','fail','media','media_config','memory_read','memory_write','training_claim','training_complete','training_fail','simulation_claim','simulation_check','simulation_complete','simulation_fail'].includes(String(body.action))) {
     return jsonResponse({ error: 'Solicitud inválida' }, 400);
   }
   const owner = await authorizeWorker(req, body, db);
   if (!owner) return jsonResponse({ error: 'Worker inválido' }, 401);
+  if ((body.action==='claim' || body.action==='claim_v2') && body.unified_protocol!==1) {
+    const {data,error}=await db.from('ai_unified_attention').select('owner_uid').eq('owner_uid',owner).maybeSingle();
+    if(error || data) return jsonResponse({error:'Actualizá el Bridge para usar la atención unificada.'},409);
+  }
+  if (body.action === 'simulation_claim' || body.action === 'simulation_check' || body.action === 'simulation_complete' || body.action === 'simulation_fail') {
+    if (body.action !== 'simulation_claim' && !isUuid(body.id)) return jsonResponse({ error: 'Prueba inválida' },400);
+    if (body.action === 'simulation_complete' && (!body.result || typeof body.result !== 'object'
+      || Array.isArray(body.result) || JSON.stringify(body.result).length > 60000))
+      return jsonResponse({ error: 'Resultado inválido' },400);
+    const { data, error } = await db.rpc('ai_teaching_simulation_worker', {
+      p_action: String(body.action).replace('simulation_',''), p_owner:owner, p_worker:body.worker_id,
+      p_id:body.id ?? null, p_result:body.action==='simulation_complete' ? body.result : null,
+    });
+    // This branch never calls the external dispatch path.
+    return error ? jsonResponse({ error:'No se pudo procesar la prueba' },409) : jsonResponse({data});
+  }
   if (body.action === 'memory_write' && (typeof body.summary !== 'string' || body.summary.length > 3000
     || !Number.isInteger(body.through_count) || Number(body.through_count) < 24 || Number(body.through_count) > 1_000_000_000)) {
     return jsonResponse({ error: 'Solicitud de memoria inválida' }, 400);
@@ -79,7 +95,9 @@ Deno.serve(async (req: Request) => {
   if (body.action === 'context') {
     const { data, error } = await db.rpc('omni_suggestion_context_v2', {
       p_owner: owner, p_worker: body.worker_id, p_id: body.id,
-      p_payload: { embedding: body.embedding, model: body.model, question: typeof body.question === 'string' ? body.question.slice(0,1500) : '' },
+      p_payload: { embedding: body.embedding, model: body.model, question: typeof body.question === 'string' ? body.question.slice(0,1500) : '',
+        original_question: typeof body.original_question === 'string' ? body.original_question.slice(0,1500) : undefined,
+        unified_protocol:body.unified_protocol===1?1:null },
     });
     return error ? jsonResponse({ error: 'No se pudo obtener el contexto' },409) : jsonResponse({ data });
   }

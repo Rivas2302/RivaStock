@@ -169,5 +169,32 @@ let task=(await q("select omni_suggestion_worker('claim',$1,$2) r",[owner,worker
 assert.equal(task.model,'qwen-1.7b');
 assert(task.history.length>0 && task.history.length<=12);
 
+// The unified search excludes only products actually delivered, including
+// when a generation selected more products than the answer displayed.
+const unified=await readFile(new URL('../../../supabase/migrations/20261228210000_ai_document_source_grants.sql',import.meta.url),'utf8');
+for(const [begin,end] of [
+  ['CREATE FUNCTION public.ai_omni_task_state(', 'END $$;'],
+  ['CREATE OR REPLACE FUNCTION public.ai_omni_stock_page(', 'END $function$;'],
+]) {
+  const from=unified.indexOf(begin),to=unified.indexOf(end,from);
+  assert(from>=0 && to>from);
+  await db.exec(unified.slice(from,to+end.length));
+}
+const unifiedChat='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const selected=['dddddddd-dddd-4ddd-8ddd-dddddddddd01','dddddddd-dddd-4ddd-8ddd-dddddddddd02'];
+await q("insert into omni_conversations values ($1,$2,'99999999-9999-4999-8999-999999999999','customer4','suggest',1,now())",[unifiedChat,owner]);
+for(let i=0;i<selected.length;i++) await q(
+  "insert into products(id,user_id,name,category,stock,catalog_only,sale_price) values($1,$2,$3,'Audio',1,false,20000)",
+  [selected[i],owner,'Auricular Prueba '+i]);
+await db.exec('ALTER TABLE omni_suggestions DISABLE TRIGGER USER');
+const sid=(await q("insert into omni_suggestions(owner_uid,conversation_id,version,status,sources) values($1,$2,1,'ready',$3::jsonb) returning id",
+  [owner,unifiedChat,JSON.stringify({stockQuery:'Busco auriculares prueba hasta $30.000',products:selected.map((id,i)=>({id,name:'Auricular Prueba '+i}))})]))[0].id;
+await db.exec('ALTER TABLE omni_suggestions ENABLE TRIGGER USER');
+await q("insert into omni_outbox(owner_uid,conversation_id,request_key,body,status,auto_suggestion_id,auto_product_id) values($1,$2,$3,'Auricular Prueba 0','accepted',$3,$4)",
+  [owner,unifiedChat,sid,selected[0]]);
+const next=(await q('select ai_omni_stock_page($1,$2,$3) r',[owner,'¿Tenés más auriculares prueba?',unifiedChat]))[0].r;
+assert(next.products.some(p=>p.id===selected[1]));
+assert(!next.products.some(p=>p.id===selected[0]));
+
 } finally { await db.close(); }
 }, 60_000);

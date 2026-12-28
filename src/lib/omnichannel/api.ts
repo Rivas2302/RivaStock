@@ -14,7 +14,9 @@ export interface Message {
 }
 export interface Suggestion {
   id: string; version: number; status: string; answer: string | null;
-  sources: { documents: Array<{ title: string; section_path: string }>; products: Array<{ name: string; price: number | null; imageUrl?: string | null }> };
+  sources: { documents: Array<{ title: string; section_path: string; document_id?: string; version_id?: string }>;
+    products: Array<{ name: string; price: number | null; imageUrl?: string | null }>;
+    teaching_versions?: Array<{ teaching_id: string; version_id: string }> };
 }
 export interface Connection { id: string; channel: Channel; label: string; status: string }
 export interface Outbox { id: string; auto_suggestion_id?: string | null; status: string; body: string; available_at: string; error_code: string | null }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { BookOpen, Plus, Save, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { rpc } from '../../lib/omnichannel/api';
-import AgentTrainingChat from './AgentTrainingChat';
+import { Link } from 'react-router-dom';
 
 type FAQ = { question: string; answer: string };
 type TextModel = 'qwen-0.6b' | 'qwen-1.7b' | 'codex-luna' | 'codex-sol' | 'codex-astra';
@@ -56,7 +56,7 @@ export default function AgentTrainingPanel() {
       <div><h3 id="agent-training-title" className="font-semibold">Entrenar la IA de la bandeja</h3>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">Definí cómo saluda, qué hace si no sabe y cómo responde las preguntas frecuentes.</p></div>
     </div>
-    <AgentTrainingChat />
+    <Link to="/ia/conocimientos/ensenar" className="inline-flex rounded-lg border border-[var(--line)] px-3 py-2 text-sm font-semibold">Abrir Enseñar en Conocimientos</Link>
     <fieldset disabled={!loaded || busy} className="space-y-4">
       <label className="block space-y-1 text-sm">
         <span className="font-semibold">Modelo de respuestas</span>

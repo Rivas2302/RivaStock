@@ -118,6 +118,10 @@ serve(withSupabaseAdminKeyMode(async (req) => {
   if (jobError || !job || !job.chat_id || job.provider !== 'codex') {
     return response({ ok: false, error: 'La tarea ya no está disponible para consultar datos.' }, 409, origin);
   }
+  const { data: agent, error: agentError } = await serviceClient.rpc('ai_agent_job_guard', {
+    p_action:'tool', p_owner:ownerUid, p_worker:body.worker_id, p_job:job.id, p_tool:body.tool,
+  });
+  if (agentError) return response({ ok:false, error:'El agente no tiene permiso para esta herramienta.' },403,origin);
 
   const fullArgs = body.args as Record<string, unknown>;
   const isInternalProposal = body.tool === 'proponer_desde_preview';
@@ -176,7 +180,7 @@ serve(withSupabaseAdminKeyMode(async (req) => {
     const { data, error } = isPreview
       ? await serviceClient.rpc('ai_action_preview', { p_owner: ownerUid, p_action_key: args.accion, p_params: args.parametros })
       : tool?.name === 'conocimiento_buscar'
-        ? await serviceClient.rpc('ai_tool_knowledge_search', {
+        ? await serviceClient.rpc(agent?.restricted ? 'ai_agent_knowledge_search' : 'ai_tool_knowledge_search', {
           p_owner: ownerUid, p_worker: body.worker_id, p_job_id: job.id, p_args: fullArgs,
         })
         : await serviceClient.rpc(`ai_tool_${tool!.name}`, { p_owner: ownerUid, p_args: fullArgs });

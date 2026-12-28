@@ -42,6 +42,14 @@ beforeAll(async () => {
     // Knowledge, AI memory, and suspension guards have dedicated PGlite fixtures.
     if (file.includes('_knowledge_') || file.includes('_ai_memory_')
       || file === '20261228190000_omni_chat_training.sql'
+      // Audience grants and feedback depend on Knowledge and have dedicated PostgreSQL fixtures.
+      || file === '20261228210000_ai_document_source_grants.sql'
+      || file === '20261228211000_ai_suggestion_feedback.sql'
+      || file === '20261228212000_ai_legacy_import.sql'
+      || file === '20261228213000_ai_teaching_simulations.sql'
+      || file === '20261228214000_ai_internal_agents.sql'
+      || file === '20261228215000_ai_internal_automations.sql'
+      || file === '20261228216000_ai_marketing_drafts.sql'
       || file === '20261112211000_i53_confirmed_actions_and_timings.sql'
       || file === '20261112222454_i53_stage4_relevance_and_errors.sql'
       || file === '20261103225950_platform_suspension_write_guards.sql'

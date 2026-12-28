@@ -1,0 +1,31 @@
+# Continuidad de IA unificada
+
+## 2026-12-28 · U0 a U8 · revisión local parcial
+
+Base remota comprobada al inicio y al cierre `9642728167cfaec08c5e5de7cf86a21d39dd6b6f`. Copia aislada `/workspace/scratch/32b574fe2d4f/RivaStock`, rama `work/ia-unificada-luna-20261228`. El commit provisional `fe458da` registra el diagnóstico inicial. El plan adjunto se conserva en `docs/ai/PLAN_EJECUCION_IA_UNIFICADA_LUNA.md`. La carpeta Windows original y el prototipo `64177b7` no están montados. No se modificó el repositorio remoto ni se desplegó o activó nada.
+
+| Entrega | Estado | Trabajo y pendientes |
+| --- | --- | --- |
+| U0 | Parcial | Base remota y trabajo existente revisados, árbol aislado y línea de pruebas. Falta comparación directa con el prototipo y recorrido completo con dos negocios en un entorno integrado. |
+| U1 | Parcial | Versiones, permisos por destino, revocación, importación idempotente de FAQ y activación optativa por negocio. Falta migración integral de Skills y todos los tipos de enseñanza. |
+| U2 | Parcial | Chat de enseñanza, borradores persistentes, edición, restauración y simulación aislada con el mismo servicio de respuesta. Falta validación con Luna real y propuestas múltiples por mensaje. |
+| U3 | Parcial | Referencias a productos entregados, presupuesto de contexto en bytes y selección de fuentes autorizadas. Faltan resumen por posición, memoria entre visitas con olvido y selección completa de Skills. |
+| U4 | Parcial | Valoraciones, agrupación por tema, pausa y silencio reversible. Faltan agrupación semántica y regresiones automáticas vinculadas a cada corrección. |
+| U5 | Parcial | Medición de etapas y microbenchmark de selección local. Falta comparación de carga completa con la base y proveedor, recuperación integrada y medición de transferencia. |
+| U6 | Parcial | Perfiles internos con herramientas de lectura autorizadas y vínculo a chats. Faltan creación conversacional, acciones de escritura con confirmación y delegación. |
+| U7 | Parcial | Extracción local de documentos e imágenes, dictado del navegador, borradores privados de marketing y automatizaciones internas. Faltan audio y video, texto comercial generado y prueba real del programador. |
+| U8 | Parcial | Lint, compilación, controles generales, pruebas SQL aisladas y contratos del Bridge. Faltan los 100 escenarios mínimos completos, pruebas de Windows, Deno, staging y modelo real. |
+
+## Cambios propios
+
+Se reutilizan Conocimientos, el chat de enseñanza, la bandeja y las herramientas internas. Las migraciones aditivas `20261228210000` a `20261228216000` agregan permisos por versión, referencias, valoración, importación, simulación, agentes internos, automatizaciones y borradores de marketing. La entrada anterior de Atención se conserva para negocios sin activación explícita. Los borradores de enseñanza se guardan por propietario y contexto con control de revisión. El Bridge declara 2.4.3 y el paquete local de desarrollo carece de firma de actualización.
+
+Las pruebas SQL usan PostgreSQL WASM y datos ficticios. La simulación no despacha mensajes. El microbenchmark mide selección de contexto, sin red ni modelo. La validación completa y las limitaciones están en `docs/ai/VALIDACION_IA_UNIFICADA_LUNA.md` y `docs/ai/benchmark-contexto-local.json`.
+
+## Límites y reversión
+
+El plan autoriza desarrollo local y pruebas aisladas. No se accedió a staging, producción ni al Bridge del propietario. Antes de promover hacen falta pruebas de instalación y actualización completas, respaldo verificado de base y Storage según AGENTS.md y comprobación del Bridge real. Ante filtraciones o respuestas obsoletas, pausar Atención unificada y automatizaciones afectadas, reconciliar entregas ambiguas y volver solo a una versión compatible que respete las revocaciones. Conservar revisiones y auditoría. Nunca restaurar una base encima de ventas nuevas.
+
+## Próxima tarea exacta
+
+Completar en el árbol aislado el registro de Skills con permisos y el estado de conversación por posición, incluyendo olvido y pruebas de reinicio. Después vincular correcciones a regresiones ejecutables, implementar propuestas de pedidos con confirmación y delegación restringida, y completar medios y automatizaciones. Repetir la matriz de 100 escenarios y los controles generales. Para la validación integrada se requiere acceso autorizado a un entorno descartable con Luna y al Bridge Windows de prueba.
