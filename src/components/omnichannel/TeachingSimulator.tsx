@@ -7,7 +7,8 @@ type TestTurn = { question:string; answer:string; selected_ids:string[]; shown_i
 type Simulation = { id:string; status:string; model:string; error_code:string|null;
   source_versions:Array<{teaching_id:string;version_id:string}>; candidate_id:string|null;
   result:{fixture:string;current:TestTurn[];candidate:TestTurn[]}|null };
-type Regression = { simulation_id:string; expected:string; valid:boolean };
+type Regression = { simulation_id:string; expected:string; valid:boolean; batch_ready:boolean;
+  checks:Array<{prior_candidate_id:string;simulation_id:string|null;status:string}> };
 const example='Busco auriculares hasta $30.000\n¿Tenés más opciones?';
 const button='rounded-lg border border-[var(--line)] px-3 py-2 text-sm font-semibold disabled:opacity-50';
 
@@ -20,8 +21,11 @@ export default function TeachingSimulator() {
   const [simulation,setSimulation]=useState<Simulation|null>(null);
   const [expected,setExpected]=useState('');
   const [reviewed,setReviewed]=useState(false);
+  const [regression,setRegression]=useState<Regression|null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
+  const simulationPending=simulation?.id!==id || ['queued','processing'].includes(simulation?.status??'');
+  const checksPending=regression?.checks?.some(c=>['queued','processing'].includes(c.status))??false;
   useEffect(()=>{
     void rpc<Turn[]>('omni_training_manage',{p_action:'list'}).then(setTurns)
       .catch(()=>setError('No se pudieron cargar las propuestas.'));
@@ -33,25 +37,28 @@ export default function TeachingSimulator() {
       .then(s=>{if(live){setSimulation(s);setError('');}})
       .catch(()=>{if(live)setError('No se pudo consultar la prueba. Revisá la conexión.');});
     refresh();
-    const timer=window.setInterval(refresh,5000);
-    return ()=>{live=false;window.clearInterval(timer);};
-  },[id]);
+    const timer=simulationPending?window.setInterval(refresh,5000):null;
+    return ()=>{live=false;if(timer!==null)window.clearInterval(timer);};
+  },[id,simulationPending]);
   useEffect(()=>{
     const candidateId=simulation?.candidate_id;
-    if (!candidateId || simulation?.status!=='completed') {setReviewed(false); return;}
-    let live=true;
-    void rpc<Regression|null>('ai_teaching_regression_manage',{p_action:'get',p_candidate:candidateId})
-      .then(r=>{if(live){setReviewed(!!r?.valid && r.simulation_id===simulation?.id);if(r?.valid)setExpected(r.expected);}})
+    if (!candidateId || simulation?.status!=='completed') {setReviewed(false);setRegression(null); return;}
+    let live=true,initialized=false;
+    const refresh=()=>void rpc<Regression|null>('ai_teaching_regression_manage',{p_action:'get',p_candidate:candidateId})
+      .then(r=>{if(live){setRegression(r);setReviewed(!!r?.valid && !!r.batch_ready && r.simulation_id===simulation?.id);
+        if(!initialized && r?.valid && r.simulation_id===simulation?.id)setExpected(r.expected);initialized=true;}})
       .catch(()=>{if(live)setError('No se pudo consultar la revisión de la prueba.');});
-    return ()=>{live=false;};
-  },[simulation?.id,simulation?.candidate_id,simulation?.status]);
+    refresh();const timer=checksPending?window.setInterval(refresh,5000):null;
+    return ()=>{live=false;if(timer!==null)window.clearInterval(timer);};
+  },[simulation?.id,simulation?.candidate_id,simulation?.status,checksPending]);
   async function review() {
     if(!simulation?.candidate_id || !expected.trim())return;
     setBusy(true);setError('');
     try {
       await rpc('ai_teaching_regression_manage',{p_action:'review',p_candidate:simulation.candidate_id,
         p_simulation:simulation.id,p_expected:expected.trim()});
-      setReviewed(true);
+      const r=await rpc<Regression|null>('ai_teaching_regression_manage',{p_action:'get',p_candidate:simulation.candidate_id});
+      setRegression(r);setReviewed(!!r?.valid && !!r.batch_ready);
     } catch(e) {setError(e instanceof Error?e.message:'No se pudo guardar la revisión.');}
     finally {setBusy(false);}
   }
@@ -103,7 +110,7 @@ export default function TeachingSimulator() {
       {simulation.result && <details className="text-sm"><summary>Versiones vigentes usadas</summary>
         {simulation.source_versions.map(v=><p key={v.version_id}>{v.version_id}</p>)}
       </details>}
-      {simulation.status==='completed' && simulation.candidate_id && <div className="space-y-2 rounded-lg border border-[var(--line)] p-3">
+      {simulation.status==='completed' && simulation.candidate_id && !regression?.checks?.some(c=>c.simulation_id===simulation.id) && <div className="space-y-2 rounded-lg border border-[var(--line)] p-3">
         <h3 className="font-semibold">Revisar la corrección</h3>
         <p className="text-sm">Después de comparar ambas respuestas, indicá una frase que deba aparecer con el cambio. La prueba y sus versiones quedarán vinculadas a la propuesta.</p>
         <label className="block space-y-1 text-sm">Frase esperada en la respuesta
@@ -113,6 +120,16 @@ export default function TeachingSimulator() {
         <button className={button} disabled={busy || expected.trim().length<2 || reviewed} onClick={()=>void review()}>
           {reviewed?'Revisión guardada':'Confirmé la respuesta y la expectativa'}
         </button>
+        {reviewed && !!regression?.checks.length && <div className="space-y-2 text-sm">
+          <p>Las correcciones anteriores se vuelven a probar antes de aprobar. Las pruebas pendientes o fallidas bloquean la aprobación.</p>
+          {regression.checks.map(c=><p key={c.prior_candidate_id}>
+            {c.simulation_id ? <Link className="text-[var(--brand)]" to={'/ia/conocimientos/probar?prueba='+encodeURIComponent(c.simulation_id)}>
+              Ver prueba relacionada · {c.status}
+            </Link> : 'Prueba relacionada en espera'}
+          </p>)}
+          {regression.checks.some(c=>['failed','cancelled'].includes(c.status)) &&
+            <button className={button} disabled={busy} onClick={()=>void review()}>Repetir pruebas relacionadas</button>}
+        </div>}
       </div>}
       {simulation.result && <Link className="text-sm text-[var(--brand)]" to="/ia/conocimientos/ensenar">Volver a Enseñar</Link>}
     </div>}

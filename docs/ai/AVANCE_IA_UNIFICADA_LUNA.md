@@ -1,65 +1,37 @@
 # Continuidad de IA unificada
 
-## 2026-12-28 · U0 a U8 · revisión local parcial
+## 2026-12-28 · U0–U8 · desarrollo local y rama independiente
 
-Base remota comprobada al inicio y al cierre `9642728167cfaec08c5e5de7cf86a21d39dd6b6f`. Copia aislada `/workspace/scratch/32b574fe2d4f/RivaStock`, rama `work/ia-unificada-luna-20261228`. El commit provisional `fe458da` registra el diagnóstico inicial. El plan adjunto se conserva en `docs/ai/PLAN_EJECUCION_IA_UNIFICADA_LUNA.md`. La carpeta Windows original y el prototipo `64177b7` no están montados. No se modificó el repositorio remoto ni se desplegó o activó nada.
+Base remota verificada `9642728167cfaec08c5e5de7cf86a21d39dd6b6f`. Copia de trabajo `/workspace/scratch/32b574fe2d4f/RivaStock`. Rama `feat/ia-unificada-luna` en GitHub. El usuario autorizó subir esta rama y prohibió fusionar con main o desplegar. No se realizaron despliegues ni activaciones.
 
-| Entrega | Estado | Trabajo y pendientes |
+El árbol exacto del commit local `61988a0` se guardó en GitHub como `ab81bdf0708ecfd40ee25bab966af2950b508e29`, árbol `25b26dac3ed21d4c44d6c727726107355f89984a`. La identidad del commit remoto cambia por sus metadatos. Los siguientes árboles se verificaron antes de actualizar la referencia sin fuerza. La carpeta original Windows y el prototipo citado por el plan no están montados.
+
+| Entrega | Implementación y verificación local | Pendiente |
 | --- | --- | --- |
-| U0 | Parcial | Base remota y trabajo existente revisados, árbol aislado y línea de pruebas. Falta comparación directa con el prototipo y recorrido completo con dos negocios en un entorno integrado. |
-| U1 | Parcial | Versiones, permisos por destino, revocación, importación idempotente de FAQ y activación optativa por negocio. Skills por versión y destino con selección por frase o vector; falta migración integral de Skills heredadas y todos los tipos de enseñanza. |
-| U2 | Parcial | Chat de enseñanza, borradores persistentes, edición, restauración y simulación aislada con el mismo servicio de respuesta. Falta validación con Luna real y propuestas múltiples por mensaje. |
-| U3 | Parcial | Referencias a productos entregados, presupuesto en bytes y compactación por posición con invalidación de ediciones, llegadas tardías y revocaciones. Falta memoria entre visitas con olvido y presupuesto por tokens. |
-| U4 | Parcial | Valoraciones, agrupación por tema, pausa y silencio reversible. Faltan agrupación semántica y regresiones automáticas vinculadas a cada corrección. |
-| U5 | Parcial | Medición de etapas y microbenchmark de selección local. Falta comparación de carga completa con la base y proveedor, recuperación integrada y medición de transferencia. |
-| U6 | Parcial | Perfiles internos con herramientas de lectura autorizadas y vínculo a chats. Faltan creación conversacional, acciones de escritura con confirmación y delegación. |
-| U7 | Parcial | Extracción local de documentos e imágenes, dictado del navegador, borradores privados de marketing y automatizaciones internas. Faltan audio y video, texto comercial generado y prueba real del programador. |
-| U8 | Parcial | Lint, compilación, controles generales, pruebas SQL aisladas y contratos del Bridge. Faltan los 100 escenarios mínimos completos, pruebas de Windows, Deno, staging y modelo real. |
+| U0 | Base remota y copia aislada identificadas. Pruebas generales y corrección de expectativas de registro MCP. | Comparación directa con el prototipo y recorrido integrado con dos negocios. |
+| U1 | Registro de versiones, permisos por destino y versión, revocación, importación de FAQ y activación optativa. Pruebas SQL aisladas. | Ensayo de instalación y actualización completas con todo el esquema y migración de Skills heredadas. |
+| U2 | Chat de enseñanza, borradores, edición, restauración, simulación comparada y revisión de correcciones. | Validación con Luna real y separación de múltiples propuestas de un mismo mensaje. |
+| U3 | Contexto por posición, compactación, invalidación, presupuesto en bytes, referencias y preferencias entre visitas con identidad confirmada y olvido. Skills versionadas y selección por permisos. | Evaluación semántica con modelo real y medición por tokens. |
+| U4 | Valoraciones, agrupación por similitud con índice temporal, silencio por grupo y revisión de una regresión vinculada a cada corrección. | Reejecución ante cambios independientes de Skills o generador. Las correcciones de políticas ya bloquean la aprobación si fallan las pruebas relacionadas. |
+| U5 | Medición por etapa, prioridad de inferencia y pruebas sintéticas con 1, 5, 10 y 25 conversaciones. Se conserva el adaptador SDK. | Comparación integral con base y proveedor reales, cuotas, transferencia y recuperación del despacho en staging. |
+| U6 | Perfiles internos, creación guiada por conversación, permisos de lectura, acciones comerciales confirmadas y delegación de texto con alcance acotado. Pruebas SQL y del Bridge. | Recorridos completos de los seis perfiles y confirmación con modelo real. |
+| U7 | Entrada de texto y dictado, extracción de documentos e imágenes, cola privada de audio y video, borradores de marketing y automatizaciones internas. | Validar formatos, modelos locales, imagen final y programador real en entorno autorizado. |
+| U8 | Controles generales, contratos del Bridge, pruebas SQL y 110 casos de contratos deterministas en la batería seleccionada. | Matriz completa del plan con resultados integrados, staging, Deno, Windows, interfaz multidispositivo y modelo real. |
 
-## Cambios propios
+## Componentes y límites
 
-Se reutilizan Conocimientos, el chat de enseñanza, la bandeja y las herramientas internas. Las migraciones aditivas `20261228210000` a `20261228218000` agregan permisos por versión, referencias, valoración, importación, simulación, agentes internos, automatizaciones y borradores de marketing. La entrada anterior de Atención se conserva para negocios sin activación explícita. Los borradores de enseñanza se guardan por propietario y contexto con control de revisión. El Bridge declara 2.4.5 y el paquete local de desarrollo carece de firma de actualización.
+Las migraciones aditivas propias llegan hasta `20261228225000_ai_regression_replay.sql`. Las pruebas SQL usan PostgreSQL WASM y datos sintéticos, con fixtures separados por capacidad. No demuestran por sí solas instalación completa sobre Supabase. El Bridge declara 2.4.10. El paquete local de desarrollo carece de firma de actualización y no se instaló en la PC del propietario.
 
-Las pruebas SQL usan PostgreSQL WASM y datos ficticios. La simulación no despacha mensajes. El microbenchmark mide selección de contexto, sin red ni modelo. La validación completa y las limitaciones están en `docs/ai/VALIDACION_IA_UNIFICADA_LUNA.md` y `docs/ai/benchmark-contexto-local.json`.
+La agrupación usa vectores cuando están disponibles y coincidencia de huella como alternativa. La evidencia temporal vence a los 30 días y se limpia en el despachador. Las correcciones requieren una prueba completada, una expectativa y revisión explícita. Si cambian la propuesta, las reglas, las Skills o el modelo, la revisión deja de ser válida. Las correcciones de políticas repiten automáticamente las pruebas de otras correcciones aprobadas antes de activar la propuesta. Hay un máximo de tres simulaciones activas y 20 repeticiones por negocio en 24 horas. Una prueba pendiente o fallida impide aprobar. Los cambios de Skill o generador por separado todavía carecen de esa revisión previa.
 
-## Límites y reversión
+## Pruebas y continuidad
 
-El usuario autorizó guardar la rama independiente en GitHub. No se accedió a staging, producción ni al Bridge del propietario. Antes de promover hacen falta pruebas de instalación y actualización completas, respaldo verificado de base y Storage según AGENTS.md y comprobación del Bridge real. Ante filtraciones o respuestas obsoletas, pausar Atención unificada y automatizaciones afectadas, reconciliar entregas ambiguas y volver solo a una versión compatible que respete las revocaciones. Conservar revisiones y auditoría. Nunca restaurar una base encima de ventas nuevas.
+Ver `docs/ai/VALIDACION_IA_UNIFICADA_LUNA.md`, `docs/ai/benchmark-contexto-local.json` y `docs/ai/benchmark-cola-local.json`. Las pruebas de sockets MCP y la inferencia real requieren un entorno que los permita. No se utilizaron credenciales ni canales reales.
 
-## Próxima tarea exacta
+La siguiente tarea independiente es extender la revisión previa a cambios de Skill y generador. Comprobar con datos sintéticos que una regresión crítica conserva la versión válida. Después completar las verificaciones de instalación y los recorridos integrados cuando exista un entorno descartable autorizado.
 
-Extender la memoria por posición con preferencias entre visitas, olvido y pruebas de reinicio. Después vincular correcciones a regresiones ejecutables, implementar propuestas de pedidos con confirmación y delegación restringida, y completar medios y automatizaciones. Repetir la matriz de 100 escenarios y los controles generales. Para la validación integrada se requiere acceso autorizado a un entorno descartable con Luna y al Bridge Windows de prueba.
+## Publicación posterior y reversión
 
-## Continuidad de la rama
+Cualquier despliegue requiere autorización nueva. Verificar la punta de main y los cambios concurrentes, ensayar las migraciones y el Bridge firmado en un entorno aislado, y respaldar base y Storage con verificación según AGENTS.md antes de modificar una base persistente. Preparar esquema y funciones compatibles antes de activar un piloto por negocio.
 
-La creación de la rama conservó el árbol Git exacto `25b26dac3ed21d4c44d6c727726107355f89984a` del commit local `61988a0`. GitHub generó `ab81bdf` con el mismo árbol y base main verificada. La compactación se prueba con 100 mensajes sintéticos, ediciones, llegadas tardías, revocación y escrituras obsoletas. El modelo real y el despliegue siguen pendientes.
-
-Las Skills usan versiones publicadas e indexadas, permisos existentes y lectura paginada para agentes internos. La selección combina frases completas y similitud vectorial. Las simulaciones fijan una copia de las versiones aplicables. Falta comparar calidad semántica con modelos reales. La compactación se guardó en la rama en el commit remoto `20dc981`.
-
-## Avance posterior · acciones comerciales
-
-La rama remota independiente es `feat/ia-unificada-luna`. Los identificadores anteriores corresponden al diagnóstico histórico. El árbol de `61988a0` quedó recuperable en GitHub con el mismo hash de árbol. El Bridge de esta revisión declara 2.4.6.
-
-Se agregaron propuestas de presupuesto y pedido con permisos por agente, vista previa y confirmación del propietario. La confirmación vuelve a verificar revisión, cliente, precios y disponibilidad bajo bloqueo. No reserva stock, cobra ni envía mensajes. La prueba SQL aislada cubre cambios de precio, confirmación repetida, pausa y aislamiento. Lint aprobado. Falta validación integrada con datos y modelo reales.
-
-## Delegación restringida
-
-La delegación permite consultar hasta cuatro perfiles activos autorizados por el propietario. Cada turno admite hasta tres consultas. El agente delegado recibe una pregunta concreta, su objetivo y las enseñanzas compartidas con el agente principal. Ejecuta una respuesta de texto sin herramientas, archivos, red ni delegaciones adicionales. Antes de devolverla se comprueban otra vez los permisos y la revisión. La configuración pausa el perfil principal.
-
-Las pruebas locales de SQL y del canal cubren acceso entre negocios, cambios, pausa y cancelación. La ejecución con un modelo real y la instalación Windows siguen pendientes. El Bridge declara 2.4.7.
-
-## Memoria entre visitas · revisión actual
-
-Se implementó memoria optativa de preferencias explícitas de color y entrega. Solo usa clientes vinculados mediante confirmación del CRM. Conserva procedencia, vence a los 90 días y permite editar, olvidar, bloquear y volver a habilitar el aprendizaje. Las preferencias se excluyen al vencer. La limpieza se programa si existe pg_cron y también se intenta desde el despachador. Cambios de vínculo o de origen invalidan derivados y se revalida la memoria antes del envío automático. La memoria privada del propietario queda separada.
-
-La prueba SQL local cubre dos conversaciones vinculadas, cliente ajeno, edición, olvido, caducidad y envío cancelado. El Bridge declara 2.4.8. El reconocimiento automático admite únicamente expresiones explícitas de un conjunto acotado. La identificación entre canales requiere vinculación humana al cliente correcto. No se comprobó el recorrido con un proveedor real.
-
-## Validación general local
-
-La última pasada de `npm test` aprobó 289 archivos Vitest, 1587 pruebas y 15 pruebas Node. También aprobaron lint, compilación, control de secretos, presupuesto de 33 rutas y typecheck del Bridge. La primera pasada encontró una prueba que fijaba la cantidad de herramientas en 14. Se reemplazó por comprobaciones de unicidad, presencia y paridad entre Edge y Bridge. Las pruebas SQL y de Bridge usan datos sintéticos. La matriz integral del plan y las pruebas reales siguen pendientes.
-
-## Enseñanza con audio y video
-
-Se agregó una cola privada y temporal para audio y video de hasta 16 MB. El Bridge usa los decodificadores y modelos locales existentes. La interfaz muestra el límite de 30 segundos de audio y tres fotogramas de video, permite cancelar y revisar el texto antes de enviarlo al entrenamiento. La carga exige propietario autenticado. El worker valida la reserva y solo descarga desde el origen privado configurado. La limpieza usa la API de Storage desde el despachador y después de procesar. Si ambos permanecen apagados, la limpieza de archivos pendientes espera a su próxima ejecución.
-
-La prueba SQL cubre carga, propiedad, cancelación, reserva y limpieza. Dos pruebas del Bridge verifican límites y origen de descarga. La transcripción y los modelos de visión no se comprobaron con archivos reales en este entorno. El Bridge declara 2.4.9.
+Ante un cruce de datos, acción indebida o respuesta obsoleta, pausar el flujo afectado y reconciliar las entregas ambiguas. Volver a una versión compatible que mantenga las revocaciones. Conservar revisiones y auditoría. Nunca restaurar una base encima de ventas nuevas.

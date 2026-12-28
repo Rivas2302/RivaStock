@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../lib/omnichannel/api';
+import { agentAreas } from '../../lib/agentSetup';
+import AgentSetupChat from './AgentSetupChat';
 
 export type AgentProfile = { id:string; name:string; goal:string; destination:string; tools:string[];
   model:string; effort:string; status:'draft'|'active'|'paused'|'archived'; revision:number; action_keys?:string[] };
@@ -7,7 +9,7 @@ type Capability={name:string;description:string;module:string|null;risk:string};
 type Registry={profiles:AgentProfile[];capabilities:Capability[]};
 type Delegation={caller_id:string;target_id:string};
 const blank={name:'',goal:'',destination:'ventas',tools:[] as string[],model:'gpt-6-luna',effort:'xhigh'};
-const destinations=[['ventas','Ventas'],['marketing','Marketing'],['stock','Stock'],['administracion','Administración'],['interno','Asistente interno']];
+const destinations=agentAreas;
 const statuses={draft:'Borrador',active:'Activo',paused:'Pausado',archived:'Archivado'};
 const button='rounded-lg border border-[var(--line)] px-3 py-2 text-sm font-semibold disabled:opacity-50';
 const field='block w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2 text-sm';
@@ -66,6 +68,10 @@ export default function InternalAgents() {
   return <section className="space-y-4">
     <h2 className="text-lg font-bold">Agentes internos</h2>
     <p className="text-sm text-[var(--ink-muted)]">Configurá agentes de lectura para chats internos. Cada perfil usa solo las herramientas que autorices.</p>
+    {!editing && <AgentSetupChat onPrepare={data=>{
+      if((form.name || form.goal || form.tools.length) && !window.confirm('¿Reemplazar el formulario actual con este borrador?'))return false;
+      setForm({...blank,...data});return true;
+    }}/>}
     <div className="space-y-3 rounded-xl border border-[var(--line)] p-4">
       <h3 className="font-semibold">{editing?'Editar agente':'Crear agente en borrador'}</h3>
       <label className="text-sm">Nombre<input className={field} value={form.name} maxLength={80} onChange={e=>setForm({...form,name:e.target.value})}/></label>

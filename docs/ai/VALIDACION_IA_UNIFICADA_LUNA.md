@@ -4,7 +4,7 @@
 
 La referencia remota verificada el 28 de diciembre de 2026 es `9642728167cfaec08c5e5de7cf86a21d39dd6b6f`. El trabajo está en una copia aislada. No se accedió a la carpeta Windows original, al prototipo `64177b7`, a staging ni a producción. Los resultados SQL usan PostgreSQL WASM con datos sintéticos. Las pruebas del proveedor usan dobles.
 
-## Controles de la revisión candidata
+## Controles históricos de revisiones anteriores
 
 | Comando | Resultado |
 | --- | --- |
@@ -72,7 +72,7 @@ Para S20, la prueba usa productos ficticios y un presupuesto de $30.000. Al pedi
 
 En Agentes internos se configura un perfil de lectura y se activa para vincularlo a un chat interno. En Automatizaciones internas se guarda un borrador, se consulta la vista previa y se activa solo si el programador y los módulos están disponibles. Pausar detiene nuevos informes. En Marketing se puede elegir un producto, editar el texto, guardar y reabrir un borrador privado.
 
-## Publicación posterior y reversión
+## Publicación posterior y reversión · nota histórica
 
 No se ejecutó ninguna operación remota. Antes de promover se debe verificar la punta de main, resolver diferencias con otros cambios, ensayar instalación y actualización en una base descartable y verificar la matriz completa. Confirmar respaldo de base y Storage según AGENTS.md y comprobar su recuperación en un entorno aislado.
 
@@ -111,3 +111,23 @@ La documentación oficial de [Codex como plataforma](https://developers.openai.c
 `node --test scripts/test-ai-teaching-media.mjs` y las dos pruebas de `test/teaching-media.test.ts` aprobaron. La lectura real requiere Bridge compatible, modelos locales y decodificador instalados. La transcripción es parcial y debe revisarse. Falta probar audio y video reales en Windows y la limpieza con Storage en staging.
 
 La suite del Bridge pasó con 256 pruebas y una omitida adicional, más cuatro pruebas excluidas por la restricción de sockets locales del entorno y la prueba de inferencia real excluida. Se corrigieron dos expectativas obsoletas del registro MCP. La nueva prueba de medios se ejecutó por separado.
+
+## Revisión local posterior · 28 de diciembre
+
+Se verificó `npm test` con 289 archivos Vitest, 1.587 pruebas y 18 pruebas Node aprobadas. La interfaz guiada de agentes agregó dos archivos y cuatro pruebas aprobadas en ejecución dirigida. La pasada general de la revisión final se registra al cierre de esta sección.
+
+También aprobaron lint, compilación, control de secretos, presupuesto de 33 rutas y typecheck del Bridge. Los valores públicos de Supabase usados para compilar fueron ficticios. Las pruebas de regresión y agrupación ejecutaron SQL real sobre PGlite con datos sintéticos.
+
+La suite completa del Bridge encontró cuatro casos MCP que no pueden abrir sockets Unix por `EPERM` y quedó esperando. El diagnóstico se detuvo a los 20 segundos. La ejecución independiente del resto aprobó 308 pruebas, con una prueba de inferencia real omitida por configuración. Se excluyeron explícitamente los cuatro casos afectados para esa ejecución parcial. El diagnóstico conserva las fallas originales.
+
+La batería `test/unified-contracts.test.ts` y `test/unified-validation.test.ts` reúne 106 contratos deterministas, y `test/teaching-simulation.test.ts` agrega cuatro. No equivale a los 100 recorridos integrados de la sección 5 del plan. Los casos de SQL, interfaz y proveedor real se deben reconciliar en una matriz integrada.
+
+`node --import tsx test/benchmark-queue.ts` mide la cola con 1, 5, 10 y 25 conversaciones, cuatro turnos por conversación, un trabajo lento y un reintento por carga. El resultado se conserva en `docs/ai/benchmark-cola-local.json`. El proveedor tarda 8 ms simulados y no hay red. No permite inferir la latencia de Luna ni de Supabase.
+
+La rama de GitHub se verificó mediante lectura de su referencia y comparación de árboles. `main` permaneció en `9642728167cfaec08c5e5de7cf86a21d39dd6b6f` al verificar. No se fusionó ni desplegó.
+
+La comparación completa antes y después, pruebas con el modelo real, Deno, instalación Windows, staging y ensayos de actualización siguen pendientes.
+
+## Repetición previa de correcciones
+
+La migración 20261228225000 prepara pruebas relacionadas con las correcciones aprobadas. El worker reutiliza el simulador aislado con la propuesta candidata y verifica la expectativa previa antes de permitir su aprobación. La prueba SQL cubre espera, fallo, repetición, aprobación, cambios de versión y aislamiento. La salida del modelo en ese test es sintética. La revisión previa de cambios independientes de Skills y generador continúa pendiente.
