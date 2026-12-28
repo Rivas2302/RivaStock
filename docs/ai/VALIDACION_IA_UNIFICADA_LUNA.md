@@ -146,4 +146,22 @@ La migración 20261228227000 conserva los cambios como propuestas aisladas. El d
 
 ## Intento de navegador
 
-Se intentaron 21 recorridos Playwright para escritorio y pantallas móviles. El navegador no inició porque el lanzador Chromium no tiene el ejecutable instalado. Ninguna aserción de interfaz llegó a ejecutarse. El registro local está en /tmp/riva-playwright-ai.log. Queda pendiente repetirlos en un entorno con navegador instalado.
+Se intentaron 21 recorridos Playwright para escritorio y pantallas móviles. El lanzador `/usr/bin/chromium` termina en `/opt/codex/browsers/chromium/chromium`, que no existe en este entorno. Ninguna aserción de interfaz llegó a ejecutarse. Queda pendiente repetirlos en un entorno con navegador instalado.
+
+## Retoma posterior · validación de importes por producto
+
+El defecto reproducible era que la función reunía los precios visibles de todos los productos en un conjunto sin relación producto/importe. Así podía aceptar `Auricular S20 Rosa $25.900` aunque el Rosa costara $21.900 y el Azul $25.900.
+
+La nueva prueba dirigida, `node --import tsx --test test/omnichannel.test.ts test/unified-contracts.test.ts` desde `tools/rivastock-ai-bridge`, aprobó 63/63 pruebas. Incluye importe intercambiado entre Rosa y Azul, precio sin producto, producto distinto, dos variantes ambiguas, precio oculto, formato decimal argentino y formato con separador de miles/decimal. Una llamada de `answerTurn` confirma que se descarta la respuesta generada con importes cruzados. Son pruebas funcionales locales del Bridge con generador simulado, no una conversación E2E con Luna.
+
+El usuario reporta 119 pruebas dirigidas aprobadas por Astra en Windows y las cuatro pruebas MCP incluidas. No se cuenta ese total como resultado ejecutado por este entorno ni como 100 recorridos integrales de producto. La versión local del Bridge que incluye la corrección es 2.4.14, sin firma ni instalación verificada en Windows.
+
+No se aplicaron migraciones en Supabase. El proyecto accesible `RivaStock_Staging_AI` está vacío en las tablas principales consultadas, tiene historial al 2026-11-22 y carece de una rama de desarrollo. Esta rama requiere 59 migraciones posteriores. La brecha incluye migraciones antiguas que programan tareas hacia el proyecto de producción, por lo cual no se deben aplicar en bloque al staging para intentar probar la rama. No se obtuvo un Postgres/Supabase aislado que parta del esquema actual y bloquee toda conexión saliente.
+
+La repetición general en esta sesión aprobó 291 archivos Vitest y 1.591 pruebas, además de 20 pruebas Node. También pasaron lint, compilación, control de secretos, presupuesto de 33 rutas y typecheck del Bridge 2.4.14. La ejecución Bridge sin `mcp.test.ts` ni `mcp-codex.integration.test.ts` aprobó 313 pruebas y omitió una prueba específica de Windows. El intento de suite Bridge completa quedó esperando al iniciar las pruebas MCP con sockets locales y se interrumpió sin marcar esos casos como aprobados.
+
+La integración directa de `CodexLocalProvider` con el MCP real en stdio se intentó con `RIVASTOCK_RUN_CODEX_MCP_INTEGRATION=1`, una herramienta que respondía con fixture y el modelo `gpt-6-luna`. El proveedor terminó con `Codex no pudo generar texto`; el adaptador oculta el error interno y no permite atribuirlo a credenciales, modelo o conectividad. Se cuenta como intento fallido, no como prueba real aprobada. Astra reporta 119 pruebas dirigidas aprobadas en Windows, incluidas cuatro MCP, pero este entorno no recibió sus artefactos de ejecución.
+
+El cambio de `hasSupportedPrices` agregó pruebas locales para asignar importes a nombres exactos, rechazar precios cruzados entre variantes y comprobar la salida de `answerTurn`. Las 63 pruebas dirigidas pasaron. Esto valida la regresión del Bridge con una generación simulada, no sustituye las 100 interacciones de aceptación.
+
+Los 100 escenarios de `MATRIZ_ACEPTACION_IA_UNIFICADA_LUNA.md` siguen marcados pendientes de forma integral. No se convierten pruebas unitarias, SQL WASM, fixtures de UI ni los 119 casos reportados en aceptación funcional E2E.

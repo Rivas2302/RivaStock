@@ -2,6 +2,8 @@
 
 Los 100 escenarios son el objetivo de aceptación. Una referencia indica una prueba local relacionada, con datos sintéticos. La cobertura es parcial y no acredita el recorrido integral con Luna, Supabase y un canal real. Los escenarios sin referencia requieren una prueba específica. No se autoriza promover esta revisión como validada en staging.
 
+En la retoma del 28/12/2026 se corrigió la asociación de importes y productos en `hasSupportedPrices`. Las pruebas dirigidas C4 cubren precios cruzados entre variantes y `answerTurn` rechaza una respuesta generada con el cruce. Esto solo actualiza evidencia local. Los 100 estados de aceptación integral continúan pendientes.
+
 | Nº | Escenario | Evidencia local relacionada | Estado integral |
 | --- | --- | --- | --- |
 | | **Enseñanza y versiones** | | |
@@ -128,7 +130,7 @@ Los 100 escenarios son el objetivo de aceptación. Una referencia indica una pru
 - C1 · `tools/rivastock-ai-bridge/test/unified-contracts.test.ts`
 - C2 · `tools/rivastock-ai-bridge/test/unified-validation.test.ts`
 - C3 · `tools/rivastock-ai-bridge/test/quickReply.test.ts`
-- C4 · `tools/rivastock-ai-bridge/test/unified-contracts.test.ts`
+- C4 · `tools/rivastock-ai-bridge/test/unified-contracts.test.ts` (incluye regresión de precio por producto y variante)
 - K1 · `tools/rivastock-ai-bridge/test/context-budget.test.ts`
 - K2 · `scripts/test-ai-skills.mjs`
 - K3 · `tools/rivastock-ai-bridge/test/omni-training.test.ts`

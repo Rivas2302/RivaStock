@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { contextualQuestion } from '../src/omnichannel/context.ts';
 import { mandatoryRules, selectContextItems } from '../src/omnichannel/contextBudget.ts';
-import { hasSupportedPrices } from '../src/omnichannel/answerTurn.ts';
+import { answerTurn, hasSupportedPrices } from '../src/omnichannel/answerTurn.ts';
 import { selectSimulationProducts } from '../src/omnichannel/simulation.ts';
 import { groundedQuickReply } from '../src/omnichannel/quickReply.ts';
 import { buildTeachingContext } from '../src/teachingContext.ts';
@@ -51,20 +51,34 @@ for(const [name,q,h,shown,expected] of selection) test('catalog fixture · '+nam
 });
 
 const prices: Array<[string,string,CatalogBotProduct[],boolean]>=[
-  ['plain supported amount','Sale $21900',products,true],
-  ['Argentine thousands separator','Sale $21.900',products,true],
-  ['currency suffix','Sale 25.900 pesos',products,true],
-  ['currency code','Sale 25900 ARS',products,true],
-  ['unsupported price','Sale $20.000',products,false],
-  ['one unsupported price among two','Sale $21.900 o $99.000',products,false],
-  ['hidden price cannot be asserted','Sale $21.900',[product('Oculto',null)],false],
-  ['no price evidence','Sale $21.900',[],false],
+  ['plain supported amount','Auricular S20 Rosa $21900',products,true],
+  ['Argentine thousands separator','Auricular S20 Rosa $21.900',products,true],
+  ['currency suffix','Auricular S20 Azul 25.900 pesos',products,true],
+  ['currency code','Auricular S20 Azul 25900 ARS',products,true],
+  ['unsupported price','Auricular S20 Rosa $20.000',products,false],
+  ['one unsupported price among two','Auricular S20 Rosa $21.900 o $99.000',products,false],
+  ['hidden price cannot be asserted','Oculto $21.900',[product('Oculto',null)],false],
+  ['no price evidence','Auricular S20 Rosa $21.900',[],false],
   ['no monetary assertion','Te paso las opciones',[],true],
-  ['both verified prices','Sale $21.900 o $25.900',products,true],
-  ['different decimal value','Sale $21.900,50',products,false],
-  ['verified decimal value','Sale $21.900,50',[product('Decimal',21900.5)],true],
+  ['both verified prices','Auricular S20 Rosa $21.900 o Auricular S20 Azul $25.900',products,true],
+  ['different decimal value','Auricular S20 Rosa $21.900,50',products,false],
+  ['verified decimal value','Decimal $21.900,50',[product('Decimal',21900.5)],true],
+  ['interchanged product and variant prices','Auricular S20 Rosa $25.900 y Auricular S20 Azul $21.900',products,false],
+  ['matching variant prices in a sentence','Auricular S20 Rosa $21.900 y Auricular S20 Azul $25.900',products,true],
+  ['price without a product association','Sale $21.900',products,false],
+  ['ambiguous shared product list','Auricular S20 Rosa y Azul $21.900 y $25.900',products,false],
 ];
 for(const [name,answer,items,expected] of prices) test('price validation · '+name,()=>assert.equal(hasSupportedPrices(answer,items),expected));
+
+test('answer generation rejects a supported amount assigned to another variant',async()=>{
+  const base={question:'Busco ambos S20',retrievalQuestion:'Busco ambos S20',history:[],sources:[],products,
+    model:'codex-luna',generateCodex:async()=>
+      'Auricular S20 Rosa $25.900 y Auricular S20 Azul $21.900'};
+  assert.equal(await answerTurn(base),null);
+  assert.equal(await answerTurn({...base,generateCodex:async()=>
+    'Auricular S20 Rosa $21.900 y Auricular S20 Azul $25.900'}),
+    'Auricular S20 Rosa $21.900 y Auricular S20 Azul $25.900');
+});
 
 const budgets: Array<[string,()=>void]>=[
   ['all rules retained beyond forty',()=>assert.equal(mandatoryRules(Array.from({length:60},(_,i)=>'Regla '+i)).length,60)],
