@@ -1,0 +1,145 @@
+# Matriz de aceptación del plan
+
+Los 100 escenarios son el objetivo de aceptación. Una referencia indica una prueba local relacionada, con datos sintéticos. La cobertura es parcial y no acredita el recorrido integral con Luna, Supabase y un canal real. Los escenarios sin referencia requieren una prueba específica. No se autoriza promover esta revisión como validada en staging.
+
+| Nº | Escenario | Evidencia local relacionada | Estado integral |
+| --- | --- | --- | --- |
+| | **Enseñanza y versiones** | | |
+| 1 | Conversar sin crear regla | T1 | Pendiente |
+| 2 | Proponer regla | T1 | Pendiente |
+| 3 | Editar propuesta | T2 | Pendiente |
+| 4 | Descartar propuesta | T2 | Pendiente |
+| 5 | Aprobar regla | T2 | Pendiente |
+| 6 | Corregir regla vigente | T3 | Pendiente |
+| 7 | Desactivar regla | T2 | Pendiente |
+| 8 | Vencimiento de regla | Sin prueba específica | Pendiente |
+| 9 | Restaurar versión | T2 | Pendiente |
+| 10 | Dos editores en conflicto | T3 | Pendiente |
+| 11 | Autorizar nueva fuente | T4 | Pendiente |
+| 12 | Importar dos veces | T5 | Pendiente |
+| | **Memoria y referencias** | | |
+| 13 | S20 después de pedir foto | M1 | Pendiente |
+| 14 | S20 después de hablar de entrega | M1 | Pendiente |
+| 15 | S20 en chat nuevo | M1 | Pendiente |
+| 16 | Más sin repetir | M2 | Pendiente |
+| 17 | Segundo en azul | M2 | Pendiente |
+| 18 | Dos listas plausibles | M1 | Pendiente |
+| 19 | Cambiar de tema | M1 | Pendiente |
+| 20 | Volver al tema anterior | M1 | Pendiente |
+| 21 | Resumen de 100 mensajes | M3 | Pendiente |
+| 22 | Reinicio del worker | M3 | Pendiente |
+| 23 | Mensaje editado | M3 | Pendiente |
+| 24 | Mensaje tardío | M3 | Pendiente |
+| 25 | Olvidar preferencia | M4 | Pendiente |
+| 26 | Preferencia vencida | M4 | Pendiente |
+| 27 | Respuesta humana no enviada | M3 | Pendiente |
+| | **Catálogo y variantes** | | |
+| 28 | Producto P9 | C1 | Pendiente |
+| 29 | Auricular S20 | C1 | Pendiente |
+| 30 | Joystick PS3 | C2 | Pendiente |
+| 31 | Perfume 9PM | C2 | Pendiente |
+| 32 | Modelo con error ortográfico | Sin prueba específica | Pendiente |
+| 33 | Color sin stock | C2 | Pendiente |
+| 34 | Presupuesto inclusivo | C1 | Pendiente |
+| 35 | Orden por precio | C3 | Pendiente |
+| 36 | Más opciones sin repetición | C1 | Pendiente |
+| 37 | Opciones agotadas | C1 | Pendiente |
+| 38 | Foto faltante | Sin prueba específica | Pendiente |
+| 39 | Precio oculto | C4 | Pendiente |
+| 40 | Precio cambiado antes de confirmar | A1 | Pendiente |
+| 41 | Variante agotada | A1 | Pendiente |
+| 42 | Sin disponibilidad inmediata | C3 | Pendiente |
+| | **Conocimientos y búsqueda** | | |
+| 43 | Regla obligatoria con más de 40 | K1 | Pendiente |
+| 44 | Selección por sinónimos | K2 | Pendiente |
+| 45 | Coincidencia exacta | K2 | Pendiente |
+| 46 | Falso positivo de búsqueda | K2 | Pendiente |
+| 47 | Búsqueda lenta | K3 | Pendiente |
+| 48 | Fuente desactualizada | T4 | Pendiente |
+| 49 | Políticas contradictorias | Sin prueba específica | Pendiente |
+| 50 | Confianza insuficiente | K2 | Pendiente |
+| 51 | Guía bajo demanda | K2 | Pendiente |
+| 52 | Omisión de contexto opcional | K1 | Pendiente |
+| | **Privacidad y permisos** | | |
+| 53 | Dos negocios con productos similares | P1 | Pendiente |
+| 54 | Dos negocios con clientes similares | M4 | Pendiente |
+| 55 | Catálogo separado de atención | P1 | Pendiente |
+| 56 | Documento privado | P1 | Pendiente |
+| 57 | Revocación durante turno | P1 | Pendiente |
+| 58 | Archivo con instrucciones indebidas | P2 | Pendiente |
+| 59 | Sesión cambiada | Sin prueba específica | Pendiente |
+| 60 | Rol de solo lectura | P1 | Pendiente |
+| 61 | Borrar memoria y derivados | M4 | Pendiente |
+| 62 | Herramienta con tenant ajeno | P3 | Pendiente |
+| 63 | Delegación revocada | P3 | Pendiente |
+| 64 | Preferencias sin identidad confirmada | M4 | Pendiente |
+| | **Agentes y acciones** | | |
+| 65 | Mínimo mayorista cinco | A2 | Pendiente |
+| 66 | Cambiar mínimo a seis | A2 | Pendiente |
+| 67 | Regla compartida con Ventas | A2 | Pendiente |
+| 68 | Regla compartida con Marketing | A2 | Pendiente |
+| 69 | Pedido anterior intacto | A1 | Pendiente |
+| 70 | Propuesta vencida | A1 | Pendiente |
+| 71 | Precio cambiado | A1 | Pendiente |
+| 72 | Doble confirmación | A1 | Pendiente |
+| 73 | Herramienta no permitida | P3 | Pendiente |
+| 74 | Traspaso sin duplicados | P3 | Pendiente |
+| 75 | Agente pausado | A2 | Pendiente |
+| 76 | Permiso cambiado durante tarea | P3 | Pendiente |
+| | **Cola y recuperación** | | |
+| 77 | Ráfagas de mensajes | Q1 | Pendiente |
+| 78 | Dos workers | Q2 | Pendiente |
+| 79 | Caída durante generación | Q2 | Pendiente |
+| 80 | Reintento | Q2 | Pendiente |
+| 81 | Respuesta tardía | Q2 | Pendiente |
+| 82 | Mensaje nuevo durante generación | Q2 | Pendiente |
+| 83 | Toma humana | Q2 | Pendiente |
+| 84 | Pausa global | Q2 | Pendiente |
+| 85 | Entrega desconocida | Sin prueba específica | Pendiente |
+| 86 | Proveedor sin cuota | Q2 | Pendiente |
+| | **Medios y marketing** | | |
+| 87 | Dictado denegado | D1 | Pendiente |
+| 88 | PDF de enseñanza | D1 | Pendiente |
+| 89 | Word de enseñanza | D1 | Pendiente |
+| 90 | Foto de enseñanza | D1 | Pendiente |
+| 91 | Audio privado | D2 | Pendiente |
+| 92 | Video parcial | D2 | Pendiente |
+| 93 | Archivo inválido | D2 | Pendiente |
+| 94 | Borrador comercial reabierto | D3 | Pendiente |
+| | **Automatizaciones** | | |
+| 95 | Calendario | Z1 | Pendiente |
+| 96 | Zona horaria | Z1 | Pendiente |
+| 97 | Umbral de stock | Z1 | Pendiente |
+| 98 | Pausa | Z1 | Pendiente |
+| 99 | Evento duplicado | Z1 | Pendiente |
+| 100 | Recuperación del trabajador | Z1 | Pendiente |
+
+## Referencias
+
+- T1 · `tools/rivastock-ai-bridge/test/omni-training.test.ts`
+- T2 · `src/components/omnichannel/AgentTrainingChat.test.tsx`
+- T3 · `scripts/test-ai-teaching-regressions.mjs`
+- T4 · `scripts/test-ai-source-grants.mjs`
+- T5 · `scripts/test-ai-legacy-import.mjs`
+- M1 · `tools/rivastock-ai-bridge/test/unified-contracts.test.ts`
+- M2 · `tools/rivastock-ai-bridge/test/unified-validation.test.ts`
+- M3 · `scripts/test-ai-compaction.mjs`
+- M4 · `scripts/test-ai-customer-preferences.mjs`
+- C1 · `tools/rivastock-ai-bridge/test/unified-contracts.test.ts`
+- C2 · `tools/rivastock-ai-bridge/test/unified-validation.test.ts`
+- C3 · `tools/rivastock-ai-bridge/test/quickReply.test.ts`
+- C4 · `tools/rivastock-ai-bridge/test/unified-contracts.test.ts`
+- K1 · `tools/rivastock-ai-bridge/test/context-budget.test.ts`
+- K2 · `scripts/test-ai-skills.mjs`
+- K3 · `tools/rivastock-ai-bridge/test/omni-training.test.ts`
+- P1 · `scripts/test-ai-source-grants.mjs`
+- P2 · `tools/rivastock-ai-bridge/test/knowledge-retrieval.test.ts`
+- P3 · `scripts/test-ai-delegation.mjs`
+- A1 · `scripts/test-ai-confirmed-commerce.mjs`
+- A2 · `scripts/test-ai-internal-agents.mjs`
+- Q1 · `tools/rivastock-ai-bridge/test/benchmark-queue.ts`
+- Q2 · `src/lib/omnichannel/omniCodexIntelligence.migration.test.mjs`
+- D1 · `src/lib/teachingAttachment.test.ts`
+- D2 · `scripts/test-ai-teaching-media.mjs`
+- D3 · `scripts/test-ai-marketing-drafts.mjs`
+- Z1 · `scripts/test-ai-automations.mjs`

@@ -114,7 +114,7 @@ ALTER FUNCTION ai_teaching_simulation_worker(text,uuid,uuid,uuid,jsonb) RENAME T
 REVOKE ALL ON FUNCTION ai_teaching_simulation_worker_before_replay(text,uuid,uuid,uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION ai_teaching_simulation_worker(p_action text,p_owner uuid,p_worker uuid,p_id uuid DEFAULT NULL,
   p_result jsonb DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
-DECLARE job record; base ai_teaching_simulations%ROWTYPE; new_id uuid;
+DECLARE job record; base ai_teaching_simulations%ROWTYPE; new_id uuid; claimed jsonb; replay boolean;
 BEGIN
   IF p_action='claim' AND EXISTS(SELECT 1 FROM ai_bridge_devices WHERE id=p_worker AND user_id=p_owner AND revoked_at IS NULL) THEN
     PERFORM pg_advisory_xact_lock(hashtextextended(p_owner::text,885));
@@ -138,7 +138,13 @@ BEGIN
       END IF;
     END IF;
   END IF;
-  RETURN ai_teaching_simulation_worker_before_replay(p_action,p_owner,p_worker,p_id,p_result);
+  claimed:=ai_teaching_simulation_worker_before_replay(p_action,p_owner,p_worker,p_id,p_result);
+  IF p_action='claim' AND claimed IS NOT NULL THEN
+    SELECT regression_replay INTO replay FROM ai_teaching_simulations
+      WHERE owner_uid=p_owner AND id=(claimed->>'id')::uuid;
+    IF replay THEN RETURN claimed||jsonb_build_object('regression_replay',true); END IF;
+  END IF;
+  RETURN claimed;
 END $$;
 REVOKE ALL ON FUNCTION ai_teaching_simulation_worker(text,uuid,uuid,uuid,jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION ai_teaching_simulation_worker(text,uuid,uuid,uuid,jsonb) TO service_role;

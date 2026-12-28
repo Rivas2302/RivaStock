@@ -65,6 +65,7 @@ test('corrections require a reviewed, current, tenant-scoped regression',async()
  assert.equal(status.valid,true);assert.equal(status.batch_ready,true);assert.equal(status.checks[0].status,'queued');
  await assert.rejects(manage('approve',candidate),/regresiones pendientes/);
  const replay=await q("SELECT ai_teaching_simulation_worker('claim',$1,$2) x",[own,worker]);
+ assert.equal(replay.regression_replay,true);
  assert.deepEqual(replay.questions,['¿Tiene garantía?']);
  await q("SELECT ai_teaching_simulation_worker('complete',$1,$2,$3,$4) x",
    [own,worker,replay.id,JSON.stringify({candidate:[{answer:'No lo sé'}]})]);

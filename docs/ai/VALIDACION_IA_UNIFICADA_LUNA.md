@@ -133,3 +133,5 @@ La comparación completa antes y después, pruebas con el modelo real, Deno, ins
 La migración 20261228225000 prepara pruebas relacionadas con las correcciones aprobadas. El worker reutiliza el simulador aislado con la propuesta candidata y verifica la expectativa previa antes de permitir su aprobación. La prueba SQL cubre espera, fallo, repetición, aprobación, cambios de versión y aislamiento. La salida del modelo en ese test es sintética. La revisión previa de cambios independientes de Skills y generador continúa pendiente.
 
 La pasada general más reciente aprobó 291 archivos Vitest y 1.591 pruebas, además de 18 pruebas Node. La repetición SQL dirigida posterior confirmó que el presupuesto diario conserva el historial aunque se repita una revisión. El Bridge 2.4.12 ejecuta solo la rama candidata al repetir una regresión, con una prueba dirigida y typecheck aprobados.
+
+La matriz de los 100 escenarios requeridos está en `docs/ai/MATRIZ_ACEPTACION_IA_UNIFICADA_LUNA.md`. Sus referencias señalan pruebas relacionadas y mantienen pendiente la validación integral. Se agregó una prueba SQL de propuestas independientes desde un mismo mensaje y una prueba del parser.

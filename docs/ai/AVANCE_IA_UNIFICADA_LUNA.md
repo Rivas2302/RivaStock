@@ -26,7 +26,7 @@ La agrupación usa vectores cuando están disponibles y coincidencia de huella c
 
 ## Pruebas y continuidad
 
-Ver `docs/ai/VALIDACION_IA_UNIFICADA_LUNA.md`, `docs/ai/benchmark-contexto-local.json` y `docs/ai/benchmark-cola-local.json`. Las pruebas de sockets MCP y la inferencia real requieren un entorno que los permita. No se utilizaron credenciales ni canales reales.
+Ver `docs/ai/MATRIZ_ACEPTACION_IA_UNIFICADA_LUNA.md`, `docs/ai/VALIDACION_IA_UNIFICADA_LUNA.md`, `docs/ai/benchmark-contexto-local.json` y `docs/ai/benchmark-cola-local.json`. Las pruebas de sockets MCP y la inferencia real requieren un entorno que los permita. No se utilizaron credenciales ni canales reales.
 
 La siguiente tarea independiente es extender la revisión previa a cambios de Skill y generador. Comprobar con datos sintéticos que una regresión crítica conserva la versión válida. Después completar las verificaciones de instalación y los recorridos integrados cuando exista un entorno descartable autorizado.
 
