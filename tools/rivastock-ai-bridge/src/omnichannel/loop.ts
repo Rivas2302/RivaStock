@@ -1,3 +1,4 @@
+import { analyzeMedia, warmMedia } from './media.ts';
 import { availableParallelism } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { EMBEDDING_MODEL, embedQuery } from '../knowledge/embed.ts';
@@ -5,7 +6,7 @@ import { generateCatalogBotAnswer } from './generate.ts';
 import { groundedQuickReply } from './quickReply.ts';
 import type { CatalogBotProduct, CatalogBotSource } from './types.ts';
 
-interface Task { id: string; question: string }
+interface Task { id: string; question: string; media?: Array<{messageId:string;index:number;kind:string}> }
 interface Context { sources: CatalogBotSource[]; products: CatalogBotProduct[] }
 export function hasSupportedPrices(answer: string, products: CatalogBotProduct[]): boolean {
   const allowed = new Set(products.flatMap(p => typeof p.price === 'number' ? [p.price] : []));
@@ -31,6 +32,30 @@ export async function runOmnichannelLoop(options: {
     const payload = await response.json() as { data: T | null };
     return payload.data;
   }
+  let mediaReady=false, warming=false, nextCheck=0;
+  async function checkMedia() {
+    if (Date.now()<nextCheck || warming) return;
+    nextCheck=Date.now()+60_000;
+    try {
+      const config=await call<{enabled:boolean}>('media_config');
+      if (!config?.enabled) {mediaReady=false;return;}
+      if (!mediaReady) {
+        warming=true;
+        void warmMedia().then(()=>{mediaReady=true;options.log('Bandeja IA: multimedia disponible.');})
+          .catch(()=>{mediaReady=false;nextCheck=Date.now()+300_000;options.log('Bandeja IA: multimedia aún no disponible.');})
+          .finally(()=>{warming=false;});
+      }
+    } catch { mediaReady=false; }
+  }
+  async function readMedia(task:Task,ref:NonNullable<Task['media']>[number]):Promise<Buffer> {
+    const response=await fetch(options.endpoint,{method:'POST',headers:{Authorization:`Bearer ${options.token}`,'Content-Type':'application/json'},
+      body:JSON.stringify({action:'media',worker_id:options.workerId,id:task.id,message_id:ref.messageId,index:ref.index}),
+      signal:AbortSignal.timeout(50_000)});
+    if (!response.ok || Number(response.headers.get('content-length') ?? 0)>16*1024*1024) throw new Error('Media unavailable');
+    const bytes=Buffer.from(await response.arrayBuffer());
+    if (!bytes.length || bytes.length>16*1024*1024) throw new Error('Invalid media');
+    return bytes;
+  }
   // Independent conversations can make progress while a model turn is running.
   // Bound inference separately to keep CPU and memory use predictable.
   const maxInference = Math.max(1, Math.min(2, availableParallelism() - 1));
@@ -49,13 +74,23 @@ export async function runOmnichannelLoop(options: {
   while (!options.isStopping()) {
     try {
       if (!options.canProcess()) { await delay(1500 + Math.floor(Math.random() * 500)); continue; }
-      const task = await call<Task>('claim');
+      void checkMedia();
+      const task = await call<Task>(mediaReady ? 'claim_v2' : 'claim');
       if (!task) { await delay(1500 + Math.floor(Math.random() * 500)); continue; }
       try {
-        const embedding = await embedQuery(task.question);
-        const context = await call<Context>('context', { id: task.id, embedding, model: EMBEDDING_MODEL });
+        let question=clean(task.question);
+        if (mediaReady && task.media?.length) {
+          const descriptions:string[]=[];
+          for (const ref of task.media.slice(0,3)) {
+            try {const description=await analyzeMedia(ref.kind,await readMedia(task,ref));if(description) descriptions.push(description);}
+            catch {options.log('Bandeja IA: no se pudo interpretar un adjunto.');}
+          }
+          if (!descriptions.length && !question.trim()) {await call('fail',{id:task.id});continue;}
+          question=[question,...descriptions].filter(Boolean).join('\n').slice(0,1500);
+        }
+        const embedding = await embedQuery(question);
+        const context = await call<Context>('context', { id: task.id, embedding, model: EMBEDDING_MODEL, question });
         if (!context || options.isStopping()) continue;
-        const question = clean(task.question);
         const sources = context.sources.map(s => ({ title: clean(s.title), section_path: clean(s.section_path), content: clean(s.content) }));
         const products = context.products.map(p => ({ ...p, name: clean(p.name), category: clean(p.category), description: clean(p.description) }));
         const answer = (sources.length || products.length ? groundedQuickReply(question, products) : null)
