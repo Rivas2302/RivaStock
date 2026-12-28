@@ -130,10 +130,20 @@ La comparación completa antes y después, pruebas con el modelo real, Deno, ins
 
 ## Repetición previa de correcciones
 
-La migración 20261228225000 prepara pruebas relacionadas con las correcciones aprobadas. El worker reutiliza el simulador aislado con la propuesta candidata y verifica la expectativa previa antes de permitir su aprobación. La prueba SQL cubre espera, fallo, repetición, aprobación, cambios de versión y aislamiento. La salida del modelo en ese test es sintética. La revisión previa de cambios independientes de Skills y generador continúa pendiente.
+La migración 20261228225000 prepara pruebas relacionadas con las correcciones aprobadas. El worker reutiliza el simulador aislado con la propuesta candidata y verifica la expectativa previa antes de permitir su aprobación. La prueba SQL cubre espera, fallo, repetición, aprobación, cambios de versión y aislamiento. La salida del modelo en ese test es sintética. La revisión previa de Skills de atención y del modelo se documenta en la sección posterior.
 
 La pasada general más reciente aprobó 291 archivos Vitest y 1.591 pruebas, además de 19 pruebas Node. La repetición SQL dirigida posterior confirmó que el presupuesto diario conserva el historial aunque se repita una revisión. El Bridge 2.4.12 ejecuta solo la rama candidata al repetir una regresión, con una prueba dirigida y typecheck aprobados.
 
 La matriz de los 100 escenarios requeridos está en `docs/ai/MATRIZ_ACEPTACION_IA_UNIFICADA_LUNA.md`. Sus referencias señalan pruebas relacionadas y mantienen pendiente la validación integral. Se agregó una prueba SQL de propuestas independientes desde un mismo mensaje y una prueba del parser.
 
 La capacidad de propuestas múltiples se anuncia en la reserva del servidor. Un Bridge compatible conserva el formato de una sola propuesta si el servidor anterior no anuncia esa capacidad. Las pruebas SQL y del parser verificaron ambos contratos.
+
+## Revisión previa de Skills y modelo
+
+La migración 20261228227000 conserva los cambios como propuestas aisladas. El dueño compara las respuestas y confirma una expectativa. El worker repite las correcciones aprobadas y la activación exige resultados válidos y la misma configuración de origen. La revisión de una Skill exige que al menos una pregunta cambie la selección. Se limita la cola a tres pruebas activas y a 40 simulaciones de cambios por negocio en 24 horas.
+
+`node --test scripts/test-ai-change-preflight.mjs` ejecuta PostgreSQL WASM y verifica bloqueo sin evidencia, aislamiento, cambios obsoletos, reintentos y activación. El test del Bridge verifica que cada rama use su modelo y sus pasos. La salida de inferencia es sintética. Se requiere Bridge 2.4.13 y la función omni-worker compatible. La selección de Skills durante estas pruebas usa coincidencia léxica, sin vectores. Los cambios de código del generador y las Skills de destinos distintos de atención siguen sin revisión previa automática.
+
+## Intento de navegador
+
+Se intentaron 21 recorridos Playwright para escritorio y pantallas móviles. El navegador no inició porque el lanzador Chromium no tiene el ejecutable instalado. Ninguna aserción de interfaz llegó a ejecutarse. El registro local está en /tmp/riva-playwright-ai.log. Queda pendiente repetirlos en un entorno con navegador instalado.

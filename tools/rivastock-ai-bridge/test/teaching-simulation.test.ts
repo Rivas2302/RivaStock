@@ -44,3 +44,17 @@ test('a cancelled simulation never invokes the provider',async()=>{
     candidate_rules:[],model:'codex-luna'},async()=>{called=true;return 'Respuesta';},undefined,async()=>false),/cancelada/);
   assert.equal(called,false);
 });
+
+test('staged changes use the candidate model and Skills only in the candidate branch',async()=>{
+  const calls:Array<{model:string;prompt:string}>=[];
+  const result=await runTeachingSimulation({id:'change',questions:['Garantía de auriculares'],
+    current_rules:[],candidate_rules:[],model:'codex-luna',candidate_model:'codex-astra',change_protocol:1,
+    skills_by_turn:[[]],candidate_skills_by_turn:[[{document_id:'doc',version_id:'v',revision:'r',
+      title:'Garantía',description:'Procedimiento',steps:'Solicitar comprobante'}]]},async request=>{
+    calls.push({model:request.model,prompt:request.prompt});return 'Necesito el comprobante.';
+  });
+  assert.equal(calls[0].model,'gpt-6-luna');assert.equal(calls[1].model,'gpt-6-astra');
+  assert.doesNotMatch(calls[0].prompt,/Solicitar comprobante/);
+  assert.match(calls[1].prompt,/Solicitar comprobante/);
+  assert.equal(result.change_protocol,1);
+});

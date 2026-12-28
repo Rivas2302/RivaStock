@@ -26,7 +26,7 @@ export async function runOmnichannelLoop(options: {
   async function call<T>(action: string, fields: Record<string, unknown> = {}): Promise<T | null> {
     const response = await fetch(options.endpoint, {
       method: 'POST', headers: { Authorization: `Bearer ${options.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, worker_id: options.workerId, unified_protocol:2, ...fields }), signal: AbortSignal.timeout(12_000),
+      body: JSON.stringify({ action, worker_id: options.workerId, unified_protocol:2, change_protocol:1, ...fields }), signal: AbortSignal.timeout(12_000),
     });
     if (!response.ok) throw new Error('No se pudo procesar el turno de la bandeja.');
     const payload = await response.json() as { data: T | null };

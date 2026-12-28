@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BookOpen, Plus, Save, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { rpc } from '../../lib/omnichannel/api';
+import AIChangeReview from '../ai/AIChangeReview';
 import { Link } from 'react-router-dom';
 
 type FAQ = { question: string; answer: string };
@@ -16,6 +17,8 @@ const button = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-l
 
 export default function AgentTrainingPanel() {
   const [config,setConfig]=useState<Config>(defaults);
+  const [savedModel,setSavedModel]=useState<TextModel>(defaults.textModel);
+  const [pendingModel,setPendingModel]=useState<TextModel|null>(null);
   const [loaded,setLoaded]=useState(false), [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState(''), [question,setQuestion]=useState(''), [preview,setPreview]=useState('');
   const [dirty,setDirty]=useState(false);
@@ -25,6 +28,7 @@ export default function AgentTrainingPanel() {
       .maybeSingle().then(({data,error})=>{
         if (!active) return;
         if (error) { setNotice('No se pudo cargar la configuración.'); return; }
+        if (data) setSavedModel(data.agent_text_model==='qwen-1.7b'||data.agent_text_model==='codex-luna'||data.agent_text_model==='codex-sol'||data.agent_text_model==='codex-astra' ? data.agent_text_model : 'qwen-0.6b');
         if (data) setConfig({textModel:data.agent_text_model==='qwen-1.7b'||data.agent_text_model==='codex-luna'||data.agent_text_model==='codex-sol'||data.agent_text_model==='codex-astra' ? data.agent_text_model : 'qwen-0.6b',photoBatchSize:data.agent_photo_batch_size ?? 8,multimedia:data.agent_multimedia_enabled===true,fullStock:data.agent_full_stock===true,shareImages:data.agent_share_images===true,
           greeting:data.agent_greeting ?? defaults.greeting,fallback:data.agent_fallback ?? defaults.fallback,
           faq:Array.isArray(data.agent_faq) ? data.agent_faq as FAQ[] : []});
@@ -38,7 +42,11 @@ export default function AgentTrainingPanel() {
   }
   async function save() {
     setBusy(true); setNotice('');
-    try { await rpc('omni_agent_settings',{p_config:config}); setDirty(false); setNotice('Entrenamiento guardado.'); }
+    try {
+      await rpc('omni_agent_settings',{p_config:{...config,textModel:savedModel}});
+      setDirty(false);setNotice('Entrenamiento guardado.');
+      if(config.textModel!==savedModel)setPendingModel(config.textModel);
+    }
     catch { setNotice('No se pudo guardar. Revisá que todas las preguntas y respuestas estén completas.'); }
     finally { setBusy(false); }
   }
@@ -57,7 +65,7 @@ export default function AgentTrainingPanel() {
         <p className="mt-1 text-sm text-[var(--ink-muted)]">Definí cómo saluda, qué hace si no sabe y cómo responde las preguntas frecuentes.</p></div>
     </div>
     <Link to="/ia/conocimientos/ensenar" className="inline-flex rounded-lg border border-[var(--line)] px-3 py-2 text-sm font-semibold">Abrir Enseñar en Conocimientos</Link>
-    <fieldset disabled={!loaded || busy} className="space-y-4">
+    <fieldset disabled={!loaded || busy || !!pendingModel} className="space-y-4">
       <label className="block space-y-1 text-sm">
         <span className="font-semibold">Modelo de respuestas</span>
         <select className={field} value={config.textModel} onChange={e=>update({textModel:e.target.value as TextModel})}>
@@ -105,6 +113,11 @@ export default function AgentTrainingPanel() {
       </div>
       <button type="button" className={button} disabled={!dirty} onClick={()=>void save()}><Save size={16}/> Guardar entrenamiento</button>
     </fieldset>
+    {pendingModel&&<AIChangeReview kind="model" payload={{model:pendingModel}} onCancel={()=>{
+      setPendingModel(null);setConfig(old=>({...old,textModel:savedModel}));
+    }} onApplied={()=>{
+      setSavedModel(pendingModel);setPendingModel(null);setNotice('Modelo probado y activado.');
+    }}/>}
     {notice && <p role="status" className="text-sm text-[var(--ink-muted)]">{notice}</p>}
     <div className="space-y-2 border-t border-[var(--line)] pt-4">
       <h4 className="text-sm font-semibold">Probar respuestas directas de FAQ y stock</h4>

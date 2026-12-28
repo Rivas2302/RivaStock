@@ -5,6 +5,7 @@ import type { AgentHistoryMessage, CatalogBotProduct, CatalogBotSkill } from './
 export interface TeachingSimulation {
   id: string; questions: string[]; current_rules: string[]; candidate_rules: string[]; model: string;
   regression_replay?:boolean;
+  change_protocol?:number; candidate_model?:string; candidate_skills_by_turn?:CatalogBotSkill[][];
   skills_by_turn?: CatalogBotSkill[][];
 }
 type Fixture = CatalogBotProduct & { id: string };
@@ -77,7 +78,7 @@ export async function runTeachingSimulation(job:TeachingSimulation, generateCode
   const timer=isValid?setInterval(()=>void check(),5000):null;
   timer?.unref();
   const boundedGenerate:CodexGenerate|undefined=generateCodex ? request=>generateCodex({...request,signal:AbortSignal.any([request.signal,deadline])}) : undefined;
-  async function branch(rules:string[]) {
+  async function branch(rules:string[], candidate=false) {
     const history:AgentHistoryMessage[]=[];
     const previous:string[]=[]; const shown:string[]=[]; let lastShown:string[]=[];
     const turns:Array<{question:string;answer:string;selected_ids:string[];shown_ids:string[]}>=[];
@@ -86,7 +87,9 @@ export async function runTeachingSimulation(job:TeachingSimulation, generateCode
       const products=selectSimulationProducts(question,previous,shown,lastShown);
       const retrievalQuestion=contextualQuestion(question,history);
       const answer=await answerTurn({question,retrievalQuestion,history,sources:[],products,
-        model:job.model,rules,skills:job.skills_by_turn?.[index]??[],generateCodex:boundedGenerate,runInference});
+        model:candidate ? job.candidate_model??job.model : job.model,rules,forceGeneration:job.change_protocol===1,
+        skills:(candidate ? job.candidate_skills_by_turn : undefined)?.[index]??job.skills_by_turn?.[index]??[],
+        generateCodex:boundedGenerate,runInference});
       if (!answer) throw new Error('No se obtuvo una respuesta respaldada.');
       const normalizedAnswer=norm(answer);
       const shownIds=products.map(p=>({id:p.id,index:normalizedAnswer.indexOf(norm(p.name))}))
@@ -102,8 +105,8 @@ export async function runTeachingSimulation(job:TeachingSimulation, generateCode
   // Independent histories prevent the candidate from influencing the baseline.
   try {
     const current=job.regression_replay?[]:await branch(job.current_rules);
-    const candidate=await branch(job.candidate_rules);
+    const candidate=await branch(job.candidate_rules,true);
     deadline.throwIfAborted();
-    return {fixture:'catalogo_sintetico_v1',current,candidate};
+    return {fixture:'catalogo_sintetico_v1',current,candidate,...(job.change_protocol===1?{change_protocol:1}:{})};
   } finally { if(timer)clearInterval(timer); }
 }

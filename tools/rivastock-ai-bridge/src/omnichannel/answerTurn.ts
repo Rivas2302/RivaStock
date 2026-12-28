@@ -22,14 +22,14 @@ export async function answerTurn(input: {
   products: CatalogBotProduct[]; model: string; memorySummary?: string | null; rules?: string[];
   skills?: CatalogBotSkill[]; preferences?: Array<{key:string;value:string}>;
   generateCodex?: CodexGenerate;
-  taskState?: unknown;
+  taskState?: unknown; forceGeneration?: boolean;
   runInference?: <T>(work: () => Promise<T>) => Promise<T>;
 }): Promise<string | null> {
   const model = agentTextModel(input.model);
   const codexId = codexModelId(model);
   const notice = input.taskState && typeof input.taskState === 'object' && 'search_notice' in input.taskState
     && typeof input.taskState.search_notice === 'string' ? input.taskState.search_notice : null;
-  const quick = !codexId && !input.rules?.length && !input.skills?.length && !input.preferences?.length && input.retrievalQuestion === input.question
+  const quick = !input.forceGeneration && !codexId && !input.rules?.length && !input.skills?.length && !input.preferences?.length && input.retrievalQuestion === input.question
     ? (notice ?? ((input.sources.length || input.products.length) ? groundedQuickReply(input.question,input.products) : null)) : null;
   let answer = quick;
   const run = input.runInference ?? (<T>(work: () => Promise<T>) => work());

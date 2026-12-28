@@ -65,7 +65,8 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Resultado inválido' },400);
     const { data, error } = await db.rpc('ai_teaching_simulation_worker', {
       p_action: String(body.action).replace('simulation_',''), p_owner:owner, p_worker:body.worker_id,
-      p_id:body.id ?? null, p_result:body.action==='simulation_complete' ? body.result : null,
+      p_id:body.id ?? null, p_result:body.action==='simulation_complete' ? body.result
+        : body.action==='simulation_claim' && body.change_protocol===1 ? {change_protocol:1} : null,
     });
     // This branch never calls the external dispatch path.
     return error ? jsonResponse({ error:'No se pudo procesar la prueba' },409) : jsonResponse({data});
