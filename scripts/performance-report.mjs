@@ -44,32 +44,30 @@ for (const [source, key] of routes) {
 }
 const json = JSON.stringify(report, null, 2);
 if (process.argv[2] && !process.argv[2].startsWith('--')) writeFileSync(process.argv[2], json);
-else console.log(json);
+else if (!process.argv.includes('--check')) console.log(json);
 if (process.argv.includes('--check')) {
-  // AIHub shares the small lazy-route manifest for the product-photo workflow.
-  // H3 added 234 B gzip to the wrapper; H4 adds 1,060 B for mobile URL/history
-  // coordination. The chat list and conversation remain lazy-loaded.
-  // H4 added 496 B gzip of shared CSS. H6-H8 add 3,914 B gzip of mobile task orchestration to AIHub (H5: 242,257 B; current: 246,171 B).
-  // Shared chunking adds 688 B gzip to Stock (H2 baseline: 240,617 B; current: 241,305 B).
-  // The warning-state tokens add 270 B gzip to shared CSS; the largest route is 25,213 B including Knowledge CSS.
-  // K3 adds foreground-only polling and narrower paged reads. Keep a small
-  // route-specific allowance for those controls while preserving the global budget.
-  // I12 adds shared number and money controls to Stock and Sales forms.
-  // I16 adds query-driven quick actions to Sales; the route allowance includes that entry point.
-  // I16 also adds shared token-based navigation styles used by the Knowledge route shell.
-  // I17 adds 72 B gzip to shared CSS; I18 lazy-loads its seasonal effect stylesheet with the optional effect component.
-  // I41 adds the shipping line and its separate write path to Sales (+625 B
-  // gzip against the 5ef6449 baseline); keep that small route-local allowance
-  // explicit without increasing the shared entry budget.
-  const overrides = { 'index.html': 210, 'src/pages/AIHub.tsx': 242, 'src/pages/Stock.tsx': 238, 'src/pages/Sales.tsx': 236, 'src/pages/Dashboard.tsx': 220, 'src/pages/Reports.tsx': 330 };
-  // I19 adds about 18 B gzip of shared CSS to the Knowledge route closure; current measurement is 26,083 B.
-  const cssOverrides = { 'src/pages/Knowledge.tsx': 25.5 };
+  // Baselines are measured from the referenced main commit. Small fixed
+  // headroom absorbs build variation and makes future growth visible.
+  const budgets = JSON.parse(readFileSync(new URL('./performance-budgets.json', import.meta.url), 'utf8'));
   for (const [route, data] of Object.entries(report)) {
-    const jsBudget = (overrides[route] ?? 235) * 1024;
-    const cssBudget = (cssOverrides[route] ?? 25.3) * 1024;
+    const baseline = budgets.routes[route];
+    if (!baseline) {
+      console.error('Missing bundle baseline: ' + route);
+      process.exitCode = 1;
+      continue;
+    }
+    const jsBudget = baseline[0] + budgets.jsHeadroomBytes;
+    const cssBudget = baseline[1] + budgets.cssHeadroomBytes;
     if (data.gzipJsBytes > jsBudget || data.gzipCssBytes > cssBudget) {
-      console.error(`Bundle budget exceeded: ${route}`);
+      console.error(`Bundle budget exceeded: ${route} (JS ${data.gzipJsBytes}/${jsBudget} B, CSS ${data.gzipCssBytes}/${cssBudget} B)`);
       process.exitCode = 1;
     }
   }
+  for (const route of Object.keys(budgets.routes)) {
+    if (!report[route]) {
+      console.error('Remove obsolete bundle baseline: ' + route);
+      process.exitCode = 1;
+    }
+  }
+  if (!process.exitCode) console.log('Bundle budgets passed for ' + Object.keys(report).length + ' routes.');
 }

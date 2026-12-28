@@ -44,9 +44,10 @@ describe('Orders convert-to-sale action', () => {
   });
 
   it('keeps Convertir en Venta visibly blue with the dark theme enabled', async () => {
+    params.codigo = 'P-0042';
     await act(async () => { root.render(<Orders />); });
     await act(async () => { await Promise.resolve(); });
-    const button = [...host.querySelectorAll('button')].find(item => item.textContent?.includes('Convertir en Venta'));
+    const button = [...host.querySelectorAll('button')].find(item => item.textContent?.includes('Convertir en venta'));
     expect(button).toBeTruthy();
     expect(button?.className).toContain('bg-blue-600');
     expect(button?.className).toContain('text-white');

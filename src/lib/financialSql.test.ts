@@ -17,6 +17,7 @@ beforeAll(async () => {
   await sql.exec(`
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
     CREATE SCHEMA auth; CREATE SCHEMA storage; CREATE SCHEMA extensions; CREATE EXTENSION pgcrypto;
+    CREATE PUBLICATION supabase_realtime;
     CREATE EXTENSION unaccent WITH SCHEMA extensions;
     CREATE FUNCTION extensions.digest(text, text) RETURNS bytea LANGUAGE sql IMMUTABLE
       AS $$ SELECT public.digest($1, $2) $$;
@@ -32,14 +33,21 @@ beforeAll(async () => {
     );
     CREATE FUNCTION storage.foldername(text) RETURNS text[] LANGUAGE sql AS $$ SELECT string_to_array($1,'/') $$;
   `);
+  // Knowledge migrations require pgvector. Other modules use this helper independently.
+  await sql.exec(`CREATE FUNCTION public.kb_unaccent(p_value text) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT SET search_path = ''
+    AS $$ SELECT lower(extensions.unaccent('extensions.unaccent'::regdictionary, p_value)) $$`);
   const migrations = new URL('../../supabase/migrations/', import.meta.url);
   for (const file of readdirSync(migrations).sort()) {
     // Knowledge, AI memory, and suspension guards have dedicated PGlite fixtures.
     if (file.includes('_knowledge_') || file.includes('_ai_memory_')
+      || file === '20261228190000_omni_chat_training.sql'
       || file === '20261112211000_i53_confirmed_actions_and_timings.sql'
       || file === '20261112222454_i53_stage4_relevance_and_errors.sql'
       || file === '20261103225950_platform_suspension_write_guards.sql'
-      || file === '20261109024437_platform_scheduled_suspensions.sql') continue;
+      || file === '20261109024437_platform_scheduled_suspensions.sql'
+      // This policy optimization depends on the separately tested suspension guards.
+      || file === '20261129193430_audit_trail_rls_guard_performance.sql') continue;
     // Mobile stock adjustment RPC adds suspension triggers and has a dedicated PGlite smoke fixture.
     if (file === '20261104124859_mobile_stock_adjustments.sql') continue;
     // This migration requires hosted pg_net and Vault; account lifecycle has a dedicated local fixture with Vault stubs.

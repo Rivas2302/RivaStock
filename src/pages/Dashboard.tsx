@@ -163,7 +163,7 @@ export default function Dashboard() {
   );
   const stockScope = valuationOwner?.name ?? 'Sin titular disponible';
   const scopedInventoryProducts = useMemo(() => {
-    const productById = new Map(products.map(product => [product.id, product]));
+    const productById = new Map(getDashboardInventoryProducts(products).map(product => [product.id, product]));
     if (!valuationOwner) return [];
     if (holdingsEnabled) return holdings.filter(holding => holding.active && holding.inventoryOwnerId === valuationOwner.id).flatMap(holding => {
       const product = productById.get(holding.productId);

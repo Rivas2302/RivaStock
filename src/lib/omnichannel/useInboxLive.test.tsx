@@ -28,7 +28,7 @@ import { useInboxLive } from './useInboxLive';
 describe('inbox live synchronization', () => {
   let root: Root;
   let element: HTMLDivElement;
-  let list: ReturnType<typeof vi.fn>, detail: ReturnType<typeof vi.fn>;
+  let list: ReturnType<typeof vi.fn<() => Promise<void>>>, detail: ReturnType<typeof vi.fn<() => Promise<void>>>;
   function Probe({ selected = 'chat-1' }: { selected?: string }) {
     const status = useInboxLive(selected, list, detail);
     return <span>{status}</span>;
@@ -39,8 +39,8 @@ describe('inbox live synchronization', () => {
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
     mocks.handlers.clear(); mocks.state = undefined;
     mocks.rpc.mockResolvedValue('owner-1');
-    list = vi.fn().mockResolvedValue(undefined);
-    detail = vi.fn().mockResolvedValue(undefined);
+    list = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    detail = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
     element = document.createElement('div'); document.body.appendChild(element);
     root = createRoot(element);
   });

@@ -42,14 +42,23 @@ describe('CatalogCustomizer', () => {
   });
   afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
 
+  async function openSection(group: string, section: string) {
+    const clickButton = async (label: string) => {
+      const button = [...host.querySelectorAll<HTMLButtonElement>('button')].find(item => item.textContent?.trim().startsWith(label));
+      if (!button) throw new Error('No se encontró la sección ' + label);
+      await act(async () => button.click());
+    };
+    await clickButton(group);
+    await clickButton(section);
+  }
+
   it('shows a compact catalog hub and saves offer mode changes with a success message', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     await act(async () => root.render(<CatalogCustomizer config={config} categories={[]} products={[product]} canEdit onSave={onSave} onUploadCover={vi.fn()} onUploadLogo={vi.fn()} onUploadCategoryPhoto={vi.fn()} onUploadShareImage={vi.fn()}/>));
-    expect(host.textContent).toContain('Tu link');
+    expect(host.textContent).toContain('Datos públicos');
     expect(host.textContent).toContain('Vista previa');
-    expect(host.textContent).toContain('Destacados y ofertas');
-    const openOffers = [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Destacados y ofertas'));
-    await act(async () => openOffers?.click());
+    expect(host.textContent).toContain('Productos y categorías');
+    await openSection('Productos y categorías', 'Destacados y ofertas');
     expect(host.textContent).toContain('Más vendidos');
     const bestSelling = [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === 'Más vendidos');
     await act(async () => bestSelling?.click());
@@ -60,12 +69,11 @@ describe('CatalogCustomizer', () => {
     expect(host.textContent).toContain('Cambios guardados');
   });
 
-  it('edits the WhatsApp template with preview variables and keeps save disabled when unchanged', async () => {
+  it('shows the WhatsApp template preview and hides save when unchanged', async () => {
     await act(async () => root.render(<CatalogCustomizer config={config} categories={[]} products={[product]} canEdit onSave={vi.fn().mockResolvedValue(undefined)} onUploadCover={vi.fn()} onUploadLogo={vi.fn()} onUploadCategoryPhoto={vi.fn()} onUploadShareImage={vi.fn()}/>));
+    await openSection('Pedidos y WhatsApp', 'WhatsApp y pedidos online');
     const saveInitially = [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Guardar cambios'));
-    expect(saveInitially?.disabled).toBe(true);
-    const openWhatsApp = [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('WhatsApp y pedidos'));
-    await act(async () => openWhatsApp?.click());
+    expect(saveInitially).toBeUndefined();
     expect(host.textContent).toContain('Cable USB-C');
     expect(host.textContent).toContain('{producto}');
     expect(host.textContent).toContain('{precio}');
@@ -76,8 +84,7 @@ describe('CatalogCustomizer', () => {
   it('suggests a name-based link without changing it when the business name changes', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     await act(async () => root.render(<CatalogCustomizer config={config} categories={[]} products={[product]} canEdit onSave={onSave} onUploadCover={vi.fn()} onUploadLogo={vi.fn()} onUploadCategoryPhoto={vi.fn()} onUploadShareImage={vi.fn()}/>));
-    const openBusiness = [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Datos del negocio'));
-    await act(async () => openBusiness?.click());
+    await openSection('Datos públicos', 'Identidad del negocio');
 
     const businessName = [...host.querySelectorAll<HTMLInputElement>('input')].find(input => input.value === 'Tienda de prueba');
     await act(async () => {
@@ -97,8 +104,7 @@ describe('CatalogCustomizer', () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await act(async () => root.render(<CatalogCustomizer config={config} categories={[]} products={[]} canEdit onSave={onSave} onUploadCover={vi.fn()} onUploadLogo={vi.fn()} onUploadCategoryPhoto={vi.fn()} onUploadShareImage={vi.fn()}/>));
-    const openBusiness = [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Datos del negocio'));
-    await act(async () => openBusiness?.click());
+    await openSection('Datos públicos', 'Identidad del negocio');
     const businessName = [...host.querySelectorAll<HTMLInputElement>('input')].find(input => input.value === 'Tienda de prueba');
     await act(async () => { if (businessName) setInputValue(businessName, 'Tienda guardada'); });
     const save = [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Guardar cambios'));
@@ -115,8 +121,7 @@ describe('CatalogCustomizer', () => {
     const { suggestCatalogSlug } = await import('../../lib/catalogSlug');
     vi.mocked(suggestCatalogSlug).mockResolvedValueOnce('bazar-lucia-2');
     await act(async () => root.render(<CatalogCustomizer config={config} categories={[]} products={[product]} canEdit onSave={onSave} onUploadCover={vi.fn()} onUploadLogo={vi.fn()} onUploadCategoryPhoto={vi.fn()} onUploadShareImage={vi.fn()}/>));
-    const openBusiness = [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Datos del negocio'));
-    await act(async () => openBusiness?.click());
+    await openSection('Datos públicos', 'Identidad del negocio');
     const slugInput = host.querySelector<HTMLInputElement>('input[aria-label="Tu link"]');
     await act(async () => {
       if (slugInput) setInputValue(slugInput, 'bazar-lucia');
@@ -131,8 +136,7 @@ describe('CatalogCustomizer', () => {
   it('enables save and persists a change to only the announcement ribbon color', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     await act(async () => root.render(<CatalogCustomizer config={config} categories={[]} products={[product]} canEdit onSave={onSave} onUploadCover={vi.fn()} onUploadLogo={vi.fn()} onUploadCategoryPhoto={vi.fn()} onUploadShareImage={vi.fn()}/>));
-    const openTheme = [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Tema y ambientación'));
-    await act(async () => openTheme?.click());
+    await openSection('Diseño', 'Tema y ambientación');
 
     const ribbonMode = host.querySelector<HTMLSelectElement>('select[aria-label="Color de la cinta"]');
     await act(async () => {
@@ -154,8 +158,7 @@ describe('CatalogCustomizer', () => {
   it('defaults to hiding out-of-stock products and saves the catalog toggle', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     await act(async () => root.render(<CatalogCustomizer config={config} categories={[]} products={[product]} canEdit onSave={onSave} onUploadCover={vi.fn()} onUploadLogo={vi.fn()} onUploadCategoryPhoto={vi.fn()} onUploadShareImage={vi.fn()}/>));
-    const openDisplay = [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Qué se muestra'));
-    await act(async () => openDisplay?.click());
+    await openSection('Productos y categorías', 'Qué se muestra');
     const showOutOfStock = [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find(input => input.closest('label')?.textContent?.includes('Mostrar productos sin stock'));
     expect(showOutOfStock?.checked).toBe(false);
     await act(async () => { showOutOfStock?.click(); });
@@ -168,8 +171,7 @@ describe('CatalogCustomizer', () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const productWithPhoto = { ...product, images: ['https://assets.test/cable.webp'] };
     await act(async () => root.render(<CatalogCustomizer config={config} categories={[category]} products={[productWithPhoto]} canEdit onSave={onSave} onUploadCover={vi.fn()} onUploadLogo={vi.fn()} onUploadCategoryPhoto={vi.fn()} onUploadShareImage={vi.fn()}/>));
-    const openDisplay = [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Qué se muestra'));
-    await act(async () => openDisplay?.click());
+    await openSection('Productos y categorías', 'Qué se muestra');
     const photoToggle = [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find(input => input.closest('label')?.textContent?.includes('Mostrar foto en las categorías'));
     expect(photoToggle?.checked).toBe(true);
     const selector = host.querySelector<HTMLSelectElement>('select[aria-label="Foto para Cables"]');
@@ -188,8 +190,7 @@ describe('CatalogCustomizer', () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const productWithPhoto = { ...product, images: ['https://assets.test/cable.webp'] };
     await act(async () => root.render(<CatalogCustomizer config={config} categories={[category]} products={[productWithPhoto]} canEdit onSave={onSave} onUploadCover={vi.fn()} onUploadLogo={vi.fn()} onUploadCategoryPhoto={vi.fn()} onUploadShareImage={vi.fn()}/>));
-    const openDisplay = [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Qué se muestra'));
-    await act(async () => openDisplay?.click());
+    await openSection('Productos y categorías', 'Qué se muestra');
 
     const allPhotoSelector = host.querySelector<HTMLSelectElement>('select[aria-label="Foto para Todos"]');
     expect(allPhotoSelector?.options[0].textContent).toBe('Automática');
@@ -209,8 +210,7 @@ describe('CatalogCustomizer', () => {
   it('uploads and restores the automatic Todos photo', async () => {
     const onUploadCategoryPhoto = vi.fn().mockResolvedValue('https://assets.test/custom-all.webp');
     await act(async () => root.render(<CatalogCustomizer config={config} categories={[]} products={[{ ...product, images: ['https://assets.test/cable.webp'] }]} canEdit onSave={vi.fn()} onUploadCover={vi.fn()} onUploadLogo={vi.fn()} onUploadCategoryPhoto={onUploadCategoryPhoto} onUploadShareImage={vi.fn()}/>));
-    const openDisplay = [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Qué se muestra'));
-    await act(async () => openDisplay?.click());
+    await openSection('Productos y categorías', 'Qué se muestra');
 
     const fileInput = host.querySelector<HTMLInputElement>('input[type="file"]');
     const file = new File(['image'], 'todos.webp', { type: 'image/webp' });

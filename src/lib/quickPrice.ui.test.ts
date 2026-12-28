@@ -21,7 +21,7 @@ describe('quick price UI contract', () => {
   it('shows the requested read-only product details', () => {
     expect(page).toContain('selectedProduct.name');
     expect(page).toContain('selectedProduct.salePrice');
-    expect(page).toContain('Stock disponible');
+    expect(page).toContain('visibleStock(selectedProduct)');
     expect(page).toContain('Código de barras');
     expect(page).toContain('Variante / modelo');
     expect(page).toContain('getProductImage(selectedProduct)');
@@ -38,7 +38,7 @@ describe('quick price UI contract', () => {
   it('uses the allowed holdings catalog for scan/search and resolves selection by ID', () => {
     expect(page).toContain('getVisibleQuickPriceProducts({');
     expect(page).toContain('findProductByBarcode(visibleProducts, rawCode)');
-    expect(page).toContain('searchProducts(visibleProducts, debouncedSearch)');
+    expect(page).toContain('searchQuickPriceProducts(visibleProducts, query, productCodes)');
     expect(page).toContain('resolveSelectedProduct(visibleProducts, selectedProductId)');
     expect(page).toContain('El producto ya no está disponible');
     expect(page).not.toContain('useState<Product | null>');

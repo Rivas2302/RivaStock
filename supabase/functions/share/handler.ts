@@ -190,7 +190,7 @@ export function createShareHandler(options: ShareHandlerOptions): (request: Requ
         if (!canonicalSlug) return notFound(request.method);
         if (canonicalSlug !== slug) {
           const requestedRoute = requestUrl.searchParams.get('canonical');
-          const canonicalRoute = requestedRoute === 'catalogo' || requestedRoute === 'ofertas' ? requestedRoute : 'p';
+          const canonicalRoute = requestedRoute === 'catalogo' || requestedRoute === 'ofertas' ? requestedRoute : 'catalogo';
           return redirectToCanonical(origin, canonicalSlug, productId, canonicalRoute);
         }
         return notFound(request.method);
@@ -313,7 +313,7 @@ export function createShareHandler(options: ShareHandlerOptions): (request: Requ
       }
 
       const requestedRoute = requestUrl.searchParams.get('canonical');
-      const canonicalRoute = requestedRoute === 'catalogo' || requestedRoute === 'ofertas' ? requestedRoute : 'p';
+      const canonicalRoute = requestedRoute === 'catalogo' || requestedRoute === 'ofertas' ? requestedRoute : 'catalogo';
       const canonicalUrl = `${origin}/${canonicalRoute}/${encodeURIComponent(slug)}${productId ? `/${encodeURIComponent(productId)}` : ''}`;
       const html = renderShareHtml({
         canonicalUrl,

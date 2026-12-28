@@ -39,13 +39,15 @@ describe('mobile navigation visibility', () => {
     expect(new Set(primary.map(item => item?.path)).size).toBe(4);
   });
 
-  it('uses the five approved navigation groups', () => {
-    expect(NAVIGATION_GROUPS.map(group => group.label)).toEqual([
-      'Vender', 'Productos', 'Clientes y proveedores', 'Dinero', 'Herramientas',
-    ]);
-    expect(DESKTOP_NAVIGATION_GROUPS.map(group => group.label)).toEqual([
-      'Vender', 'Productos', 'Relaciones', 'Clientes y proveedores', 'Dinero', 'Herramientas',
-    ]);
+  it('keeps the navigation groups and advanced tools available on both layouts', () => {
+    const mobile = NAVIGATION_GROUPS.map(group => group.label);
+    const desktop = DESKTOP_NAVIGATION_GROUPS.map(group => group.label);
+    expect(mobile.slice(0, 5)).toEqual(['Vender', 'Productos', 'Clientes y proveedores', 'Dinero', 'Herramientas']);
+    expect(desktop.slice(0, 6)).toEqual(['Vender', 'Productos', 'Relaciones', 'Clientes y proveedores', 'Dinero', 'Herramientas']);
+    for (const groups of [NAVIGATION_GROUPS, DESKTOP_NAVIGATION_GROUPS]) {
+      expect(groups.some(group => (group.paths as readonly string[]).includes('/herramientas-avanzadas'))).toBe(true);
+      expect(new Set(groups.map(group => group.label)).size).toBe(groups.length);
+    }
   });
 
   it('places Revendedores after Proveedores in the mobile group without using a bottom-bar slot', () => {

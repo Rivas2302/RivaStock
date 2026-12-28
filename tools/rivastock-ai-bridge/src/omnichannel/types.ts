@@ -16,5 +16,5 @@ export type AgentTextModel = 'qwen-0.6b' | 'qwen-1.7b' | 'codex-luna' | 'codex-s
 export type CodexAgentModel = Extract<AgentTextModel, `codex-${string}`>;
 export interface AgentHistoryMessage { role: 'customer' | 'assistant'; text: string }
 export function agentTextModel(value: unknown): AgentTextModel {
-  return value === 'qwen-1.7b' || value === 'codex-luna' || value === 'codex-sol' || value === 'codex-astra' ? value : 'qwen-0.6b';
+  return value === 'qwen-0.6b' || value === 'qwen-1.7b' || value === 'codex-sol' || value === 'codex-astra' ? value : 'codex-luna';
 }

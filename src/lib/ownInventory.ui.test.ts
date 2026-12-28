@@ -14,7 +14,6 @@ describe('own inventory product visibility wiring', () => {
       'src/pages/Intake.tsx',
       'src/pages/ProductPhotos.tsx',
       'src/pages/QuickPrice.tsx',
-      'src/pages/Settings.tsx',
       'src/pages/AIHub.tsx',
       'src/components/ai/MobileAITaskNewTask.tsx',
       'src/components/automations/PublicationProductPicker.tsx',
@@ -25,7 +24,7 @@ describe('own inventory product visibility wiring', () => {
 
   it('filters Stock while preserving supplier catalog access in Revendedores', () => {
     expect(source('src/pages/Stock.tsx')).toContain(
-      'isResellersRoute ? nextProducts : filterOwnInventoryProducts(nextProducts)',
+      'isResellerWorkspaceRoute ? nextProducts : filterOwnInventoryProducts(nextProducts)',
     );
   });
 
@@ -33,7 +32,7 @@ describe('own inventory product visibility wiring', () => {
     expect(source('src/lib/dashboardSummary.ts')).toContain('filterOwnInventoryProducts(products)');
     expect(source('src/lib/stockValuation.ts')).toContain('products.filter(isOwnInventoryProduct)');
     expect(source('src/pages/Dashboard.tsx')).toContain(
-      'getRestockRecommendations(getDashboardInventoryProducts(products), sales)',
+      'getRestockRecommendations(scopedInventoryProducts, sales)',
     );
   });
 

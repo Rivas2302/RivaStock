@@ -13,15 +13,15 @@ describe('dashboard valuation wiring', () => {
 
   it('loads owner attribution and holdings before showing stock KPIs', () => {
     expect(dashboard).toContain('min_stock,inventory_owner_id');
-    expect(dashboard).toContain('holdingsEnabled ? getInventoryHoldings(user.uid)');
-    expect(dashboard).toContain("db.list<InventoryOwner>('inventory_owners', user.uid)");
+    expect(dashboard).toContain('holdingsEnabled ? getInventoryHoldings(userId)');
+    expect(dashboard).toContain("db.list<InventoryOwner>('inventory_owners', userId)");
     expect(dashboard).toContain('filterInventoryOwnersByMembership(owners, allowedInventoryOwnerIds)');
-    expect(dashboard).toContain('if (!user || inventoryAccessError)');
+    expect(dashboard).toContain('if (!userId || inventoryAccessError)');
   });
 
   it('requests catalog-only state and excludes those products from restock suggestions', () => {
     expect(dashboard).toContain('min_stock,inventory_owner_id,catalog_only');
-    expect(dashboard).toContain('getRestockRecommendations(getDashboardInventoryProducts(products), sales)');
+    expect(dashboard).toContain('getRestockRecommendations(scopedInventoryProducts, sales)');
   });
   it('keeps the selector, financial stock KPIs, category chart and PDF on the same scope', () => {
     expect(dashboard).toContain('selectStockValuationOwner(visibleOwners, selectedOwnerId, defaultInventoryOwnerId)');
@@ -30,7 +30,7 @@ describe('dashboard valuation wiring', () => {
       expect(dashboard).toContain(`value: valuation.${metric}`);
     }
     expect(dashboard).toContain('valuation.stockByCategory');
-    expect(dashboard).toContain('k.scope ? `${k.title} — ${k.scope}` : k.title');
+    expect(dashboard).toContain('kpi.scope &&');
   });
 });
 const owners = [owner('primary', true), owner('other')];

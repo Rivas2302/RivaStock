@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BookOpen, Plus, Save, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { rpc } from '../../lib/omnichannel/api';
+import AgentTrainingChat from './AgentTrainingChat';
 
 type FAQ = { question: string; answer: string };
 type TextModel = 'qwen-0.6b' | 'qwen-1.7b' | 'codex-luna' | 'codex-sol' | 'codex-astra';
@@ -55,17 +56,18 @@ export default function AgentTrainingPanel() {
       <div><h3 id="agent-training-title" className="font-semibold">Entrenar la IA de la bandeja</h3>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">Definí cómo saluda, qué hace si no sabe y cómo responde las preguntas frecuentes.</p></div>
     </div>
+    <AgentTrainingChat />
     <fieldset disabled={!loaded || busy} className="space-y-4">
       <label className="block space-y-1 text-sm">
         <span className="font-semibold">Modelo de respuestas</span>
         <select className={field} value={config.textModel} onChange={e=>update({textModel:e.target.value as TextModel})}>
-          <option value="codex-luna">GPT-6 Luna · Codex</option>
+          <option value="codex-luna">GPT-6 Luna · Muy alta</option>
           <option value="codex-sol">GPT-6.1 Sol · Codex</option>
           <option value="codex-astra">GPT-6 Astra · Codex</option>
           <option value="qwen-0.6b">Qwen3 0.6B · Local, rápido</option>
           <option value="qwen-1.7b">Qwen3 1.7B · Local, mayor capacidad</option>
         </select>
-        <span className="block text-[var(--ink-muted)]">Codex usa la cuenta que inició sesión en el Bridge y consume su cuota. Las consultas directas de stock responden con datos actuales sin generar texto con el modelo. Qwen se ejecuta localmente y Qwen3 1.7B requiere una descarga inicial de aproximadamente 2,15 GB.</span>
+        <span className="block text-[var(--ink-muted)]">Codex usa la cuenta que inició sesión en el Bridge y consume su cuota. Las respuestas de Codex usan razonamiento muy alto. Las consultas directas de stock responden con datos actuales sin generar texto con el modelo. Qwen se ejecuta localmente y Qwen3 1.7B requiere una descarga inicial de aproximadamente 2,15 GB.</span>
       </label>
       <p className="text-sm text-[var(--ink-muted)]">La IA usa los mensajes recientes de cada conversación para interpretar referencias y continuar búsquedas.</p>
       <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 accent-[var(--brand)]" checked={config.fullStock}
@@ -105,8 +107,8 @@ export default function AgentTrainingPanel() {
     </fieldset>
     {notice && <p role="status" className="text-sm text-[var(--ink-muted)]">{notice}</p>}
     <div className="space-y-2 border-t border-[var(--line)] pt-4">
-      <h4 className="text-sm font-semibold">Probar respuestas</h4>
-      <p className="text-sm text-[var(--ink-muted)]">Usa la configuración guardada. Esta prueba no envía mensajes.</p>
+      <h4 className="text-sm font-semibold">Probar respuestas directas de FAQ y stock</h4>
+      <p className="text-sm text-[var(--ink-muted)]">Esta consulta revisa las respuestas directas guardadas. Para conversar con Luna usá el chat de entrenamiento. No se envían mensajes a clientes.</p>
       <input className={field} value={question} maxLength={1500} placeholder="¿Tenés joystick PS3?" onChange={e=>setQuestion(e.target.value)}/>
       <button type="button" className={button} disabled={!loaded || busy || dirty || question.trim().length<2} onClick={()=>void test()}>Probar</button>
       {preview && <p role="status" className="whitespace-pre-wrap rounded-lg bg-[var(--surface-muted)] p-3 text-sm">{preview}</p>}

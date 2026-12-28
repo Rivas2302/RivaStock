@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Sale } from '../types';
-import { getSalesPageEditPlan } from './sales';
+import { getSaleLineItems, getSalesPageEditPlan } from './sales';
 
 function sale(overrides: Partial<Sale> = {}): Sale {
   return {
@@ -32,17 +32,17 @@ describe('sales page edit routing', () => {
     }))).toEqual({ allowed: true, rpc: 'edit_pos_sale' });
   });
 
-  it('blocks scalar editing of a multi-line POS sale with an explicit recovery message', () => {
-    expect(getSalesPageEditPlan(sale({
+  it('routes multi-line POS sales through the line-aware writer and preserves each item', () => {
+    const current = sale({
       source: 'pos',
       items: [
         { productId: 'product-a', productName: 'Product A', quantity: 1, price: 10 },
         { productId: 'product-b', productName: 'Product B', quantity: 2, price: 5 },
       ],
-    }))).toEqual({
-      allowed: false,
-      reason: 'Esta venta POS tiene varios productos. Para conservar sus lineas y stock, elimina la venta y volve a registrarla desde el POS.',
     });
+    expect(getSalesPageEditPlan(current)).toEqual({ allowed: true, rpc: 'edit_pos_sale' });
+    expect(getSaleLineItems(current).map(item => [item.productId, item.quantity, item.unitPrice]))
+      .toEqual([['product-a', 1, 10], ['product-b', 2, 5]]);
   });
 
   it('keeps quote-derived sales read-only from the sales page', () => {

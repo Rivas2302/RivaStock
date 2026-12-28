@@ -373,6 +373,7 @@ export function normalizeSalesReport(data: unknown): SalesReportData {
         date: reportText(row.date),
         productName: reportText(row.productName ?? row.product_name, 'Producto sin nombre'),
         quantity: reportNumber(row.quantity),
+        unitPrice: row.unitPrice == null && row.unit_price == null ? null : reportNumber(row.unitPrice ?? row.unit_price),
         subtotal: reportNumber(row.subtotal),
         discount: reportNumber(row.discount),
         adjustment: reportNumber(row.adjustment),

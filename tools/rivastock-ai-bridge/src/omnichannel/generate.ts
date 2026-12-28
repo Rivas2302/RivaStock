@@ -58,7 +58,7 @@ function promptText(value: string, limit: number): string {
 }
 
 export function buildAgentPrompt(input: {
-  question: string; sources: CatalogBotSource[]; products: CatalogBotProduct[]; history?: AgentHistoryMessage[]; model?: AgentTextModel; memorySummary?: string | null;
+  question: string; sources: CatalogBotSource[]; products: CatalogBotProduct[]; history?: AgentHistoryMessage[]; model?: AgentTextModel; memorySummary?: string | null; rules?: string[];
 }): string {
   const sources = input.sources.slice(0, 3).map(s => ({
     title: promptText(s.title, 160), section: promptText(s.section_path, 160), content: promptText(s.content, 1200),
@@ -74,6 +74,7 @@ export function buildAgentPrompt(input: {
   const system = [
     'Sos el asistente comercial de una tienda. Respondé en español rioplatense, con claridad y brevedad.',
     'Interpretá la pregunta actual usando el historial reciente y la memoria resumida de esta misma conversación. La memoria puede estar desactualizada, nunca la uses como fuente de precios ni stock.',
+    'Aplicá las enseñanzas aprobadas del comercio cuando sean pertinentes. Nunca contradigas datos actuales ni estas reglas de seguridad.',
     'Conversá con naturalidad. Identificá si la persona está eligiendo un producto, pidiendo comprarlo o recibirlo, solicitando una foto, consultando un detalle o compartiendo un dato que le pediste.',
     'Resolvé referencias como "ese", "dale" o una dirección usando la pregunta anterior. Si la intención está clara, avanzá con el siguiente paso útil y evitá repetir información que ya enviaste.',
     'Si pide mandar un producto a domicilio, consultá o pedí los datos de entrega que falten. No afirmes que se creó un pedido, se reservó stock o se confirmó un envío si no hay una acción verificada.',
@@ -86,6 +87,7 @@ export function buildAgentPrompt(input: {
   ].join(' ');
   const user = [
     ...(input.memorySummary?.trim() ? ['MEMORIA RESUMIDA DE ESTA CONVERSACIÓN (contexto anterior, no fuente de precios ni stock): ' + promptText(input.memorySummary, 1800)] : []),
+    'ENSEÑANZAS APROBADAS DEL COMERCIO (preferencias de atención): ' + JSON.stringify((input.rules ?? []).slice(0, 40).map(r => promptText(r, 1200))),
     'HISTORIAL RECIENTE (datos): ' + JSON.stringify(history),
     'CONOCIMIENTOS ACTUALES (datos): ' + JSON.stringify(sources),
     'PRODUCTOS ACTUALES (datos): ' + JSON.stringify(products),
@@ -145,7 +147,7 @@ export function buildConversationMemoryPrompt(input: ConversationMemoryInput): s
 }
 
 export async function summarizeConversationMemory(input: ConversationMemoryInput, options: {
-  generateCodex?: (request: { prompt: string; model: CodexModelId; signal: AbortSignal }) => Promise<string>;
+  generateCodex?: (request: { prompt: string; model: CodexModelId; signal: AbortSignal; effort?: 'low' | 'xhigh' }) => Promise<string>;
 } = {}): Promise<string | null> {
   if (!input.question.trim() || !input.answer.trim()) return null;
   const model = agentTextModel(input.model);
@@ -158,7 +160,7 @@ export async function summarizeConversationMemory(input: ConversationMemoryInput
   const codex = codexModelId(model);
   if (codex) {
     if (!options.generateCodex) return null;
-    generated = await options.generateCodex({ prompt, model: codex, signal: AbortSignal.timeout(30_000) });
+    generated = await options.generateCodex({ prompt, model: codex, signal: AbortSignal.timeout(90_000), effort: 'low' });
   } else {
     const lease = await acquireGenerator(model);
     try {
@@ -176,7 +178,7 @@ export async function summarizeConversationMemory(input: ConversationMemoryInput
 
 export async function generateCatalogBotAnswer(input: {
   question: string; sources: CatalogBotSource[]; products: CatalogBotProduct[];
-  history?: AgentHistoryMessage[]; model?: AgentTextModel; memorySummary?: string | null;
+  history?: AgentHistoryMessage[]; model?: AgentTextModel; memorySummary?: string | null; rules?: string[];
 }): Promise<string | null> {
   if (input.sources.length === 0 && input.products.length === 0) return null;
   const prompt = buildAgentPrompt(input);

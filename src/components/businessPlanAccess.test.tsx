@@ -41,6 +41,7 @@ vi.mock('../components/ThemeProvider', () => ({ useTheme: mocks.useTheme }));
 import Layout from './Layout';
 import RequireBusinessModule from './RequireBusinessModule';
 import Settings from '../pages/Settings';
+import AdvancedTools from '../pages/AdvancedTools';
 
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { configurable: true, value: true });
 
@@ -58,6 +59,8 @@ describe('business plan UI access', () => {
   const render = async (ui: ReactElement) => {
     await act(async () => { root.render(ui); });
   };
+
+  const renderAdvancedTools = async () => render(<MemoryRouter><AdvancedTools/></MemoryRouter>);
 
   const renderLayout = async () => render(
     <MemoryRouter>
@@ -104,9 +107,11 @@ describe('business plan UI access', () => {
   it('shows IA and Automatizaciones for the internal plan', async () => {
     mocks.businessPlan = { plan: internalPlan, loading: false, error: null };
     await renderLayout();
-    await vi.waitFor(() => expect(host.querySelector('a[href="/ia"]')).not.toBeNull());
+    await vi.waitFor(() => expect(host.querySelector('a[href="/herramientas-avanzadas"]')).not.toBeNull());
+    await renderAdvancedTools();
     expect(host.querySelector('a[href="/ia"]')).not.toBeNull();
     expect(host.querySelector('a[href="/automatizaciones"]')).not.toBeNull();
+    expect(host.querySelector('a[href="/ia/conocimientos"]')).not.toBeNull();
   });
 
   it('hides plan modules for collaborators on a base plan', async () => {
@@ -119,12 +124,12 @@ describe('business plan UI access', () => {
 
   it('keeps the last verified plan modules visible while revalidating and fails closed without a plan', async () => {
     mocks.businessPlan = { plan: internalPlan, loading: true, error: null };
-    await renderLayout();
+    await renderAdvancedTools();
     expect(host.querySelector('a[href="/ia"]')).not.toBeNull();
     expect(host.querySelector('a[href="/automatizaciones"]')).not.toBeNull();
 
     mocks.businessPlan = { plan: null, loading: false, error: new Error('unavailable') };
-    await renderLayout();
+    await renderAdvancedTools();
     expect(host.querySelector('a[href="/ia"]')).toBeNull();
     expect(host.querySelector('a[href="/automatizaciones"]')).toBeNull();
     expect(host.querySelector('a[href="/ventas"]')).toBeNull();
@@ -187,27 +192,22 @@ describe('business plan UI access', () => {
     expect(host.textContent).toContain('Cerrar sesión');
   });
 
-  it('hides the Facebook configuration tab for base and redirects direct tab access', async () => {
+  it('keeps removed Facebook tabs and owner-only channels inaccessible to collaborators', async () => {
+    mocks.auth.isOwner = false;
     mocks.auth.user = null;
     await render(
-      <MemoryRouter initialEntries={['/config']}>
-        <Routes>
-          <Route path="/" element={<CurrentPath/>}/>
-          <Route path="/config" element={<Settings/>}/>
-        </Routes>
+      <MemoryRouter initialEntries={['/config?tab=facebook']}>
+        <Routes><Route path="/config" element={<Settings/>}/></Routes>
       </MemoryRouter>,
     );
-    expect([...host.querySelectorAll('.settings-tabs button')].some((button) => button.textContent?.includes('Facebook'))).toBe(false);
-
+    expect([...host.querySelectorAll('.settings-tabs button')].some(button => button.textContent?.includes('Facebook'))).toBe(false);
     await render(
-      <MemoryRouter key="facebook-direct" initialEntries={['/config?tab=facebook']}>
-        <Routes>
-          <Route path="/" element={<CurrentPath/>}/>
-          <Route path="/config" element={<Settings/>}/>
-        </Routes>
+      <MemoryRouter key="channels-direct" initialEntries={['/config?tab=channels']}>
+        <Routes><Route path="/config" element={<Settings/>}/></Routes>
       </MemoryRouter>,
     );
-    expect(host.querySelector('[data-testid="current-path"]')?.textContent).toBe('/');
-    expect(mocks.showToast).toHaveBeenCalledWith('Este módulo no está incluido en tu plan.', 'error');
+    const tabs = [...host.querySelectorAll('.settings-tabs button')];
+    expect(tabs.some(button => button.textContent?.includes('Canales'))).toBe(false);
+    expect(tabs.find(button => button.textContent?.includes('General'))?.className).toContain('text-');
   });
 });

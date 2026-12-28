@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep, win32 } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isNewerExtensionVersion } from '../extensions/facebook/extension-update.js';
@@ -114,10 +114,12 @@ export function findChromeExtensionInstall(profileDirectories, extensionId, expe
       try { preferences = JSON.parse(preferencesText); } catch { continue; }
       const entry = preferences?.extensions?.settings?.[extensionId];
       if (!entry || entry.state === 0 || typeof entry.path !== 'string' || entry.location !== 4) continue;
-      if (!isAbsolute(entry.path)) continue;
-      const extensionPath = resolve(entry.path);
-      if (found.some(item => item.profileName === basename(profileDirectory.path) && item.extensionPath === extensionPath)) continue;
-      found.push({ profileName: basename(profileDirectory.path), extensionPath, expectedName });
+      const paths = win32.isAbsolute(entry.path) && !entry.path.startsWith('/') ? win32 : { isAbsolute, resolve, basename };
+      if (!paths.isAbsolute(entry.path)) continue;
+      const extensionPath = paths.resolve(entry.path);
+      const profileName = paths.basename(profileDirectory.path);
+      if (found.some(item => item.profileName === profileName && item.extensionPath === extensionPath)) continue;
+      found.push({ profileName, extensionPath, expectedName });
     }
   }
   return found;

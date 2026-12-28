@@ -27,7 +27,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== 'POST' || req.headers.has('origin')) return jsonResponse({ error: 'Acceso denegado' }, 403);
   if (!db) return jsonResponse({ error: 'Sin configurar' }, 503);
   const body = await readJsonLimited(req, 16_384);
-  if (!body || !isUuid(body.worker_id) || !['claim','claim_v2','context','complete','fail','media','media_config','memory_read','memory_write'].includes(String(body.action))) {
+  if (!body || !isUuid(body.worker_id) || !['claim','claim_v2','context','complete','fail','media','media_config','memory_read','memory_write','training_claim','training_complete','training_fail'].includes(String(body.action))) {
     return jsonResponse({ error: 'Solicitud inválida' }, 400);
   }
   const owner = await authorizeWorker(req, body, db);
@@ -39,6 +39,16 @@ Deno.serve(async (req: Request) => {
   if (body.action === 'media_config') {
     const {data,error}=await db.from('omni_settings').select('agent_multimedia_enabled').eq('owner_uid',owner).maybeSingle();
     return jsonResponse({data:{enabled:!error && data?.agent_multimedia_enabled===true}});
+  }
+  if (body.action === 'training_claim' || body.action === 'training_complete' || body.action === 'training_fail') {
+    if (body.action !== 'training_claim' && !isUuid(body.id)) return jsonResponse({ error: 'Turno inválido' },400);
+    if (body.action === 'training_complete' && (typeof body.text !== 'string' || body.text.length > 5000))
+      return jsonResponse({ error: 'Enseñanza inválida' },400);
+    const { data, error } = await db.rpc('omni_training_worker', {
+      p_action: String(body.action).replace('training_',''), p_owner: owner, p_worker: body.worker_id,
+      p_id: body.id ?? null, p_text: body.action === 'training_complete' ? body.text : null,
+    });
+    return error ? jsonResponse({ error: 'No se pudo procesar la enseñanza' },409) : jsonResponse({ data });
   }
   if (body.action !== 'claim' && body.action !== 'claim_v2' && !isUuid(body.id)) return jsonResponse({ error: 'Turno inválido' }, 400);
   if (body.action === 'memory_read' || body.action === 'memory_write') {
@@ -60,11 +70,18 @@ Deno.serve(async (req: Request) => {
     try { return await fetchWorkerMedia(ref,zernioKey); }
     catch { return jsonResponse({ error: 'Adjunto no disponible' },502); }
   }
-  if (body.action === 'context' && (!Array.isArray(body.embedding) || body.embedding.length !== 384
-    || body.embedding.some(v => typeof v !== 'number' || !Number.isFinite(v))
-    || body.model !== 'Xenova/multilingual-e5-small')) return jsonResponse({ error: 'Embedding inválido' }, 400);
+  if (body.action === 'context' && (body.model !== 'Xenova/multilingual-e5-small' ||
+    (body.embedding !== null && (!Array.isArray(body.embedding) || body.embedding.length !== 384
+      || body.embedding.some(v => typeof v !== 'number' || !Number.isFinite(v)))))) return jsonResponse({ error: 'Embedding inválido' }, 400);
   if (body.action === 'complete' && (typeof body.answer !== 'string' || body.answer.length > 1000)) {
     return jsonResponse({ error: 'Respuesta inválida' }, 400);
+  }
+  if (body.action === 'context') {
+    const { data, error } = await db.rpc('omni_suggestion_context_v2', {
+      p_owner: owner, p_worker: body.worker_id, p_id: body.id,
+      p_payload: { embedding: body.embedding, model: body.model, question: typeof body.question === 'string' ? body.question.slice(0,1500) : '' },
+    });
+    return error ? jsonResponse({ error: 'No se pudo obtener el contexto' },409) : jsonResponse({ data });
   }
   const { data, error } = await db.rpc('omni_suggestion_worker', {
     p_action: body.action, p_owner: owner, p_worker: body.worker_id, p_id: body.id ?? null,

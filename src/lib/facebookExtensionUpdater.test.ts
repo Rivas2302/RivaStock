@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, resolve, win32 } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { extensionArchive, extensionFiles } from '../../scripts/package-facebook-extension.mjs';
@@ -45,7 +45,7 @@ describe('Facebook extension updater', () => {
       { path: 'C:\\Chrome\\Profile 1', preferencesText: JSON.stringify({ extensions: { settings: { [extensionId]: { path: 'C:\\Store\\extension', state: 1, location: 1 } } } }) },
     ];
     expect(findChromeExtensionInstall(profiles, extensionId, localManifest.name)).toEqual([
-      { profileName: 'Default', extensionPath: resolve('C:\\Riva\\facebook'), expectedName: localManifest.name },
+      { profileName: 'Default', extensionPath: win32.resolve('C:\\Riva\\facebook'), expectedName: localManifest.name },
     ]);
   });
 
@@ -58,7 +58,7 @@ describe('Facebook extension updater', () => {
       } } }),
     }];
     expect(findChromeExtensionInstall(profiles, extensionId, localManifest.name)).toEqual([
-      { profileName: 'Default', extensionPath: resolve('C:\\Users\\Riva\\Downloads\\rivastock-facebook'), expectedName: localManifest.name },
+      { profileName: 'Default', extensionPath: win32.resolve('C:\\Users\\Riva\\Downloads\\rivastock-facebook'), expectedName: localManifest.name },
     ]);
   });
 
