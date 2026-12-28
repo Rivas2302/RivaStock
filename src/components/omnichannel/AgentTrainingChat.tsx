@@ -10,6 +10,7 @@ type Turn = {
   id: string; instruction: string; reply: string | null; proposal: string | null;
   status: 'queued' | 'processing' | 'proposed' | 'answered' | 'approved' | 'rejected' | 'failed' | 'superseded';
   replaces_id: string | null;
+  parent_turn_id?:string|null;
 };
 type Draft = { text:string; replace_id:string|null; revision:number };
 const draftKey=(text:string,replace:string|null)=>JSON.stringify([text,replace]);
@@ -142,7 +143,7 @@ export default function AgentTrainingChat({ initialMessage = '', sourceSuggestio
     <div className="max-h-96 space-y-3 overflow-y-auto rounded-lg bg-[var(--surface-muted)] p-3" role="log" aria-label="Conversación de entrenamiento">
       {!turns.length && <p className="text-sm text-[var(--ink-muted)]">Por ejemplo, «Cuando alguien elige un producto, preguntale si quiere retirarlo o recibirlo».</p>}
       {turns.map(t => <div key={t.id} className="space-y-2">
-        <div className="ml-auto max-w-[90%] whitespace-pre-wrap rounded-xl bg-[var(--brand-soft)] p-3 text-sm text-[var(--ink)]"><span className="mb-1 block text-xs font-semibold">Vos</span>{t.instruction}</div>
+        {!t.parent_turn_id && <div className="ml-auto max-w-[90%] whitespace-pre-wrap rounded-xl bg-[var(--brand-soft)] p-3 text-sm text-[var(--ink)]"><span className="mb-1 block text-xs font-semibold">Vos</span>{t.instruction}</div>}
         <div className="max-w-[95%] space-y-2 rounded-xl bg-[var(--surface)] p-3 text-sm">
           <span className="block text-xs font-semibold">Asistente</span>
           {t.reply && <p className="whitespace-pre-wrap">{t.reply}</p>}

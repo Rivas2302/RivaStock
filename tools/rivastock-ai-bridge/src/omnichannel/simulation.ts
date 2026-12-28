@@ -4,6 +4,7 @@ import type { AgentHistoryMessage, CatalogBotProduct, CatalogBotSkill } from './
 
 export interface TeachingSimulation {
   id: string; questions: string[]; current_rules: string[]; candidate_rules: string[]; model: string;
+  regression_replay?:boolean;
   skills_by_turn?: CatalogBotSkill[][];
 }
 type Fixture = CatalogBotProduct & { id: string };
@@ -100,7 +101,7 @@ export async function runTeachingSimulation(job:TeachingSimulation, generateCode
   }
   // Independent histories prevent the candidate from influencing the baseline.
   try {
-    const current=await branch(job.current_rules);
+    const current=job.regression_replay?[]:await branch(job.current_rules);
     const candidate=await branch(job.candidate_rules);
     deadline.throwIfAborted();
     return {fixture:'catalogo_sintetico_v1',current,candidate};

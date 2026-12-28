@@ -24,3 +24,11 @@ test('cold or failed embeddings do not block a response', async () => {
   assert.equal(await boundedEmbedding(new Promise(() => {}), 5),null);
   assert.equal(await boundedEmbedding(Promise.reject(new Error('cold')), 50),null);
 });
+
+test('multiple independent proposals are validated without silently dropping rules',()=>{
+  assert.deepEqual(parseTrainingReply('{"reply":"Preparé dos reglas","proposals":["Ofrecer retiro","Informar horario"]}'),
+    {reply:'Preparé dos reglas',proposal:'Ofrecer retiro',proposals:['Ofrecer retiro','Informar horario']});
+  assert.equal(parseTrainingReply('{"reply":"Listo","proposals":["Ofrecer retiro",42]}'),null);
+  assert.equal(parseTrainingReply('{"reply":"Listo","proposals":["Igual","Igual"]}'),null);
+  assert.deepEqual(parseTrainingReply('{"reply":"Entendido","proposals":[]}'),{reply:'Entendido',proposal:null});
+});

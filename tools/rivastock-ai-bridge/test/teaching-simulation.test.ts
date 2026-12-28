@@ -29,6 +29,15 @@ test('simulation fails closed without the configured provider', async () => {
   await assert.rejects(runTeachingSimulation({id:'test',questions:['Busco auriculares'],current_rules:[],candidate_rules:[],model:'codex-luna'}),/Codex/);
 });
 
+test('regression replay runs only the candidate branch',async()=>{
+  let calls=0;
+  const result=await runTeachingSimulation({id:'replay',questions:['Busco S20'],current_rules:['Anterior'],
+    candidate_rules:['Nueva'],model:'codex-luna',regression_replay:true},async request=>{
+    calls++;assert.match(request.prompt,/Nueva/);return 'Auricular S20 Rosa';
+  });
+  assert.equal(calls,1);assert.deepEqual(result.current,[]);assert.deepEqual(result.candidate[0].shown_ids,['aur-1']);
+});
+
 test('a cancelled simulation never invokes the provider',async()=>{
   let called=false;
   await assert.rejects(runTeachingSimulation({id:'test',questions:['Busco auriculares'],current_rules:[],

@@ -118,9 +118,9 @@ Se verificó `npm test` con 289 archivos Vitest, 1.587 pruebas y 18 pruebas Node
 
 También aprobaron lint, compilación, control de secretos, presupuesto de 33 rutas y typecheck del Bridge. Los valores públicos de Supabase usados para compilar fueron ficticios. Las pruebas de regresión y agrupación ejecutaron SQL real sobre PGlite con datos sintéticos.
 
-La suite completa del Bridge encontró cuatro casos MCP que no pueden abrir sockets Unix por `EPERM` y quedó esperando. El diagnóstico se detuvo a los 20 segundos. La ejecución independiente del resto aprobó 308 pruebas, con una prueba de inferencia real omitida por configuración. Se excluyeron explícitamente los cuatro casos afectados para esa ejecución parcial. El diagnóstico conserva las fallas originales.
+La suite completa del Bridge encontró cuatro casos MCP que no pueden abrir sockets Unix por `EPERM` y quedó esperando. El diagnóstico se detuvo a los 20 segundos. La ejecución independiente del resto aprobó 309 pruebas, con una prueba de inferencia real omitida por configuración. Se excluyeron explícitamente los cuatro casos afectados para esa ejecución parcial. El diagnóstico conserva las fallas originales.
 
-La batería `test/unified-contracts.test.ts` y `test/unified-validation.test.ts` reúne 106 contratos deterministas, y `test/teaching-simulation.test.ts` agrega cuatro. No equivale a los 100 recorridos integrados de la sección 5 del plan. Los casos de SQL, interfaz y proveedor real se deben reconciliar en una matriz integrada.
+La batería `test/unified-contracts.test.ts` y `test/unified-validation.test.ts` reúne 106 contratos deterministas, y `test/teaching-simulation.test.ts` agrega cinco. No equivale a los 100 recorridos integrados de la sección 5 del plan. Los casos de SQL, interfaz y proveedor real se deben reconciliar en una matriz integrada.
 
 `node --import tsx test/benchmark-queue.ts` mide la cola con 1, 5, 10 y 25 conversaciones, cuatro turnos por conversación, un trabajo lento y un reintento por carga. El resultado se conserva en `docs/ai/benchmark-cola-local.json`. El proveedor tarda 8 ms simulados y no hay red. No permite inferir la latencia de Luna ni de Supabase.
 
@@ -131,3 +131,5 @@ La comparación completa antes y después, pruebas con el modelo real, Deno, ins
 ## Repetición previa de correcciones
 
 La migración 20261228225000 prepara pruebas relacionadas con las correcciones aprobadas. El worker reutiliza el simulador aislado con la propuesta candidata y verifica la expectativa previa antes de permitir su aprobación. La prueba SQL cubre espera, fallo, repetición, aprobación, cambios de versión y aislamiento. La salida del modelo en ese test es sintética. La revisión previa de cambios independientes de Skills y generador continúa pendiente.
+
+La pasada general más reciente aprobó 291 archivos Vitest y 1.591 pruebas, además de 18 pruebas Node. La repetición SQL dirigida posterior confirmó que el presupuesto diario conserva el historial aunque se repita una revisión. El Bridge 2.4.12 ejecuta solo la rama candidata al repetir una regresión, con una prueba dirigida y typecheck aprobados.
