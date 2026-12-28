@@ -13,7 +13,7 @@ import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type 
 
 interface Task { id: string; question: string; history?: AgentHistoryMessage[]; model?: string; media?: Array<{messageId:string;index:number;kind:string}> }
 interface Context { sources: CatalogBotSource[]; products: CatalogBotProduct[]; rules?: string[]; task_state?: unknown }
-interface ConversationMemoryState { summary: string; summarizedMessageCount: number; totalMessageCount: number; autoReplyEnabled: boolean }
+interface ConversationMemoryState { summary: string; batch: AgentHistoryMessage[]; token: string | null }
 function clean(text: string): string { return (typeof text === 'string' ? text : '').replace(/<\|[^<>]{0,80}\|>/g, ' ').slice(0, 1500); }
 
 export async function runOmnichannelLoop(options: {
@@ -31,6 +31,7 @@ export async function runOmnichannelLoop(options: {
     return payload.data;
   }
   const memoryJobs = new Set<Promise<void>>();
+  const compacting = new Set<string>();
   let mediaReady=false, warming=false, nextCheck=0;
   async function checkMedia() {
     if (Date.now()<nextCheck || warming) return;
@@ -59,15 +60,34 @@ export async function runOmnichannelLoop(options: {
   // Bound inference separately to keep CPU and memory use predictable.
   const maxInference = Math.max(1, Math.min(2, availableParallelism() - 1));
   let running = 0;
-  const waiting: Array<() => void> = [];
-  async function infer<T>(work: () => Promise<T>): Promise<T> {
-    if (running >= maxInference) await new Promise<void>(resolve => waiting.push(resolve));
+  const waiting: Array<() => void> = [], background: Array<() => void> = [];
+  async function infer<T>(work: () => Promise<T>, lowPriority = false): Promise<T> {
+    if (running >= maxInference) await new Promise<void>(resolve => (lowPriority ? background : waiting).push(resolve));
     else running++;
     try { return await work(); }
     finally {
-      const next = waiting.shift();
+      const next = waiting.shift() ?? background.shift();
       if (next) next(); else running--;
     }
+  }
+  function scheduleCompaction(id: string, initial: ConversationMemoryState, model: ReturnType<typeof agentTextModel>) {
+    if (!initial.token || !initial.batch.length || compacting.has(initial.token)) return;
+    const key = initial.token;
+    compacting.add(key);
+    const job = (async () => {
+      let state: ConversationMemoryState | null = initial;
+      for (let i = 0; i < 4 && state?.token && state.batch.length && !options.isStopping(); i++) {
+        const summary = await infer(() => summarizeConversationMemory({
+          previousSummary:state!.summary, history:[], batch:state!.batch, question:'', answer:'', model,
+        }, { generateCodex:options.generateCodex }), true);
+        if (!summary) break;
+        const result = await call<{stored:boolean}>('memory_v2_write', {id, token:state.token, summary});
+        if (!result?.stored) break;
+        state = await call<ConversationMemoryState>('memory_v2_read', {id});
+      }
+    })().catch(() => options.log('Bandeja IA: la compactación se reintentará en otro turno.'))
+      .finally(() => { compacting.delete(key); memoryJobs.delete(job); });
+    memoryJobs.add(job);
   }
   async function consume() {
   while (!options.isStopping()) {
@@ -89,7 +109,7 @@ export async function runOmnichannelLoop(options: {
           question=[question,...descriptions].filter(Boolean).join('\n').slice(0,1500);
         }
         const history = Array.isArray(task.history) ? task.history.slice(-24) : [];
-        const memory = await timing.measure('memory', () => call<ConversationMemoryState>('memory_read', { id: task.id })).catch(() => null);
+        const memory = await timing.measure('memory', () => call<ConversationMemoryState>('memory_v2_read', { id: task.id })).catch(() => null);
         const selectedModel = agentTextModel(task.model);
         const codexId = codexModelId(selectedModel);
         const retrievalQuestion = contextualQuestion(question, history);
@@ -107,26 +127,7 @@ export async function runOmnichannelLoop(options: {
         }));
         if (answer) {
           const completed = await timing.measure('complete', () => call<{ ok: boolean }>('complete', { id: task.id, answer }));
-          if (completed?.ok && memory?.autoReplyEnabled && memory.totalMessageCount >= 24
-            && memory.totalMessageCount - memory.summarizedMessageCount >= 12) {
-            const memoryWork = (async () => {
-              const summary = await infer(() => summarizeConversationMemory({ previousSummary: memory.summary, history,
-                question, answer, model: selectedModel }, { generateCodex: options.generateCodex }));
-              if (!summary) throw new Error('No se pudo actualizar el resumen.');
-              let stored = false;
-              for (let attempt = 0; attempt < 5 && !options.isStopping(); attempt++) {
-                const result = await call<{ ok: boolean; stored: boolean }>('memory_write', {
-                  id: task.id, summary, through_count: memory.totalMessageCount + 1,
-                });
-                if (!result || !result.ok) break;
-                if (result.stored) { stored = true; break; }
-                if (attempt < 4) await delay(1500);
-              }
-              if (!stored) throw new Error('El resumen no pudo guardarse después del envío.');
-            })().catch(() => options.log('Bandeja IA: el resumen se actualizará en un próximo turno.'));
-            memoryJobs.add(memoryWork);
-            void memoryWork.finally(() => memoryJobs.delete(memoryWork));
-          }
+          if (completed?.ok && memory) scheduleCompaction(task.id, memory, selectedModel);
         } else {
           options.log('Bandeja IA: no se obtuvo una respuesta respaldada por las fuentes.');
           await call('fail', { id: task.id });

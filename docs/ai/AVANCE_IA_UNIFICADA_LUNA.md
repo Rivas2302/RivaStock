@@ -9,7 +9,7 @@ Base remota comprobada al inicio y al cierre `9642728167cfaec08c5e5de7cf86a21d39
 | U0 | Parcial | Base remota y trabajo existente revisados, árbol aislado y línea de pruebas. Falta comparación directa con el prototipo y recorrido completo con dos negocios en un entorno integrado. |
 | U1 | Parcial | Versiones, permisos por destino, revocación, importación idempotente de FAQ y activación optativa por negocio. Falta migración integral de Skills y todos los tipos de enseñanza. |
 | U2 | Parcial | Chat de enseñanza, borradores persistentes, edición, restauración y simulación aislada con el mismo servicio de respuesta. Falta validación con Luna real y propuestas múltiples por mensaje. |
-| U3 | Parcial | Referencias a productos entregados, presupuesto de contexto en bytes y selección de fuentes autorizadas. Faltan resumen por posición, memoria entre visitas con olvido y selección completa de Skills. |
+| U3 | Parcial | Referencias a productos entregados, presupuesto en bytes y compactación por posición con invalidación de ediciones, llegadas tardías y revocaciones. Falta memoria entre visitas con olvido y selección completa de Skills. |
 | U4 | Parcial | Valoraciones, agrupación por tema, pausa y silencio reversible. Faltan agrupación semántica y regresiones automáticas vinculadas a cada corrección. |
 | U5 | Parcial | Medición de etapas y microbenchmark de selección local. Falta comparación de carga completa con la base y proveedor, recuperación integrada y medición de transferencia. |
 | U6 | Parcial | Perfiles internos con herramientas de lectura autorizadas y vínculo a chats. Faltan creación conversacional, acciones de escritura con confirmación y delegación. |
@@ -18,14 +18,18 @@ Base remota comprobada al inicio y al cierre `9642728167cfaec08c5e5de7cf86a21d39
 
 ## Cambios propios
 
-Se reutilizan Conocimientos, el chat de enseñanza, la bandeja y las herramientas internas. Las migraciones aditivas `20261228210000` a `20261228216000` agregan permisos por versión, referencias, valoración, importación, simulación, agentes internos, automatizaciones y borradores de marketing. La entrada anterior de Atención se conserva para negocios sin activación explícita. Los borradores de enseñanza se guardan por propietario y contexto con control de revisión. El Bridge declara 2.4.3 y el paquete local de desarrollo carece de firma de actualización.
+Se reutilizan Conocimientos, el chat de enseñanza, la bandeja y las herramientas internas. Las migraciones aditivas `20261228210000` a `20261228217000` agregan permisos por versión, referencias, valoración, importación, simulación, agentes internos, automatizaciones y borradores de marketing. La entrada anterior de Atención se conserva para negocios sin activación explícita. Los borradores de enseñanza se guardan por propietario y contexto con control de revisión. El Bridge declara 2.4.4 y el paquete local de desarrollo carece de firma de actualización.
 
 Las pruebas SQL usan PostgreSQL WASM y datos ficticios. La simulación no despacha mensajes. El microbenchmark mide selección de contexto, sin red ni modelo. La validación completa y las limitaciones están en `docs/ai/VALIDACION_IA_UNIFICADA_LUNA.md` y `docs/ai/benchmark-contexto-local.json`.
 
 ## Límites y reversión
 
-El plan autoriza desarrollo local y pruebas aisladas. No se accedió a staging, producción ni al Bridge del propietario. Antes de promover hacen falta pruebas de instalación y actualización completas, respaldo verificado de base y Storage según AGENTS.md y comprobación del Bridge real. Ante filtraciones o respuestas obsoletas, pausar Atención unificada y automatizaciones afectadas, reconciliar entregas ambiguas y volver solo a una versión compatible que respete las revocaciones. Conservar revisiones y auditoría. Nunca restaurar una base encima de ventas nuevas.
+El usuario autorizó guardar la rama independiente en GitHub. No se accedió a staging, producción ni al Bridge del propietario. Antes de promover hacen falta pruebas de instalación y actualización completas, respaldo verificado de base y Storage según AGENTS.md y comprobación del Bridge real. Ante filtraciones o respuestas obsoletas, pausar Atención unificada y automatizaciones afectadas, reconciliar entregas ambiguas y volver solo a una versión compatible que respete las revocaciones. Conservar revisiones y auditoría. Nunca restaurar una base encima de ventas nuevas.
 
 ## Próxima tarea exacta
 
-Completar en el árbol aislado el registro de Skills con permisos y el estado de conversación por posición, incluyendo olvido y pruebas de reinicio. Después vincular correcciones a regresiones ejecutables, implementar propuestas de pedidos con confirmación y delegación restringida, y completar medios y automatizaciones. Repetir la matriz de 100 escenarios y los controles generales. Para la validación integrada se requiere acceso autorizado a un entorno descartable con Luna y al Bridge Windows de prueba.
+Completar en el árbol aislado el registro de Skills con permisos y selección bajo demanda. Extender la memoria por posición con preferencias entre visitas, olvido y pruebas de reinicio. Después vincular correcciones a regresiones ejecutables, implementar propuestas de pedidos con confirmación y delegación restringida, y completar medios y automatizaciones. Repetir la matriz de 100 escenarios y los controles generales. Para la validación integrada se requiere acceso autorizado a un entorno descartable con Luna y al Bridge Windows de prueba.
+
+## Continuidad de la rama
+
+La creación de la rama conservó el árbol Git exacto `25b26dac3ed21d4c44d6c727726107355f89984a` del commit local `61988a0`. GitHub generó `ab81bdf` con el mismo árbol y base main verificada. La compactación se prueba con 100 mensajes sintéticos, ediciones, llegadas tardías, revocación y escrituras obsoletas. El modelo real y el despliegue siguen pendientes.

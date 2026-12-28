@@ -121,6 +121,7 @@ export interface ConversationMemoryInput {
   question: string;
   answer: string;
   model?: AgentTextModel;
+  batch?: AgentHistoryMessage[];
 }
 
 function redactMemoryText(value: string): string {
@@ -137,7 +138,10 @@ function redactMemoryText(value: string): string {
 }
 
 export function buildConversationMemoryPrompt(input: ConversationMemoryInput): string {
-  const transcript = [
+  const transcript = input.batch ? input.batch.slice(0,32).map(message => ({
+    role: message.role === 'customer' ? 'cliente' : 'comercio',
+    text: promptText(redactMemoryText(message.text), 700),
+  })) : [
     ...(input.history ?? []).slice(-24).map(message => ({
       role: message.role === 'customer' ? 'cliente' : 'comercio',
       text: promptText(redactMemoryText(message.text), 360),
@@ -165,7 +169,7 @@ export function buildConversationMemoryPrompt(input: ConversationMemoryInput): s
 export async function summarizeConversationMemory(input: ConversationMemoryInput, options: {
   generateCodex?: (request: { prompt: string; model: CodexModelId; signal: AbortSignal; effort?: 'low' | 'xhigh' }) => Promise<string>;
 } = {}): Promise<string | null> {
-  if (!input.question.trim() || !input.answer.trim()) return null;
+  if (input.batch ? !input.batch.length : (!input.question.trim() || !input.answer.trim())) return null;
   const model = agentTextModel(input.model);
   const promptBody = buildConversationMemoryPrompt(input);
   const prompt = model === 'qwen-0.6b' || model === 'qwen-1.7b'
