@@ -91,3 +91,7 @@ Si hay cruces de datos o respuestas obsoletas, pausar Atención unificada y las 
 ## Acciones comerciales
 
 `node --test scripts/test-ai-confirmed-commerce.mjs` aprobó la prueba SQL aislada con presupuesto y pedido, control de propietario, cambio de precio y confirmación repetida. Se verificó TypeScript con `npm run lint`. No se ejecutaron operaciones en entornos remotos.
+
+## Delegación
+
+`node --test scripts/test-ai-delegation.mjs` y las dos pruebas de `test/delegation.test.ts` del Bridge aprobaron. Se verificaron destinos explícitos, revocación, revisión y cancelación. El proveedor real aún requiere validación en un entorno autorizado.

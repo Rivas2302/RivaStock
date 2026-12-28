@@ -3,6 +3,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { chmod, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { runDelegation, type DelegateContext } from './delegation.ts';
 import { embedQuery } from '../knowledge/embed.ts';
 import { CHANGE_PREVIEW_TOOL, findReadTool, validateToolArguments } from './toolDefinitions.ts';
 
@@ -14,6 +15,8 @@ export interface ToolChannelOptions {
   token: string;
   workerId: string;
   jobId: string;
+  signal?:AbortSignal;
+  delegate?:(context:DelegateContext,question:string,signal:AbortSignal)=>Promise<string>;
 }
 
 export interface ToolChannel {
@@ -34,7 +37,8 @@ export async function createToolChannel(options: ToolChannelOptions): Promise<To
   const pipe = process.platform === 'win32'
     ? `\\\\.\\pipe\\rivastock-ai-${randomBytes(16).toString('hex')}`
     : join(tmpdir(), `rivastock-ai-${randomBytes(16).toString('hex')}.sock`);
-  const server = createServer((socket) => void handleSocket(socket, nonce, options, previews, timings));
+  const delegationBudget={remaining:3};
+  const server = createServer((socket) => void handleSocket(socket, nonce, options, previews, timings,delegationBudget));
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
     server.listen(pipe, () => {
@@ -83,11 +87,11 @@ export async function createToolChannel(options: ToolChannelOptions): Promise<To
   };
 }
 
-async function handleSocket(socket: Socket, expectedNonce: string, options: ToolChannelOptions, previews: Map<string, SuccessfulPreview>, timings: ToolCallTiming[]): Promise<void> {
+async function handleSocket(socket: Socket, expectedNonce: string, options: ToolChannelOptions, previews: Map<string, SuccessfulPreview>, timings: ToolCallTiming[], delegationBudget:{remaining:number}): Promise<void> {
   let size = 0;
   let buffer = '';
   let handled = false;
-  socket.setTimeout(25_000, () => socket.destroy());
+  socket.setTimeout(55_000, () => socket.destroy());
   socket.on('data', (chunk) => {
     if (handled) return;
     size += chunk.byteLength;
@@ -100,14 +104,14 @@ async function handleSocket(socket: Socket, expectedNonce: string, options: Tool
     const lineEnd = buffer.indexOf('\n');
     if (lineEnd < 0) return;
     handled = true;
-    void processRequest(buffer.slice(0, lineEnd), expectedNonce, options, previews, timings)
+    void processRequest(buffer.slice(0, lineEnd), expectedNonce, options, previews, timings,delegationBudget)
       .then((response) => response === null ? socket.destroy() : socket.end(`${JSON.stringify(response)}\n`))
       .catch(() => socket.end(`${JSON.stringify({ ok: false, error: 'No se pudo consultar RivaStock.' })}\n`));
   });
   socket.on('error', () => undefined);
 }
 
-async function processRequest(line: string, expectedNonce: string, options: ToolChannelOptions, previews: Map<string, SuccessfulPreview>, timings: ToolCallTiming[]): Promise<unknown | null> {
+async function processRequest(line: string, expectedNonce: string, options: ToolChannelOptions, previews: Map<string, SuccessfulPreview>, timings: ToolCallTiming[], delegationBudget:{remaining:number}): Promise<unknown | null> {
   let request: unknown;
   try { request = JSON.parse(line); } catch { return { ok: false, error: 'Solicitud inválida.' }; }
   if (!request || typeof request !== 'object' || Array.isArray(request)) return { ok: false, error: 'Solicitud inválida.' };
@@ -117,6 +121,14 @@ async function processRequest(line: string, expectedNonce: string, options: Tool
   const tool = payload.tool === CHANGE_PREVIEW_TOOL.name ? CHANGE_PREVIEW_TOOL : findReadTool(payload.tool);
   if (!tool || !validateToolArguments(tool, payload.args)) return { ok: false, error: 'La consulta no coincide con la herramienta.' };
   const args = payload.args as Record<string, unknown>;
+  if(tool.name==='agente_consultar') {
+    if(!options.delegate || !options.signal || delegationBudget.remaining<=0) return {ok:false,error:'Se alcanzó el límite de consultas entre agentes.'};
+    delegationBudget.remaining--;
+    const signal=options.signal;
+    return runDelegation(String(args.agent_id),String(args.consulta),
+      stamp=>callToolEndpoint(options,tool.name,{...args,...(stamp?{__stamp:stamp}:{})},timings),
+      options.delegate,signal);
+  }
   if (tool.name === CHANGE_PREVIEW_TOOL.name) {
     const response = await callToolEndpoint(options, tool.name, args, timings);
     const data = response && typeof response === 'object' ? (response as { data?: Record<string, unknown> }).data : null;
@@ -149,7 +161,7 @@ async function callToolEndpoint(options: ToolChannelOptions, tool: string, args:
       method: 'POST',
       headers: { Authorization: `Bearer ${options.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ worker_id: options.workerId, job_id: options.jobId, tool, args }),
-      signal: AbortSignal.timeout(25_000),
+      signal: options.signal ? AbortSignal.any([options.signal,AbortSignal.timeout(25_000)]) : AbortSignal.timeout(25_000),
     });
     const responseResult = await response.json().catch(() => null);
     if (!response.ok || !responseResult || typeof responseResult !== 'object') {
@@ -192,7 +204,7 @@ export function connectToolChannel(pipe: string, request: Record<string, unknown
   return new Promise((resolve, reject) => {
     const socket = createConnection(pipe);
     let response = '';
-    socket.setTimeout(25_000, () => socket.destroy(new Error('Timeout')));
+    socket.setTimeout(55_000, () => socket.destroy(new Error('Timeout')));
     socket.on('connect', () => socket.write(`${JSON.stringify(request)}\n`));
     socket.on('data', (chunk) => {
       response += chunk.toString('utf8');

@@ -468,6 +468,13 @@ serve(withSupabaseAdminKeyMode(async (req) => {
         });
         if (error) return jsonResponse({ error:'El agente está pausado o cambió.' },409,origin);
         internalAgent = data?.restricted === true ? data : null;
+        if (internalAgent?.tools?.includes('agente_consultar')) {
+          const {data:delegates,error:delegateError}=await serviceClient.rpc('ai_agent_delegate_list',{
+            p_owner:ownerUid,p_worker:body.worker_id,p_job:body.job_id,
+          });
+          if(delegateError) return jsonResponse({error:'No se pudieron cargar los agentes autorizados.'},409,origin);
+          internalAgent={...internalAgent,delegates};
+        }
         if (internalAgent && body.internal_agent_protocol !== 1)
           return jsonResponse({ error:'Este agente requiere un Bridge compatible.' },409,origin);
       }

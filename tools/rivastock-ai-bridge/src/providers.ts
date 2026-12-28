@@ -112,6 +112,15 @@ export class CodexLocalProvider implements AIProvider {
           token: this.bridgeTransport.token,
           workerId: options.tool_worker_id!,
           jobId: options.tool_job_id!,
+          signal,
+          delegate: async (context, question, childSignal) => {
+            const result=await this.execute(
+              'Respondé como especialista al pedido del agente principal. Usá solo los datos proporcionados. No tenés herramientas.\n'+
+              JSON.stringify({objetivo:context.goal,reglas_compartidas:context.rules,consulta:question}),
+              childSignal,'',{restricted_agent:true,safe_text_only:true,model_id:context.model,reasoning_effort:context.effort},
+            );
+            return result.output;
+          },
         });
       }
       const mcpConfig = toolChannel ? codexMcpConfig(toolChannel) : undefined;
@@ -426,7 +435,7 @@ export function buildProviderPrompt(input: string, workspaceContext: string, opt
       : '',
     assistantEnabled ? RIVASTOCK_ASSISTANT_INSTRUCTIONS : '',
     options.restricted_agent
-      ? `Herramientas permitidas para este turno: ${JSON.stringify(options.restricted_tools ?? [])}. Usá únicamente esas herramientas. Si el usuario pide un presupuesto o pedido y tenés previsualizar_cambio, prepará una vista previa y emití [[propuesta:<preview_id>]] con el identificador devuelto. Nunca afirmes que se confirmó o ejecutó. Si falta un dato, pedilo. Consultá Skills autorizadas cuando corresponda.`
+      ? `Herramientas permitidas para este turno: ${JSON.stringify(options.restricted_tools ?? [])}. Usá únicamente esas herramientas. Si el usuario pide un presupuesto o pedido y tenés previsualizar_cambio, prepará una vista previa y emití [[propuesta:<preview_id>]] con el identificador devuelto. Nunca afirmes que se confirmó o ejecutó. Si falta un dato, pedilo. Consultá Skills autorizadas cuando corresponda. Para una segunda opinión usá agente_consultar únicamente con los destinos autorizados de esta lista: ${JSON.stringify(options.restricted_delegates ?? [])}.`
       : options.chat_id && options.tool_worker_id && options.tool_job_id
       ? 'Tenés herramientas de RivaStock (servidor rivastock). Usalas para cualquier dato del negocio en lugar de adivinar. Para reglas, políticas y otra información escrita del negocio, consultá conocimiento_buscar antes de responder. Si una herramienta devuelve truncated, pedí otra página o afiná la búsqueda. Si el usuario pide claramente un cambio, usá previsualizar_cambio para calcularlo. Respetá la lista exacta de parámetros de cada acción y no agregues parámetros que no estén en la lista. No escribas ni afirmes que lo aplicaste. Por cada cambio que el usuario pidió y cuya vista previa fue exitosa, agregá al final una línea exacta [[propuesta:<preview_id>]]; usá únicamente el preview_id devuelto por esa llamada. No emitas marcadores inventados ni para cambios que el usuario no pidió. Al mostrar dinero, usá pesos argentinos sin centavos.'
       : '',

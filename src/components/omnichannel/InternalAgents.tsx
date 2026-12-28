@@ -5,6 +5,7 @@ export type AgentProfile = { id:string; name:string; goal:string; destination:st
   model:string; effort:string; status:'draft'|'active'|'paused'|'archived'; revision:number; action_keys?:string[] };
 type Capability={name:string;description:string;module:string|null;risk:string};
 type Registry={profiles:AgentProfile[];capabilities:Capability[]};
+type Delegation={caller_id:string;target_id:string};
 const blank={name:'',goal:'',destination:'ventas',tools:[] as string[],model:'gpt-6-luna',effort:'xhigh'};
 const destinations=[['ventas','Ventas'],['marketing','Marketing'],['stock','Stock'],['administracion','Administración'],['interno','Asistente interno']];
 const statuses={draft:'Borrador',active:'Activo',paused:'Pausado',archived:'Archivado'};
@@ -19,7 +20,13 @@ export default function InternalAgents() {
   const [error,setError]=useState('');
   const [scope,setScope]=useState<AgentProfile|null>(null);
   const [actions,setActions]=useState<string[]>([]);
-  const load=useCallback(async()=>setRegistry(await rpc<Registry>('ai_agent_profile_manage',{p_action:'list'})),[]);
+  const [delegations,setDelegations]=useState<Delegation[]>([]);
+  const [delegateScope,setDelegateScope]=useState<AgentProfile|null>(null);
+  const [targets,setTargets]=useState<string[]>([]);
+  const load=useCallback(async()=>{
+    const [profiles,scopes]=await Promise.all([rpc<Registry>('ai_agent_profile_manage',{p_action:'list'}),rpc<Delegation[]>('ai_agent_delegation_manage',{})]);
+    setRegistry(profiles);setDelegations(scopes);
+  },[]);
   useEffect(()=>{void load().catch(()=>setError('No se pudieron cargar los agentes.'));},[load]);
   async function save() {
     setBusy(true);setError('');
@@ -34,6 +41,14 @@ export default function InternalAgents() {
     setBusy(true);setError('');
     try {setRegistry(await rpc<Registry>('ai_agent_profile_manage',{p_action:action,p_id:p.id,p_revision:p.revision}));}
     catch(e){setError(e instanceof Error?e.message:'No se pudo cambiar el agente.');await load().catch(()=>undefined);}
+    finally{setBusy(false);}
+  }
+  async function saveDelegation(){
+    if(!delegateScope)return;
+    setBusy(true);setError('');
+    try {setDelegations(await rpc<Delegation[]>('ai_agent_delegation_manage',{p_profile:delegateScope.id,p_revision:delegateScope.revision,p_targets:targets}));
+      setDelegateScope(null);await load();
+    } catch(e){setError(e instanceof Error?e.message:'No se pudieron guardar los destinos.');await load().catch(()=>undefined);}
     finally{setBusy(false);}
   }
   function edit(p:AgentProfile) {
@@ -65,7 +80,7 @@ export default function InternalAgents() {
           {['low','medium','high','xhigh'].map((v,i)=><option key={v} value={v}>{['Bajo','Medio','Alto','Muy alto'][i]}</option>)}</select></label>
       </div>
       <fieldset className="space-y-2"><legend className="text-sm font-semibold">Herramientas de lectura</legend>
-        <div className="grid gap-2 sm:grid-cols-2">{registry.capabilities.filter(c=>!['previsualizar_cambio','proponer_desde_preview'].includes(c.name)).map(c=><label key={c.name} className="flex items-center gap-2 text-sm">
+        <div className="grid gap-2 sm:grid-cols-2">{registry.capabilities.filter(c=>!['previsualizar_cambio','proponer_desde_preview','agente_consultar'].includes(c.name)).map(c=><label key={c.name} className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={form.tools.includes(c.name)} onChange={e=>setForm({...form,tools:e.target.checked?[...form.tools,c.name]:form.tools.filter(x=>x!==c.name)})}/>{c.description}
         </label>)}</div>
       </fieldset>
@@ -79,10 +94,19 @@ export default function InternalAgents() {
       {p.status!=='archived' && <div className="flex flex-wrap gap-2">
         <button className={button} disabled={busy} onClick={()=>edit(p)}>Editar</button>
         <button className={button} disabled={busy} onClick={()=>{setScope(p);setActions(p.action_keys??[]);}}>Permisos de propuestas</button>
+        <button className={button} disabled={busy} onClick={()=>{setDelegateScope(p);setTargets(delegations.filter(d=>d.caller_id===p.id).map(d=>d.target_id));}}>Delegación</button>
         <button className={button} disabled={busy} onClick={()=>void action(p,p.status==='active'?'pause':'activate')}>{p.status==='active'?'Pausar':'Activar para chats internos'}</button>
         <button className={button} disabled={busy} onClick={()=>{if(window.confirm('¿Archivar este agente? Ya no podrá usarse.'))void action(p,'archive');}}>Archivar</button>
       </div>}
     </article>)}
+    {delegateScope&&<section className="space-y-3 rounded-xl border border-[var(--line)] p-4">
+      <h3 className="font-semibold">Consultas de {delegateScope.name}</h3>
+      <p className="text-sm">Elegí hasta cuatro agentes activos. Responden solo con texto y sin herramientas. Guardar pausa al agente que consulta.</p>
+      {registry.profiles.filter(p=>p.id!==delegateScope.id && (p.status==='active'||targets.includes(p.id))).map(p=><label key={p.id} className="flex gap-2 text-sm"><input type="checkbox" checked={targets.includes(p.id)} disabled={p.status!=='active'&&!targets.includes(p.id)||targets.length>=4&&!targets.includes(p.id)}
+        onChange={e=>setTargets(e.target.checked?[...targets,p.id]:targets.filter(id=>id!==p.id))}/>{p.name} {p.status!=='active'&&'(inactivo)'}</label>)}
+      <div className="flex gap-2"><button className={button} disabled={busy} onClick={()=>void saveDelegation()}>Guardar destinos</button>
+        <button className={button} disabled={busy} onClick={()=>setDelegateScope(null)}>Cancelar</button></div>
+    </section>}
     {scope&&<section className="space-y-3 rounded-xl border border-[var(--line)] p-4">
       <h3 className="font-semibold">Propuestas de {scope.name}</h3>
       <p className="text-sm">Cada presupuesto o pedido requiere confirmación del propietario. Guardar estos permisos pausa el agente.</p>

@@ -1,12 +1,12 @@
 {
   "name": "rivastock-ai-bridge",
-  "version": "2.4.6",
+  "version": "2.4.7",
   "lockfileVersion": 3,
   "requires": true,
   "packages": {
     "": {
       "name": "rivastock-ai-bridge",
-      "version": "2.4.6",
+      "version": "2.4.7",
       "hasInstallScript": true,
       "dependencies": {
         "@huggingface/transformers": "4.3.2",

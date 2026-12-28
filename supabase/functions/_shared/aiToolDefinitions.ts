@@ -55,6 +55,7 @@ export const CHANGE_PREVIEW_TOOL: ReadToolDefinition = {
 };
 
 export const READ_TOOLS: ReadToolDefinition[] = [
+  {name:'agente_consultar',description:'Pedí una segunda opinión a un agente autorizado. Usá su ID de la lista de delegación y una consulta concreta con los datos necesarios. El agente responde solo con texto y sin herramientas.',module:null,inputSchema:{type:'object',properties:{agent_id:uuid,consulta:{type:'string',minLength:2,maxLength:1500}},required:['agent_id','consulta'],additionalProperties:false}},
   { name: 'negocio_resumen', description: 'Consulta el resumen y los datos básicos del negocio.', module: null, inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
   { name: 'productos_buscar', description: 'Busca productos y filtra por categoría, stock o datos faltantes.', module: 'stock', inputSchema: { type: 'object', properties: { texto: { type: 'string', maxLength: 120 }, categoria: { type: 'string', maxLength: 120 }, filtro: { type: 'string', enum: ['sin_stock', 'stock_bajo', 'sin_foto', 'sin_precio'] }, orden: { type: 'string', enum: ['nombre', 'precio', 'stock'] }, pagina: { type: 'integer', minimum: 1, maximum: 1000 } }, additionalProperties: false } },
   { name: 'producto_ver', description: 'Consulta la ficha de un producto del negocio.', module: 'stock', inputSchema: { type: 'object', properties: { product_id: uuid }, required: ['product_id'], additionalProperties: false } },

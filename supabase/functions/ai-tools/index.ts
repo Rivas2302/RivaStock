@@ -123,6 +123,8 @@ serve(withSupabaseAdminKeyMode(async (req) => {
   });
   if (agentError) return response({ ok:false, error:'El agente no tiene permiso para esta herramienta.' },403,origin);
 
+  if(body.tool==='agente_consultar' && agent?.restricted!==true)
+    return response({ok:false,error:'Herramienta no autorizada.'},403,origin);
   const fullArgs = body.args as Record<string, unknown>;
   const isInternalProposal = body.tool === 'proponer_desde_preview';
   const isPreview = body.tool === CHANGE_PREVIEW_TOOL.name;
@@ -143,6 +145,10 @@ serve(withSupabaseAdminKeyMode(async (req) => {
   }
   const args = { ...fullArgs };
   delete args.__embedding;
+  const delegateStamp=body.tool==='agente_consultar' ? args.__stamp : undefined;
+  if(body.tool==='agente_consultar') delete args.__stamp;
+  if(delegateStamp!==undefined && (typeof delegateStamp!=='string' || !/^[0-9a-f]{32}$/.test(delegateStamp)))
+    return response({ok:false,error:'Consulta inválida.'},400,origin);
   if (tool?.module) {
     const { data: enabled, error } = await serviceClient.rpc('business_module_enabled', { p_owner: ownerUid, p_module: tool.module });
     if (error || enabled !== true) return response({ ok: false, error: 'El módulo necesario no está incluido en el plan.' }, 403, origin);
@@ -188,7 +194,11 @@ serve(withSupabaseAdminKeyMode(async (req) => {
   let result: unknown;
   let errorMessage: string | null = null;
   try {
-    const { data, error } = isPreview
+    const { data, error } = tool?.name==='agente_consultar'
+      ? await serviceClient.rpc('ai_agent_delegate_context',{
+        p_owner:ownerUid,p_worker:body.worker_id,p_job:job.id,p_target:args.agent_id,p_stamp:delegateStamp??null,
+      })
+      : isPreview
       ? await serviceClient.rpc('ai_action_preview', { p_owner: ownerUid, p_action_key: args.accion, p_params: args.parametros })
       : tool?.name === 'skills_buscar' || tool?.name === 'skill_leer'
         ? await serviceClient.rpc('ai_agent_skill_read', {

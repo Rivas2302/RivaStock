@@ -330,6 +330,7 @@ async function executeJob(job: AIJob): Promise<void> {
       providerOptions: {
         restricted_agent: Boolean(jobContext.internal_agent),
         restricted_tools: jobContext.internal_agent?.tools,
+        restricted_delegates: jobContext.internal_agent?.delegates,
         model_id: jobContext.model_id ?? 'gpt-6-luna',
         reasoning_effort: jobContext.reasoning_effort ?? 'low',
         chat_id: jobContext.chat_id,

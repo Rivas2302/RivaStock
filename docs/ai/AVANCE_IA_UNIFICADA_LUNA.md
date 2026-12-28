@@ -41,3 +41,9 @@ Las Skills usan versiones publicadas e indexadas, permisos existentes y lectura 
 La rama remota independiente es `feat/ia-unificada-luna`. Los identificadores anteriores corresponden al diagnóstico histórico. El árbol de `61988a0` quedó recuperable en GitHub con el mismo hash de árbol. El Bridge de esta revisión declara 2.4.6.
 
 Se agregaron propuestas de presupuesto y pedido con permisos por agente, vista previa y confirmación del propietario. La confirmación vuelve a verificar revisión, cliente, precios y disponibilidad bajo bloqueo. No reserva stock, cobra ni envía mensajes. La prueba SQL aislada cubre cambios de precio, confirmación repetida, pausa y aislamiento. Lint aprobado. Falta validación integrada con datos y modelo reales.
+
+## Delegación restringida
+
+La delegación permite consultar hasta cuatro perfiles activos autorizados por el propietario. Cada turno admite hasta tres consultas. El agente delegado recibe una pregunta concreta, su objetivo y las enseñanzas compartidas con el agente principal. Ejecuta una respuesta de texto sin herramientas, archivos, red ni delegaciones adicionales. Antes de devolverla se comprueban otra vez los permisos y la revisión. La configuración pausa el perfil principal.
+
+Las pruebas locales de SQL y del canal cubren acceso entre negocios, cambios, pausa y cancelación. La ejecución con un modelo real y la instalación Windows siguen pendientes. El Bridge declara 2.4.7.
