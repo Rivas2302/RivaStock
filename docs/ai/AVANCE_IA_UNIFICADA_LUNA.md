@@ -57,3 +57,9 @@ La prueba SQL local cubre dos conversaciones vinculadas, cliente ajeno, edición
 ## Validación general local
 
 La última pasada de `npm test` aprobó 289 archivos Vitest, 1587 pruebas y 15 pruebas Node. También aprobaron lint, compilación, control de secretos, presupuesto de 33 rutas y typecheck del Bridge. La primera pasada encontró una prueba que fijaba la cantidad de herramientas en 14. Se reemplazó por comprobaciones de unicidad, presencia y paridad entre Edge y Bridge. Las pruebas SQL y de Bridge usan datos sintéticos. La matriz integral del plan y las pruebas reales siguen pendientes.
+
+## Enseñanza con audio y video
+
+Se agregó una cola privada y temporal para audio y video de hasta 16 MB. El Bridge usa los decodificadores y modelos locales existentes. La interfaz muestra el límite de 30 segundos de audio y tres fotogramas de video, permite cancelar y revisar el texto antes de enviarlo al entrenamiento. La carga exige propietario autenticado. El worker valida la reserva y solo descarga desde el origen privado configurado. La limpieza usa la API de Storage desde el despachador y después de procesar. Si ambos permanecen apagados, la limpieza de archivos pendientes espera a su próxima ejecución.
+
+La prueba SQL cubre carga, propiedad, cancelación, reserva y limpieza. Dos pruebas del Bridge verifican límites y origen de descarga. La transcripción y los modelos de visión no se comprobaron con archivos reales en este entorno. El Bridge declara 2.4.9.

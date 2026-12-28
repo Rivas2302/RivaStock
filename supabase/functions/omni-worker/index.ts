@@ -1,3 +1,4 @@
+import { cleanupTeachingMedia } from '../_shared/teachingMediaCleanup.ts';
 import { fetchWorkerMedia } from '../_shared/omniWorkerMedia.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { authorizeWorker, isUuid, jsonResponse, readJsonLimited } from '../_shared/workerAuth.ts';
@@ -27,7 +28,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== 'POST' || req.headers.has('origin')) return jsonResponse({ error: 'Acceso denegado' }, 403);
   if (!db) return jsonResponse({ error: 'Sin configurar' }, 503);
   const body = await readJsonLimited(req, 65_536);
-  if (!body || !isUuid(body.worker_id) || !['claim','claim_v2','context','complete','fail','media','media_config','memory_read','memory_write','memory_v2_read','memory_v2_write','training_claim','training_complete','training_fail','simulation_claim','simulation_check','simulation_complete','simulation_fail'].includes(String(body.action))) {
+  if (!body || !isUuid(body.worker_id) || !['claim','claim_v2','context','complete','fail','media','media_config','memory_read','memory_write','memory_v2_read','memory_v2_write','training_claim','training_complete','training_fail','simulation_claim','simulation_check','simulation_complete','simulation_fail','teaching_media_claim','teaching_media_complete','teaching_media_fail'].includes(String(body.action))) {
     return jsonResponse({ error: 'Solicitud inválida' }, 400);
   }
   const owner = await authorizeWorker(req, body, db);
@@ -35,6 +36,27 @@ Deno.serve(async (req: Request) => {
   if ((body.action==='claim' || body.action==='claim_v2') && body.unified_protocol!==1 && body.unified_protocol!==2) {
     const {data,error}=await db.from('ai_unified_attention').select('owner_uid').eq('owner_uid',owner).maybeSingle();
     if(error || data) return jsonResponse({error:'Actualizá el Bridge para usar la atención unificada.'},409);
+  }
+  if (String(body.action).startsWith('teaching_media_')) {
+    const action=String(body.action).replace('teaching_media_','');
+    if(action!=='claim' && !isUuid(body.id)) return jsonResponse({error:'Archivo inválido'},400);
+    if(action==='complete' && (typeof body.text!=='string'||body.text.length>1200))
+      return jsonResponse({error:'Texto inválido'},400);
+    const {data,error}=await db.rpc('ai_teaching_media_worker',{p_action:action,p_owner:owner,
+      p_worker:body.worker_id,p_id:body.id??null,p_text:action==='complete'?body.text:null});
+    if(error)return jsonResponse({error:'No se pudo procesar el archivo'},409);
+    if(action==='claim' && data){
+      const signed=await db.storage.from('ai-teaching-media').createSignedUrl(data.path,120);
+      if(signed.error||!signed.data?.signedUrl){
+        await db.rpc('ai_teaching_media_worker',{p_action:'fail',p_owner:owner,p_worker:body.worker_id,p_id:data.id});
+        return jsonResponse({data:null});
+      }
+      return jsonResponse({data:{id:data.id,kind:data.kind,url:signed.data.signedUrl}});
+    }
+    if(action!=='claim'){
+      try{await cleanupTeachingMedia(db);}catch{/* Retry during the next cleanup. */}
+    }
+    return jsonResponse({data});
   }
   if (body.action === 'simulation_claim' || body.action === 'simulation_check' || body.action === 'simulation_complete' || body.action === 'simulation_fail') {
     if (body.action !== 'simulation_claim' && !isUuid(body.id)) return jsonResponse({ error: 'Prueba inválida' },400);

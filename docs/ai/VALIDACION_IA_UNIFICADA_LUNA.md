@@ -105,3 +105,9 @@ Si hay cruces de datos o respuestas obsoletas, pausar Atención unificada y las 
 ## Evaluación de Codex app-server
 
 La documentación oficial de [Codex como plataforma](https://developers.openai.com/blog/codex-as-a-platform) describe control de hilos, eventos y aprobaciones. En este entorno, Codex CLI 0.172.0-alpha.2 respondió a `initialize` por stdio con un directorio de configuración vacío. El SDK instalado en el Bridge usa la CLI mediante JSONL. Se conserva el adaptador SDK hasta medir continuidad, latencia y cancelación con el proveedor real en un entorno autorizado. No se consumió cuota de inferencia para esta evaluación.
+
+## Archivos privados de enseñanza
+
+`node --test scripts/test-ai-teaching-media.mjs` y las dos pruebas de `test/teaching-media.test.ts` aprobaron. La lectura real requiere Bridge compatible, modelos locales y decodificador instalados. La transcripción es parcial y debe revisarse. Falta probar audio y video reales en Windows y la limpieza con Storage en staging.
+
+La suite del Bridge pasó con 256 pruebas y una omitida adicional, más cuatro pruebas excluidas por la restricción de sockets locales del entorno y la prueba de inferencia real excluida. Se corrigieron dos expectativas obsoletas del registro MCP. La nueva prueba de medios se ejecutó por separado.

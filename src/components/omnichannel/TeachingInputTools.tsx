@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { readTeachingAttachment, type TeachingExtraction } from '../../lib/teachingAttachment';
+import { readTeachingMedia, teachingMediaFormat } from '../../lib/teachingMedia';
 
 type Recognition={lang:string;continuous:boolean;interimResults:boolean;start:()=>void;stop:()=>void;abort:()=>void;
   onresult:((e:{results:ArrayLike<ArrayLike<{transcript:string}>>;resultIndex:number})=>void)|null;
@@ -19,7 +20,7 @@ export default function TeachingInputTools({onApply}:{onApply:(text:string)=>boo
   async function read(file:File) {
     controller.current?.abort();
     const c=new AbortController();controller.current=c;setBusy(true);setError('');setExtract(null);
-    try {const result=await readTeachingAttachment(file,c.signal);if(!c.signal.aborted)setExtract(result);}
+    try {const result=await (teachingMediaFormat(file)?readTeachingMedia(file,c.signal):readTeachingAttachment(file,c.signal));if(!c.signal.aborted)setExtract(result);}
     catch(e){if(!c.signal.aborted)setError(e instanceof Error?e.message:'No se pudo leer el archivo.');}
     finally{if(controller.current===c)setBusy(false);}
   }
@@ -39,13 +40,13 @@ export default function TeachingInputTools({onApply}:{onApply:(text:string)=>boo
   }
   return <div className="space-y-2">
     <div className="flex flex-wrap gap-2">
-      <input ref={input} type="file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp" className="sr-only"
+      <input ref={input} type="file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,.mp3,.wav,.ogg,.m4a,.mp4,.mov,.webm" className="sr-only"
         onChange={e=>{const f=e.target.files?.[0];if(f)void read(f);e.target.value='';}}/>
       <button type="button" className={button} disabled={busy||recording} onClick={()=>input.current?.click()}>Leer archivo</button>
       <button type="button" className={button} disabled={busy} onClick={dictate}>{recording?'Detener dictado':'Dictar'}</button>
     </div>
-    <p className="text-xs text-[var(--ink-muted)]">El dictado puede usar el servicio de reconocimiento del navegador. Los archivos se leen en este dispositivo.</p>
-    {busy && <p role="status">Leyendo archivo… <button type="button" onClick={cancel}>Cancelar</button></p>}
+    <p className="text-xs text-[var(--ink-muted)]">El dictado puede usar el reconocimiento del navegador. Los documentos se leen en este dispositivo. El audio y video se procesan en el Bridge mediante almacenamiento privado temporal, hasta 16 MB.</p>
+    {busy && <p role="status">Procesando archivo… <button type="button" onClick={cancel}>Cancelar</button></p>}
     {extract && <div className="space-y-2 rounded-lg border border-[var(--line)] p-3">
       <p className="text-xs text-[var(--ink-muted)]">{extract.notice}</p>
       <textarea aria-label="Texto extraído para revisar" className="w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2 text-sm"

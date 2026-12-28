@@ -1,6 +1,7 @@
 import { TurnTiming } from './turnTiming.ts';
 import { runTeachingSimulation, type TeachingSimulation } from './simulation.ts';
 import { analyzeMedia, warmMedia } from './media.ts';
+import { readTeachingMediaBytes } from './teachingMedia.ts';
 import { availableParallelism } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { EMBEDDING_MODEL, embedQuery } from '../knowledge/embed.ts';
@@ -144,6 +145,24 @@ export async function runOmnichannelLoop(options: {
     }
   }
   }
+  async function teachingMediaLoop() {
+    while(!options.isStopping()){
+      try{
+        if(!options.canProcess()){await delay(3000);continue;}
+        const job=await call<{id:string;kind:'audio'|'video';url:string}>('teaching_media_claim');
+        if(!job){await delay(15000);continue;}
+        try{
+          const bytes=await readTeachingMediaBytes(job.url,options.endpoint);
+          const text=await infer(()=>analyzeMedia(job.kind,bytes),true);
+          if(!text.trim())throw new Error('Sin texto reconocible.');
+          await call('teaching_media_complete',{id:job.id,text:text.trim().slice(0,1200)});
+        }catch{
+          await call('teaching_media_fail',{id:job.id}).catch(()=>undefined);
+          options.log('Enseñanza: no se pudo procesar el archivo privado.');
+        }
+      }catch{await delay(15000);}
+    }
+  }
   async function trainingLoop() {
     if (!options.generateCodex) return;
     while (!options.isStopping()) {
@@ -182,7 +201,7 @@ export async function runOmnichannelLoop(options: {
       } catch { await delay(5000); }
     }
   }
-  await Promise.all([...Array.from({ length: 3 }, () => consume()), trainingLoop(), simulationLoop()]);
+  await Promise.all([...Array.from({ length: 3 }, () => consume()), trainingLoop(), simulationLoop(), teachingMediaLoop()]);
   await Promise.allSettled(Array.from(memoryJobs));
 }
 
