@@ -126,6 +126,12 @@ serve(withSupabaseAdminKeyMode(async (req) => {
   const fullArgs = body.args as Record<string, unknown>;
   const isInternalProposal = body.tool === 'proponer_desde_preview';
   const isPreview = body.tool === CHANGE_PREVIEW_TOOL.name;
+  if (agent?.restricted && (isPreview || isInternalProposal)) {
+    const {error}=await serviceClient.rpc('ai_agent_commercial_guard',{
+      p_owner:ownerUid,p_worker:body.worker_id,p_job:job.id,p_tool:body.tool,p_action:fullArgs.accion,
+    });
+    if(error) return response({ok:false,error:'La acción no está autorizada para este agente.'},403,origin);
+  }
   const tool = isPreview ? CHANGE_PREVIEW_TOOL : findReadTool(body.tool);
   if (!tool && !isInternalProposal) return response({ ok: false, error: 'La herramienta no está disponible.' }, 400, origin);
   if (isPreview && !validateToolArguments(CHANGE_PREVIEW_TOOL, fullArgs)) {
@@ -157,10 +163,15 @@ serve(withSupabaseAdminKeyMode(async (req) => {
 
   const startedAt = Date.now();
   if (isInternalProposal) {
-    const { data, error } = await serviceClient.rpc('ai_action_propose', {
-      p_owner: ownerUid, p_job_id: job.id, p_chat_id: job.chat_id,
-      p_action_key: fullArgs.accion, p_params: fullArgs.parametros,
-    });
+    const { data, error } = agent?.restricted
+      ? await serviceClient.rpc('ai_agent_commercial_propose',{
+        p_owner:ownerUid,p_worker:body.worker_id,p_job:job.id,p_chat:job.chat_id,
+        p_action:fullArgs.accion,p_params:fullArgs.parametros,
+      })
+      : await serviceClient.rpc('ai_action_propose', {
+        p_owner: ownerUid, p_job_id: job.id, p_chat_id: job.chat_id,
+        p_action_key: fullArgs.accion, p_params: fullArgs.parametros,
+      });
     if (error) return response({ ok: false, error: 'No se pudo preparar la propuesta.' }, 409, origin);
     return response({ ok: true, data, truncated: false }, 200, origin);
   }

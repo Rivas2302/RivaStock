@@ -87,3 +87,7 @@ Si hay cruces de datos o respuestas obsoletas, pausar Atención unificada y las 
 ## Skills versionadas
 
 `node --test scripts/test-ai-skills.mjs` verifica permisos, aislamiento, selección léxica y vectorial, revocación y cancelación de simulaciones. Tres pruebas del Bridge verifican la incorporación de pasos completos y el límite de contexto. Las pruebas de modelo real siguen pendientes.
+
+## Acciones comerciales
+
+`node --test scripts/test-ai-confirmed-commerce.mjs` aprobó la prueba SQL aislada con presupuesto y pedido, control de propietario, cambio de precio y confirmación repetida. Se verificó TypeScript con `npm run lint`. No se ejecutaron operaciones en entornos remotos.

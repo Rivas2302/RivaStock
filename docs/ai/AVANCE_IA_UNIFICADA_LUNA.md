@@ -35,3 +35,9 @@ Extender la memoria por posición con preferencias entre visitas, olvido y prueb
 La creación de la rama conservó el árbol Git exacto `25b26dac3ed21d4c44d6c727726107355f89984a` del commit local `61988a0`. GitHub generó `ab81bdf` con el mismo árbol y base main verificada. La compactación se prueba con 100 mensajes sintéticos, ediciones, llegadas tardías, revocación y escrituras obsoletas. El modelo real y el despliegue siguen pendientes.
 
 Las Skills usan versiones publicadas e indexadas, permisos existentes y lectura paginada para agentes internos. La selección combina frases completas y similitud vectorial. Las simulaciones fijan una copia de las versiones aplicables. Falta comparar calidad semántica con modelos reales. La compactación se guardó en la rama en el commit remoto `20dc981`.
+
+## Avance posterior · acciones comerciales
+
+La rama remota independiente es `feat/ia-unificada-luna`. Los identificadores anteriores corresponden al diagnóstico histórico. El árbol de `61988a0` quedó recuperable en GitHub con el mismo hash de árbol. El Bridge de esta revisión declara 2.4.6.
+
+Se agregaron propuestas de presupuesto y pedido con permisos por agente, vista previa y confirmación del propietario. La confirmación vuelve a verificar revisión, cliente, precios y disponibilidad bajo bloqueo. No reserva stock, cobra ni envía mensajes. La prueba SQL aislada cubre cambios de precio, confirmación repetida, pausa y aislamiento. Lint aprobado. Falta validación integrada con datos y modelo reales.
