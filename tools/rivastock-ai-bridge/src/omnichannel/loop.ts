@@ -4,9 +4,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { EMBEDDING_MODEL, embedQuery } from '../knowledge/embed.ts';
 import { generateCatalogBotAnswer } from './generate.ts';
 import { groundedQuickReply } from './quickReply.ts';
-import type { CatalogBotProduct, CatalogBotSource } from './types.ts';
+import { contextualQuestion } from './context.ts';
+import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type CatalogBotSource } from './types.ts';
 
-interface Task { id: string; question: string; media?: Array<{messageId:string;index:number;kind:string}> }
+interface Task { id: string; question: string; history?: AgentHistoryMessage[]; model?: string; media?: Array<{messageId:string;index:number;kind:string}> }
 interface Context { sources: CatalogBotSource[]; products: CatalogBotProduct[] }
 export function hasSupportedPrices(answer: string, products: CatalogBotProduct[]): boolean {
   const allowed = new Set(products.flatMap(p => typeof p.price === 'number' ? [p.price] : []));
@@ -17,7 +18,7 @@ export function hasSupportedPrices(answer: string, products: CatalogBotProduct[]
     return Number.isFinite(value) && allowed.has(value);
   });
 }
-function clean(text: string): string { return text.replace(/<\|[^<>]{0,80}\|>/g, ' ').slice(0, 1500); }
+function clean(text: string): string { return (typeof text === 'string' ? text : '').replace(/<\|[^<>]{0,80}\|>/g, ' ').slice(0, 1500); }
 
 export async function runOmnichannelLoop(options: {
   endpoint: string; token: string; workerId: string; isStopping: () => boolean; canProcess: () => boolean;
@@ -88,13 +89,15 @@ export async function runOmnichannelLoop(options: {
           if (!descriptions.length && !question.trim()) {await call('fail',{id:task.id});continue;}
           question=[question,...descriptions].filter(Boolean).join('\n').slice(0,1500);
         }
-        const embedding = await embedQuery(question);
-        const context = await call<Context>('context', { id: task.id, embedding, model: EMBEDDING_MODEL, question });
+        const history = Array.isArray(task.history) ? task.history.slice(-12) : [];
+        const retrievalQuestion = contextualQuestion(question, history);
+        const embedding = await embedQuery(retrievalQuestion);
+        const context = await call<Context>('context', { id: task.id, embedding, model: EMBEDDING_MODEL, question: retrievalQuestion });
         if (!context || options.isStopping()) continue;
         const sources = context.sources.map(s => ({ title: clean(s.title), section_path: clean(s.section_path), content: clean(s.content) }));
         const products = context.products.map(p => ({ ...p, name: clean(p.name), category: clean(p.category), description: clean(p.description) }));
-        const answer = (sources.length || products.length ? groundedQuickReply(question, products) : null)
-          ?? await infer(() => generateCatalogBotAnswer({ question, sources, products }));
+        const answer = (retrievalQuestion === question && (sources.length || products.length) ? groundedQuickReply(question, products) : null)
+          ?? await infer(() => generateCatalogBotAnswer({ question, sources, products, history, model: agentTextModel(task.model) }));
         if (answer && hasSupportedPrices(answer, context.products)) await call('complete', { id: task.id, answer });
         else {
           options.log('Bandeja IA: no se obtuvo una respuesta respaldada por las fuentes.');

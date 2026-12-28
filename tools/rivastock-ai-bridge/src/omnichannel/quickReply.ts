@@ -11,6 +11,7 @@ export function groundedQuickReply(question: string, products: CatalogBotProduct
   const greeting = (s: string) => /^(hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|que tal)[\s!¡?.¿]*$/.test(normalize(s).replace(/^[¡¿]+/, ''));
   let line = lines[lines.length - 1];
   if (greeting(line) && lines.length > 1) line = lines[lines.length - 2];
+  if (/\b(garantia|garantias|envios?|entregas?|devoluciones?|cambios?|pedidos?|facturas?|pagos?|horarios?|abren|cierran|direccion|sucursales?)\b/.test(normalize(line))) return null;
   const queryWords = new Set(words(line));
   const matches = products.map(p => {
     const nameWords = new Set(words(p.name));

@@ -1,10 +1,10 @@
 # IA de la bandeja omnicanal
 
-En Bandeja omnicanal > Configurar canales > Entrenar la IA de la bandeja se editan el saludo, la respuesta cuando falta información y las preguntas frecuentes. La prueba de respuesta usa la configuración guardada y no envía mensajes.
+En Bandeja omnicanal > Configurar canales > Entrenar la IA de la bandeja se editan el modelo, el saludo, la respuesta cuando falta información y las preguntas frecuentes. Qwen3 0.6B es la opción rápida predeterminada. Qwen3 1.7B ofrece mayor capacidad y descarga aproximadamente 2,15 GB de pesos al seleccionarlo y generar la primera respuesta. Requiere un Bridge actualizado y más RAM. La prueba de respuesta usa la configuración guardada y no envía mensajes.
 
 ## Stock y fotos
 
-Activá Consultar todo el stock disponible para incluir productos del negocio aunque no estén publicados en el catálogo. Enviar fotos de productos adjunta imágenes públicas con nombre y precio. Configurá Productos por tanda entre 1 y 12 (8 por defecto). Si quedan opciones, el cliente puede escribir «más» para continuar la búsqueda sin repetir productos durante la conversación reciente. Solo se ofrecen productos con stock y se vuelve a comprobar su disponibilidad al enviar.
+Activá Consultar todo el stock disponible para incluir productos del negocio aunque no estén publicados en el catálogo. Enviar fotos de productos adjunta imágenes públicas con nombre y precio. Configurá Productos por tanda entre 1 y 12 (8 por defecto). Si quedan opciones, el cliente puede escribir «más» o «¿tenés más juguetes?» para continuar la misma búsqueda sin repetir productos durante las últimas 24 horas. Una búsqueda de otra categoría inicia una consulta nueva. El agente puede resolver referencias como «el segundo» y pedir una aclaración si hay varias opciones. Solo se ofrecen productos con stock y se vuelve a comprobar su disponibilidad al enviar.
 
 ## Atención automática
 
@@ -17,3 +17,7 @@ Activá Interpretar audios, fotos y videos. Requiere un AI Bridge actualizado y 
 ## Rendimiento
 
 El Bridge procesa hasta tres turnos de conversaciones distintas y limita la generación de texto a uno o dos trabajos simultáneos según la CPU. Las respuestas directas de stock y preguntas frecuentes guardadas pueden evitar la generación local. El procesamiento multimedia se serializa para limitar el consumo de memoria. La cola mantiene la versión de conversación y respeta el control humano.
+
+## Contexto de cada conversación
+
+El Bridge recibe hasta 12 mensajes anteriores de la misma conversación y la pregunta actual. Los datos de stock se consultan nuevamente al responder. El historial está limitado a mensajes de texto recientes y no garantiza recordar toda la conversación. El modelo elegido se usa para respuestas generadas cuando la búsqueda directa no resuelve la consulta.

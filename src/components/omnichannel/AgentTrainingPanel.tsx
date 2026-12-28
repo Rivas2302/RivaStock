@@ -4,9 +4,10 @@ import { supabase } from '../../lib/supabase';
 import { rpc } from '../../lib/omnichannel/api';
 
 type FAQ = { question: string; answer: string };
-type Config = { photoBatchSize: number; multimedia: boolean; fullStock: boolean; shareImages: boolean; greeting: string; fallback: string; faq: FAQ[] };
+type TextModel = 'qwen-0.6b' | 'qwen-1.7b';
+type Config = { textModel: TextModel; photoBatchSize: number; multimedia: boolean; fullStock: boolean; shareImages: boolean; greeting: string; fallback: string; faq: FAQ[] };
 const defaults: Config = {
-  photoBatchSize: 8, multimedia: false, fullStock: false, shareImages: false, greeting: '¡Hola! ¿En qué te puedo ayudar?',
+  textModel: 'qwen-0.6b', photoBatchSize: 8, multimedia: false, fullStock: false, shareImages: false, greeting: '¡Hola! ¿En qué te puedo ayudar?',
   fallback: '¿Podés contarme un poco más sobre lo que necesitás?', faq: [],
 };
 const field = 'w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface-raised)] px-3 py-2 text-sm text-[var(--ink)]';
@@ -19,11 +20,11 @@ export default function AgentTrainingPanel() {
   const [dirty,setDirty]=useState(false);
   useEffect(()=>{
     let active=true;
-    void supabase.from('omni_settings').select('agent_photo_batch_size,agent_multimedia_enabled,agent_full_stock,agent_share_images,agent_greeting,agent_fallback,agent_faq')
+    void supabase.from('omni_settings').select('agent_text_model,agent_photo_batch_size,agent_multimedia_enabled,agent_full_stock,agent_share_images,agent_greeting,agent_fallback,agent_faq')
       .maybeSingle().then(({data,error})=>{
         if (!active) return;
         if (error) { setNotice('No se pudo cargar la configuración.'); return; }
-        if (data) setConfig({photoBatchSize:data.agent_photo_batch_size ?? 8,multimedia:data.agent_multimedia_enabled===true,fullStock:data.agent_full_stock===true,shareImages:data.agent_share_images===true,
+        if (data) setConfig({textModel:data.agent_text_model==='qwen-1.7b'?'qwen-1.7b':'qwen-0.6b',photoBatchSize:data.agent_photo_batch_size ?? 8,multimedia:data.agent_multimedia_enabled===true,fullStock:data.agent_full_stock===true,shareImages:data.agent_share_images===true,
           greeting:data.agent_greeting ?? defaults.greeting,fallback:data.agent_fallback ?? defaults.fallback,
           faq:Array.isArray(data.agent_faq) ? data.agent_faq as FAQ[] : []});
         setLoaded(true);
@@ -55,6 +56,15 @@ export default function AgentTrainingPanel() {
         <p className="mt-1 text-sm text-[var(--ink-muted)]">Definí cómo saluda, qué hace si no sabe y cómo responde las preguntas frecuentes.</p></div>
     </div>
     <fieldset disabled={!loaded || busy} className="space-y-4">
+      <label className="block space-y-1 text-sm">
+        <span className="font-semibold">Modelo de respuestas</span>
+        <select className={field} value={config.textModel} onChange={e=>update({textModel:e.target.value as TextModel})}>
+          <option value="qwen-0.6b">Qwen3 0.6B · Rápido</option>
+          <option value="qwen-1.7b">Qwen3 1.7B · Mayor capacidad</option>
+        </select>
+        <span className="block text-[var(--ink-muted)]">El modelo de mayor capacidad requiere un Bridge actualizado, más memoria y una descarga inicial de varios GB. Las consultas directas de stock siguen usando datos del sistema.</span>
+      </label>
+      <p className="text-sm text-[var(--ink-muted)]">La IA usa los mensajes recientes de cada conversación para interpretar referencias y continuar búsquedas.</p>
       <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 accent-[var(--brand)]" checked={config.fullStock}
         onChange={e=>update({fullStock:e.target.checked, ...(!e.target.checked ? {shareImages:false} : {})})}/>
         <span><span className="block font-semibold">Consultar todo el stock disponible</span><span className="text-[var(--ink-muted)]">Incluye productos aunque no estén publicados en el catálogo. Comparte nombre, precio y disponibilidad.</span></span></label>
