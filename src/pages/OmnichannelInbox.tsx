@@ -284,7 +284,7 @@ export default function OmnichannelInbox() {
     const visible = rows.slice(0,50);
     setItems(previous=>retainRows(previous,visible)); setMore(rows.length > 50); setLoading(false);
     const active = visible.find(c => c.id === selectedRef.current);
-    if (active) setSelectedConversation(previous=>previous?.id === active.id ? sameData(previous,active) : active);
+    if (active) setSelectedConversation(previous=>previous?.id === active.id ? sameData(previous,{...active,auto_reply_allowed:previous.auto_reply_allowed}) : active);
   },[channel,control,query,offset]);
   const refreshDetail = useCallback(async () => {
     if (!selected) return;
@@ -297,7 +297,7 @@ export default function OmnichannelInbox() {
         .order('created_at',{ascending:false}).limit(1).maybeSingle(),
       supabase.from('omni_outbox').select('id,status,body,available_at,error_code,auto_suggestion_id').eq('conversation_id',selected)
         .order('created_at',{ascending:false}).limit(10),
-      supabase.from('omni_conversations').select('id,contact_name,contact_phone,control,assigned_uid,version,unread,last_at')
+      supabase.from('omni_conversations').select('id,contact_name,contact_phone,control,assigned_uid,version,unread,last_at,auto_reply_allowed')
         .eq('id',selected).maybeSingle(),
     ]);
     if (m.error) throw new Error('No se pudo cargar la conversación.');
@@ -678,6 +678,13 @@ export default function OmnichannelInbox() {
               <button className="omni-button" disabled={busy} onClick={() => void act(async () => {
                 await operate('control',selected,{control:current?.control === 'suggest' ? 'human' : 'suggest'});
               })}>{current?.control === 'suggest' ? 'Tomar control' : 'Habilitar IA'}</button>
+              {isOwner && <label className="omni-detail-label">
+                <span><input type="checkbox" checked={current?.auto_reply_allowed === true}
+                  disabled={busy || !current || current.auto_reply_allowed === undefined}
+                  onChange={e => { const enabled = e.target.checked; void act(async () => {
+                    await rpc('omni_contact_auto_reply',{p_conversation:selected,p_enabled:enabled});
+                  }); }}/> Respuesta automática para este contacto</span>
+              </label>}
               <label className="omni-detail-label">Operador
                 <select className="omni-field" aria-label="Asignar operador" value={current?.assigned_uid || ''} disabled={busy}
                   onChange={e => { const actor = e.target.value || null; void act(async () => { await operate('assign',selected,{actor}); }); }}>

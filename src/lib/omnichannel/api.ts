@@ -4,6 +4,7 @@ export type Channel = 'whatsapp' | 'instagram' | 'facebook';
 export const channelNames: Record<Channel,string> = { whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Messenger' };
 export interface Conversation {
   id: string; contact_name: string; contact_phone?: string | null; channel: Channel; control: 'human' | 'suggest'; assigned_uid: string | null;
+  auto_reply_allowed?: boolean;
   version: number; unread: number; last_at: string; last_message: string | null;
 }
 export interface Message {
