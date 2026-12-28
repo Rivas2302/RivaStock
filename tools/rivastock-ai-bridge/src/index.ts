@@ -666,7 +666,7 @@ async function runWithInstanceLock(): Promise<void> {
         log: (message) => process.stderr.write('[AI Bridge] ' + message + '\n'),
         ...(config.codexEnabled ? { generateCodex: async ({ prompt, model, signal }) => {
           const result = await providerFor('codex', config).execute(prompt, signal, '', {
-            model_id: model, reasoning_effort: 'low', safe_text_only: true,
+            model_id: model, reasoning_effort: 'medium', safe_text_only: true,
             codex_security: DEFAULT_CODEX_SECURITY, plain_text: true,
           });
           return result.output;

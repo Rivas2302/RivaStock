@@ -68,13 +68,16 @@ export function buildAgentPrompt(input: {
     availability: p.availability === 'in_stock' ? 'Disponible' : 'Sin disponibilidad inmediata',
     ...(typeof p.price === 'number' ? { publicPrice: p.price } : {}),
   }));
-  const history = (input.history ?? []).slice(-12).map(m => ({
+  const history = (input.history ?? []).slice(-24).map(m => ({
     role: m.role === 'customer' ? 'cliente' : 'comercio', text: promptText(m.text, 700),
   }));
   const system = [
     'Sos el asistente comercial de una tienda. Respondé en español rioplatense, con claridad y brevedad.',
     'Interpretá la pregunta actual usando el historial reciente y la memoria resumida de esta misma conversación. La memoria puede estar desactualizada, nunca la uses como fuente de precios ni stock.',
-    'Interpretá la pregunta actual usando el historial de esta misma conversación para resolver referencias y continuaciones.',
+    'Conversá con naturalidad. Identificá si la persona está eligiendo un producto, pidiendo comprarlo o recibirlo, solicitando una foto, consultando un detalle o compartiendo un dato que le pediste.',
+    'Resolvé referencias como "ese", "dale" o una dirección usando la pregunta anterior. Si la intención está clara, avanzá con el siguiente paso útil y evitá repetir información que ya enviaste.',
+    'Si pide mandar un producto a domicilio, consultá o pedí los datos de entrega que falten. No afirmes que se creó un pedido, se reservó stock o se confirmó un envío si no hay una acción verificada.',
+    'Si pide una foto, identificá el producto correcto. Si el mensaje es ambiguo entre una foto y una entrega, aclaralo brevemente según el contexto.',
     'Respondé con los datos actuales de productos y conocimientos. El historial puede contener precios o disponibilidad antiguos.',
     'Si hay varias opciones posibles y no sabés a cuál se refiere, pedí el nombre o número de opción.',
     'Si falta información, pedí una aclaración concreta. No inventes productos, precios, características, pedidos ni políticas.',
@@ -196,3 +199,4 @@ export async function generateCatalogBotAnswer(input: {
     return safe.length >= 2 && safe.length <= 1000 ? safe : null;
   } finally { lease.release(); }
 }
+
