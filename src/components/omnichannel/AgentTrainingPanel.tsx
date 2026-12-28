@@ -4,10 +4,10 @@ import { supabase } from '../../lib/supabase';
 import { rpc } from '../../lib/omnichannel/api';
 
 type FAQ = { question: string; answer: string };
-type TextModel = 'qwen-0.6b' | 'qwen-1.7b';
+type TextModel = 'qwen-0.6b' | 'qwen-1.7b' | 'codex-luna' | 'codex-sol' | 'codex-astra';
 type Config = { textModel: TextModel; photoBatchSize: number; multimedia: boolean; fullStock: boolean; shareImages: boolean; greeting: string; fallback: string; faq: FAQ[] };
 const defaults: Config = {
-  textModel: 'qwen-0.6b', photoBatchSize: 8, multimedia: false, fullStock: false, shareImages: false, greeting: '¡Hola! ¿En qué te puedo ayudar?',
+  textModel: 'codex-luna', photoBatchSize: 8, multimedia: false, fullStock: false, shareImages: false, greeting: '¡Hola! ¿En qué te puedo ayudar?',
   fallback: '¿Podés contarme un poco más sobre lo que necesitás?', faq: [],
 };
 const field = 'w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface-raised)] px-3 py-2 text-sm text-[var(--ink)]';
@@ -24,7 +24,7 @@ export default function AgentTrainingPanel() {
       .maybeSingle().then(({data,error})=>{
         if (!active) return;
         if (error) { setNotice('No se pudo cargar la configuración.'); return; }
-        if (data) setConfig({textModel:data.agent_text_model==='qwen-1.7b'?'qwen-1.7b':'qwen-0.6b',photoBatchSize:data.agent_photo_batch_size ?? 8,multimedia:data.agent_multimedia_enabled===true,fullStock:data.agent_full_stock===true,shareImages:data.agent_share_images===true,
+        if (data) setConfig({textModel:data.agent_text_model==='qwen-1.7b'||data.agent_text_model==='codex-luna'||data.agent_text_model==='codex-sol'||data.agent_text_model==='codex-astra' ? data.agent_text_model : 'qwen-0.6b',photoBatchSize:data.agent_photo_batch_size ?? 8,multimedia:data.agent_multimedia_enabled===true,fullStock:data.agent_full_stock===true,shareImages:data.agent_share_images===true,
           greeting:data.agent_greeting ?? defaults.greeting,fallback:data.agent_fallback ?? defaults.fallback,
           faq:Array.isArray(data.agent_faq) ? data.agent_faq as FAQ[] : []});
         setLoaded(true);
@@ -59,10 +59,13 @@ export default function AgentTrainingPanel() {
       <label className="block space-y-1 text-sm">
         <span className="font-semibold">Modelo de respuestas</span>
         <select className={field} value={config.textModel} onChange={e=>update({textModel:e.target.value as TextModel})}>
-          <option value="qwen-0.6b">Qwen3 0.6B · Rápido</option>
-          <option value="qwen-1.7b">Qwen3 1.7B · Mayor capacidad</option>
+          <option value="codex-luna">GPT-6 Luna · Codex</option>
+          <option value="codex-sol">GPT-6.1 Sol · Codex</option>
+          <option value="codex-astra">GPT-6 Astra · Codex</option>
+          <option value="qwen-0.6b">Qwen3 0.6B · Local, rápido</option>
+          <option value="qwen-1.7b">Qwen3 1.7B · Local, mayor capacidad</option>
         </select>
-        <span className="block text-[var(--ink-muted)]">El modelo de mayor capacidad requiere un Bridge actualizado, más memoria y una descarga inicial de varios GB. Las consultas directas de stock siguen usando datos del sistema.</span>
+        <span className="block text-[var(--ink-muted)]">Codex usa la cuenta que inició sesión en el Bridge y consume su cuota. Las consultas directas de stock responden con datos actuales sin generar texto con el modelo. Qwen se ejecuta localmente y Qwen3 1.7B requiere una descarga inicial de aproximadamente 2,15 GB.</span>
       </label>
       <p className="text-sm text-[var(--ink-muted)]">La IA usa los mensajes recientes de cada conversación para interpretar referencias y continuar búsquedas.</p>
       <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 accent-[var(--brand)]" checked={config.fullStock}

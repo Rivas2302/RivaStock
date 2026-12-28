@@ -2,13 +2,15 @@ import { analyzeMedia, warmMedia } from './media.ts';
 import { availableParallelism } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { EMBEDDING_MODEL, embedQuery } from '../knowledge/embed.ts';
-import { generateCatalogBotAnswer } from './generate.ts';
+import { buildAgentPrompt, codexModelId, generateCatalogBotAnswer } from './generate.ts';
 import { groundedQuickReply } from './quickReply.ts';
 import { contextualQuestion } from './context.ts';
 import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type CatalogBotSource } from './types.ts';
+import type { CodexModelId } from '../types.ts';
 
 interface Task { id: string; question: string; history?: AgentHistoryMessage[]; model?: string; media?: Array<{messageId:string;index:number;kind:string}> }
 interface Context { sources: CatalogBotSource[]; products: CatalogBotProduct[] }
+type CodexGenerate = (input: { prompt: string; model: CodexModelId; signal: AbortSignal }) => Promise<string>;
 export function hasSupportedPrices(answer: string, products: CatalogBotProduct[]): boolean {
   const allowed = new Set(products.flatMap(p => typeof p.price === 'number' ? [p.price] : []));
   const amounts = [...answer.matchAll(/\$\s*(\d(?:[\d.,]*\d)?)|(\d(?:[\d.,]*\d)?)\s*(?:pesos|ARS)\b/gi)];
@@ -23,6 +25,7 @@ function clean(text: string): string { return (typeof text === 'string' ? text :
 export async function runOmnichannelLoop(options: {
   endpoint: string; token: string; workerId: string; isStopping: () => boolean; canProcess: () => boolean;
   log: (message: string) => void;
+  generateCodex?: CodexGenerate;
 }): Promise<void> {
   async function call<T>(action: string, fields: Record<string, unknown> = {}): Promise<T | null> {
     const response = await fetch(options.endpoint, {
@@ -96,8 +99,19 @@ export async function runOmnichannelLoop(options: {
         if (!context || options.isStopping()) continue;
         const sources = context.sources.map(s => ({ title: clean(s.title), section_path: clean(s.section_path), content: clean(s.content) }));
         const products = context.products.map(p => ({ ...p, name: clean(p.name), category: clean(p.category), description: clean(p.description) }));
+        const selectedModel = agentTextModel(task.model);
+        const codexId = codexModelId(selectedModel);
         const answer = (retrievalQuestion === question && (sources.length || products.length) ? groundedQuickReply(question, products) : null)
-          ?? await infer(() => generateCatalogBotAnswer({ question, sources, products, history, model: agentTextModel(task.model) }));
+          ?? await infer(async () => {
+            if (codexId) {
+              if (!options.generateCodex) throw new Error('El Bridge no tiene Codex habilitado para responder en la bandeja.');
+              const output = await options.generateCodex({ prompt: buildAgentPrompt({ question, sources, products, history, model: selectedModel }),
+                model: codexId, signal: AbortSignal.timeout(120_000) });
+              const safe = output.trim().replace(/<\|[^<>]{0,80}\|>/g, '').slice(0, 1000);
+              return safe.length >= 2 ? safe : null;
+            }
+            return generateCatalogBotAnswer({ question, sources, products, history, model: selectedModel });
+          });
         if (answer && hasSupportedPrices(answer, context.products)) await call('complete', { id: task.id, answer });
         else {
           options.log('Bandeja IA: no se obtuvo una respuesta respaldada por las fuentes.');

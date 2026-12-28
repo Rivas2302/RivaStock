@@ -1,6 +1,6 @@
 # IA de la bandeja omnicanal
 
-En Bandeja omnicanal > Configurar canales > Entrenar la IA de la bandeja se editan el modelo, el saludo, la respuesta cuando falta información y las preguntas frecuentes. Qwen3 0.6B es la opción rápida predeterminada. Qwen3 1.7B ofrece mayor capacidad y descarga aproximadamente 2,15 GB de pesos al seleccionarlo y generar la primera respuesta. Requiere un Bridge actualizado y más RAM. La prueba de respuesta usa la configuración guardada y no envía mensajes.
+En Bandeja omnicanal > Configurar canales > Entrenar la IA de la bandeja se editan el modelo, el saludo, la respuesta cuando falta información y las preguntas frecuentes. GPT-6 Luna mediante Codex es la opción predeterminada y usa la cuenta que inició sesión en el Bridge, con su cuota de uso. También podés elegir GPT-6.1 Sol o GPT-6 Astra. Qwen3 0.6B y Qwen3 1.7B son alternativas locales. Qwen3 1.7B descarga aproximadamente 2,15 GB de pesos al generar la primera respuesta. La prueba de respuesta usa la configuración guardada y no envía mensajes.
 
 ## Stock y fotos
 
@@ -20,4 +20,4 @@ El Bridge procesa hasta tres turnos de conversaciones distintas y limita la gene
 
 ## Contexto de cada conversación
 
-El Bridge recibe hasta 12 mensajes anteriores de la misma conversación y la pregunta actual. Los datos de stock se consultan nuevamente al responder. El historial está limitado a mensajes de texto recientes y no garantiza recordar toda la conversación. El modelo elegido se usa para respuestas generadas cuando la búsqueda directa no resuelve la consulta.
+El Bridge recibe hasta 12 mensajes anteriores de la misma conversación y la pregunta actual. Los datos de stock se consultan nuevamente al responder. El historial está limitado a mensajes de texto recientes y no garantiza recordar toda la conversación. El modelo elegido se usa para respuestas generadas cuando la búsqueda directa no resuelve la consulta. Codex trabaja en modo de texto sin acceso a herramientas, archivos ni red desde la bandeja.

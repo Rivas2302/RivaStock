@@ -1,10 +1,18 @@
 import { pipeline } from '@huggingface/transformers';
 import { agentTextModel, type AgentHistoryMessage, type AgentTextModel, type CatalogBotProduct, type CatalogBotSource } from './types.ts';
+import type { CodexModelId } from '../types.ts';
 
-export const AGENT_TEXT_MODELS: Record<AgentTextModel, string> = {
+export const CODEX_AGENT_MODELS: Partial<Record<AgentTextModel, CodexModelId>> = {
+  'codex-luna': 'gpt-6-luna', 'codex-sol': 'gpt-6.1-sol', 'codex-astra': 'gpt-6-astra',
+};
+export const AGENT_TEXT_MODELS: Partial<Record<AgentTextModel, string>> = {
   'qwen-0.6b': 'onnx-community/Qwen3-0.6B-Instruct-ONNX',
   'qwen-1.7b': 'onnx-community/Qwen3-1.7B-ONNX',
 };
+
+export function codexModelId(model: AgentTextModel): CodexModelId | null {
+  return CODEX_AGENT_MODELS[model] ?? null;
+}
 
 type TextGenerationPipeline = ((
   prompt: string,
@@ -33,7 +41,7 @@ async function acquireGenerator(model: AgentTextModel) {
     }
     if (!current) {
       const create = pipeline as unknown as TextPipelineFactory;
-      current = { model, pipe: create('text-generation', AGENT_TEXT_MODELS[model], { dtype: 'q4', device: 'cpu' }) };
+      current = { model, pipe: create('text-generation', AGENT_TEXT_MODELS[model]!, { dtype: 'q4', device: 'cpu' }) };
     }
     let pipe: TextGenerationPipeline;
     try { pipe = await current.pipe; } catch (error) { current = null; throw error; }
@@ -50,7 +58,7 @@ function promptText(value: string, limit: number): string {
 }
 
 export function buildAgentPrompt(input: {
-  question: string; sources: CatalogBotSource[]; products: CatalogBotProduct[]; history?: AgentHistoryMessage[];
+  question: string; sources: CatalogBotSource[]; products: CatalogBotProduct[]; history?: AgentHistoryMessage[]; model?: AgentTextModel;
 }): string {
   const sources = input.sources.slice(0, 3).map(s => ({
     title: promptText(s.title, 160), section: promptText(s.section_path, 160), content: promptText(s.content, 1200),
@@ -78,6 +86,7 @@ export function buildAgentPrompt(input: {
     'PRODUCTOS ACTUALES (datos): ' + JSON.stringify(products),
     'PREGUNTA ACTUAL: ' + promptText(input.question, 1500),
   ].join('\n\n');
+  if (input.model && codexModelId(input.model)) return system + '\n\n' + user;
   return '<|im_start|>system\n' + system + '<|im_end|>\n<|im_start|>user\n' + user +
     '<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n';
 }
@@ -88,7 +97,9 @@ export async function generateCatalogBotAnswer(input: {
 }): Promise<string | null> {
   if (input.sources.length === 0 && input.products.length === 0) return null;
   const prompt = buildAgentPrompt(input);
-  const lease = await acquireGenerator(agentTextModel(input.model));
+  const selectedModel = agentTextModel(input.model);
+  if (codexModelId(selectedModel)) return null;
+  const lease = await acquireGenerator(selectedModel);
   try {
     const [result] = await lease.pipe(prompt, { max_new_tokens: 160, do_sample: false, repetition_penalty: 1.08 });
     if (!result || typeof result.generated_text !== 'string') return null;

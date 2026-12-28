@@ -55,13 +55,15 @@ await q("update omni_outbox set status='pending' where id=$1",[out[1].id]);
 assert.equal((await q('select omni_outbox_claim($1,$2) r',[owner,out[1].id]))[0].r,null);
 await db.exec(`
 CREATE SCHEMA extensions;
-CREATE TABLE ai_bridge_devices(id uuid primary key,user_id uuid,revoked_at timestamptz);
+CREATE TABLE ai_bridge_devices(id uuid primary key,user_id uuid,revoked_at timestamptz,last_seen_at timestamptz default now());
 ALTER TABLE omni_messages ADD COLUMN owner_uid uuid,ADD COLUMN attachments jsonb DEFAULT '[]',ADD COLUMN external_id text;
-INSERT INTO ai_bridge_devices VALUES ('88888888-8888-4888-8888-888888888888','${owner}',NULL);
+INSERT INTO ai_bridge_devices(id,user_id,revoked_at) VALUES ('88888888-8888-4888-8888-888888888888','${owner}',NULL);
 `);
 await db.exec(await readFile(new URL('../../../supabase/migrations/20261228015137_omni_agent_multimedia.sql',import.meta.url),'utf8'));
 await db.exec(await readFile(new URL('../../../supabase/migrations/20261228030256_omni_agent_product_pages.sql',import.meta.url),'utf8'));
 await db.exec(await readFile(new URL('../../../supabase/migrations/20261228032947_omni_agent_conversation_memory.sql',import.meta.url),'utf8'));
+await db.exec(await readFile(new URL('../../../supabase/migrations/20261228103001_omni_agent_codex_model.sql',import.meta.url),'utf8'));
+assert.equal((await q('select agent_text_model m from omni_settings where owner_uid=$1',[owner]))[0].m,'codex-luna');
 await q("update omni_conversations set control='suggest',version=3");
 await q("update omni_messages set owner_uid=$1,attachments='[{\"index\":0,\"type\":\"audio\"}]',external_id='msg' where conversation_id=$2",[owner,cid]);
 const worker='88888888-8888-4888-8888-888888888888';
@@ -148,6 +150,9 @@ assert(hist.length>0 && hist.length<=12 && hist.some(m=>m.role==='customer') && 
 assert.deepEqual((await q("select omni_agent_chat_history($1,$2) h",['88888888-8888-4888-8888-888888888888',cc]))[0].h,[]);
 await q("select omni_agent_settings($1)",[JSON.stringify({fullStock:true,shareImages:true,textModel:'qwen-1.7b',greeting:'Hola',fallback:'Contame mas',faq:[]})]);
 assert.equal((await q("select agent_text_model m from omni_settings where owner_uid=$1",[owner]))[0].m,'qwen-1.7b');
+await q("select omni_agent_settings($1)",[JSON.stringify({fullStock:true,shareImages:true,textModel:'codex-astra',greeting:'Hola',fallback:'Contame mas',faq:[]})]);
+assert.equal((await q("select agent_text_model m from omni_settings where owner_uid=$1",[owner]))[0].m,'codex-astra');
+await q("select omni_agent_settings($1)",[JSON.stringify({fullStock:true,shareImages:true,textModel:'qwen-1.7b',greeting:'Hola',fallback:'Contame mas',faq:[]})]);
 await q("select omni_agent_settings($1)",[JSON.stringify({fullStock:true,shareImages:true,greeting:'Hola',fallback:'Contame mas',faq:[]})]);
 assert.equal((await q("select agent_text_model m from omni_settings where owner_uid=$1",[owner]))[0].m,'qwen-1.7b');
 await assert.rejects(q("select omni_agent_settings($1)",[JSON.stringify({fullStock:true,shareImages:true,textModel:'invalid',greeting:'Hola',fallback:'Contame mas',faq:[]})]));
