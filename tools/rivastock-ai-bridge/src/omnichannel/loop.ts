@@ -5,13 +5,14 @@ import { EMBEDDING_MODEL, embedQuery } from '../knowledge/embed.ts';
 import { buildAgentPrompt, codexModelId, generateCatalogBotAnswer, summarizeConversationMemory } from './generate.ts';
 import { groundedQuickReply } from './quickReply.ts';
 import { contextualQuestion } from './context.ts';
+import { boundedEmbedding, parseTrainingReply, trainingPrompt, type TrainingTurn } from './training.ts';
 import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type CatalogBotSource } from './types.ts';
 import type { CodexModelId } from '../types.ts';
 
 interface Task { id: string; question: string; history?: AgentHistoryMessage[]; model?: string; media?: Array<{messageId:string;index:number;kind:string}> }
-interface Context { sources: CatalogBotSource[]; products: CatalogBotProduct[] }
+interface Context { sources: CatalogBotSource[]; products: CatalogBotProduct[]; rules?: string[] }
 interface ConversationMemoryState { summary: string; summarizedMessageCount: number; totalMessageCount: number; autoReplyEnabled: boolean }
-type CodexGenerate = (input: { prompt: string; model: CodexModelId; signal: AbortSignal }) => Promise<string>;
+type CodexGenerate = (input: { prompt: string; model: CodexModelId; signal: AbortSignal; effort?: 'low' | 'xhigh' }) => Promise<string>;
 export function hasSupportedPrices(answer: string, products: CatalogBotProduct[]): boolean {
   const allowed = new Set(products.flatMap(p => typeof p.price === 'number' ? [p.price] : []));
   const amounts = [...answer.matchAll(/\$\s*(\d(?:[\d.,]*\d)?)|(\d(?:[\d.,]*\d)?)\s*(?:pesos|ARS)\b/gi)];
@@ -98,25 +99,29 @@ export async function runOmnichannelLoop(options: {
         const memory = history.length >= 24
           ? await call<ConversationMemoryState>('memory_read', { id: task.id }).catch(() => null)
           : null;
+        const selectedModel = agentTextModel(task.model);
+        const codexId = codexModelId(selectedModel);
+        const started = Date.now();
         const retrievalQuestion = contextualQuestion(question, history);
-        const embedding = await embedQuery(retrievalQuestion);
+        const embeddingWork = embedQuery(retrievalQuestion);
+        const embedding = codexId ? await boundedEmbedding(embeddingWork) : await embeddingWork;
         const context = await call<Context>('context', { id: task.id, embedding, model: EMBEDDING_MODEL, question: retrievalQuestion });
+        const contextMs = Date.now() - started;
         if (!context || options.isStopping()) continue;
         const sources = context.sources.map(s => ({ title: clean(s.title), section_path: clean(s.section_path), content: clean(s.content) }));
         const products = context.products.map(p => ({ ...p, name: clean(p.name), category: clean(p.category), description: clean(p.description) }));
-        const selectedModel = agentTextModel(task.model);
-        const codexId = codexModelId(selectedModel);
-        const answer = (!codexId && retrievalQuestion === question && (sources.length || products.length) ? groundedQuickReply(question, products) : null)
+        const answer = (!codexId && !context.rules?.length && retrievalQuestion === question && (sources.length || products.length) ? groundedQuickReply(question, products) : null)
           ?? await infer(async () => {
             if (codexId) {
               if (!options.generateCodex) throw new Error('El Bridge no tiene Codex habilitado para responder en la bandeja.');
-              const output = await options.generateCodex({ prompt: buildAgentPrompt({ question, sources, products, history, model: selectedModel, memorySummary: memory?.summary }),
-                model: codexId, signal: AbortSignal.timeout(120_000) });
+              const output = await options.generateCodex({ prompt: buildAgentPrompt({ question, sources, products, history, model: selectedModel, memorySummary: memory?.summary, rules: context.rules }),
+                model: codexId, effort: 'xhigh', signal: AbortSignal.timeout(120_000) });
               const safe = output.trim().replace(/<\|[^<>]{0,80}\|>/g, '').slice(0, 1000);
               return safe.length >= 2 ? safe : null;
             }
-            return generateCatalogBotAnswer({ question, sources, products, history, model: selectedModel, memorySummary: memory?.summary });
+            return generateCatalogBotAnswer({ question, sources, products, history, model: selectedModel, memorySummary: memory?.summary, rules: context.rules });
           });
+        options.log('Bandeja IA: contexto ' + contextMs + ' ms, generación ' + (Date.now() - started - contextMs) + ' ms.');
         if (answer && hasSupportedPrices(answer, context.products)) {
           const completed = await call<{ ok: boolean }>('complete', { id: task.id, answer });
           if (completed?.ok && memory?.autoReplyEnabled && memory.totalMessageCount >= 24
@@ -153,7 +158,28 @@ export async function runOmnichannelLoop(options: {
     }
   }
   }
-  await Promise.all(Array.from({ length: 3 }, () => consume()));
+  async function trainingLoop() {
+    if (!options.generateCodex) return;
+    while (!options.isStopping()) {
+      try {
+        if (!options.canProcess()) { await delay(3000); continue; }
+        const turn = await call<TrainingTurn>('training_claim');
+        if (!turn) { await delay(5000); continue; }
+        try {
+          const output = await infer(() => options.generateCodex!({
+            prompt: trainingPrompt(turn), model: 'gpt-6-luna', effort: 'xhigh', signal: AbortSignal.timeout(120_000),
+          }));
+          const reply = parseTrainingReply(output);
+          if (!reply) throw new Error('Respuesta de entrenamiento inválida.');
+          await call('training_complete', { id: turn.id, text: JSON.stringify(reply) });
+        } catch {
+          options.log('Bandeja IA: no se pudo preparar la enseñanza.');
+          await call('training_fail', { id: turn.id }).catch(() => undefined);
+        }
+      } catch { await delay(5000); }
+    }
+  }
+  await Promise.all([...Array.from({ length: 3 }, () => consume()), trainingLoop()]);
   await Promise.allSettled(Array.from(memoryJobs));
 }
 

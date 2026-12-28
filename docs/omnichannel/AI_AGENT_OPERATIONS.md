@@ -1,6 +1,6 @@
 # IA de la bandeja omnicanal
 
-En Bandeja omnicanal > Configurar canales > Entrenar la IA de la bandeja se editan el modelo, el saludo, la respuesta cuando falta información y las preguntas frecuentes. GPT-6 Luna mediante Codex es la opción predeterminada y usa la cuenta que inició sesión en el Bridge, con su cuota de uso. También podés elegir GPT-6.1 Sol o GPT-6 Astra. Qwen3 0.6B y Qwen3 1.7B son alternativas locales. Qwen3 1.7B descarga aproximadamente 2,15 GB de pesos al generar la primera respuesta. La prueba de respuesta usa la configuración guardada y no envía mensajes.
+En Bandeja omnicanal > Configurar canales > Entrenar la IA de la bandeja se editan el modelo, el saludo, la respuesta cuando falta información y las preguntas frecuentes. GPT-6 Luna mediante Codex es la opción predeterminada y usa la cuenta que inició sesión en el Bridge, con su cuota de uso. También podés elegir GPT-6.1 Sol o GPT-6 Astra. Qwen3 0.6B y Qwen3 1.7B son alternativas locales. Qwen3 1.7B descarga aproximadamente 2,15 GB de pesos al generar la primera respuesta. El chat de entrenamiento usa Luna con razonamiento muy alto. Las propuestas requieren aprobación antes de aplicarse.
 
 ## Stock y fotos
 
@@ -16,8 +16,14 @@ Activá Interpretar audios, fotos y videos. Requiere un AI Bridge actualizado y 
 
 ## Rendimiento
 
-El Bridge procesa hasta tres turnos de conversaciones distintas y limita la generación de texto a uno o dos trabajos simultáneos según la CPU. Las respuestas directas de stock y preguntas frecuentes guardadas pueden evitar la generación local. El procesamiento multimedia se serializa para limitar el consumo de memoria. La cola mantiene la versión de conversación y respeta el control humano.
+El Bridge procesa hasta tres turnos de conversaciones distintas y limita la generación de texto a uno o dos trabajos simultáneos según la CPU. Con Codex, las respuestas pasan por el modelo con esfuerzo muy alto. La búsqueda de conocimientos usa palabras clave cuando los embeddings tardan más de 1,2 segundos. El razonamiento muy alto puede tardar más según la carga del proveedor. El procesamiento multimedia se serializa para limitar el consumo de memoria. La cola mantiene la versión de conversación y respeta el control humano.
 
 ## Contexto de cada conversación
 
-El Bridge recibe hasta 12 mensajes anteriores de la misma conversación y la pregunta actual. Los datos de stock se consultan nuevamente al responder. El historial está limitado a mensajes de texto recientes y no garantiza recordar toda la conversación. El modelo elegido se usa para respuestas generadas cuando la búsqueda directa no resuelve la consulta. Codex trabaja en modo de texto sin acceso a herramientas, archivos ni red desde la bandeja.
+El Bridge recibe hasta 24 mensajes anteriores de la misma conversación y la pregunta actual. Los datos de stock se consultan nuevamente al responder. El historial está limitado a mensajes de texto recientes y no garantiza recordar toda la conversación. El modelo elegido se usa para respuestas generadas cuando la búsqueda directa no resuelve la consulta. Codex trabaja en modo de texto sin acceso a herramientas, archivos ni red desde la bandeja.
+
+## Entrenar por chat
+
+En Configurar canales > Entrenar la IA de la bandeja, escribí una instrucción en Entrenar por chat. Luna puede pedir aclaraciones o proponer una enseñanza. Aprobala para activarla, descartala o corregila desde el mismo chat. Desactivar una enseñanza la retira de las respuestas futuras. Las enseñanzas son propias del negocio y se aplican como contexto al responder. Los precios y la disponibilidad se consultan de nuevo.
+
+El chat requiere un Bridge 2.4.2 o posterior conectado y Codex habilitado. La prueba de respuestas directas de FAQ y stock conserva su función independiente y no ejecuta Luna. El chat de entrenamiento no envía mensajes a clientes.
