@@ -27,16 +27,30 @@ Deno.serve(async (req: Request) => {
   if (req.method !== 'POST' || req.headers.has('origin')) return jsonResponse({ error: 'Acceso denegado' }, 403);
   if (!db) return jsonResponse({ error: 'Sin configurar' }, 503);
   const body = await readJsonLimited(req, 16_384);
-  if (!body || !isUuid(body.worker_id) || !['claim','claim_v2','context','complete','fail','media','media_config'].includes(String(body.action))) {
+  if (!body || !isUuid(body.worker_id) || !['claim','claim_v2','context','complete','fail','media','media_config','memory_read','memory_write'].includes(String(body.action))) {
     return jsonResponse({ error: 'Solicitud inválida' }, 400);
   }
   const owner = await authorizeWorker(req, body, db);
   if (!owner) return jsonResponse({ error: 'Worker inválido' }, 401);
+  if (body.action === 'memory_write' && (typeof body.summary !== 'string' || body.summary.length > 3000
+    || !Number.isInteger(body.through_count) || Number(body.through_count) < 24 || Number(body.through_count) > 1_000_000_000)) {
+    return jsonResponse({ error: 'Solicitud de memoria inválida' }, 400);
+  }
   if (body.action === 'media_config') {
     const {data,error}=await db.from('omni_settings').select('agent_multimedia_enabled').eq('owner_uid',owner).maybeSingle();
     return jsonResponse({data:{enabled:!error && data?.agent_multimedia_enabled===true}});
   }
   if (body.action !== 'claim' && body.action !== 'claim_v2' && !isUuid(body.id)) return jsonResponse({ error: 'Turno inválido' }, 400);
+  if (body.action === 'memory_read' || body.action === 'memory_write') {
+    const { data, error } = await db.rpc('omni_agent_conversation_memory', {
+      p_action: body.action === 'memory_read' ? 'read' : 'write',
+      p_owner: owner,
+      p_worker: body.worker_id,
+      p_suggestion: body.id,
+      p_payload: body.action === 'memory_write' ? { summary: body.summary, throughCount: body.through_count } : {},
+    });
+    return error ? jsonResponse({ error: 'No se pudo actualizar la memoria' }, 409) : jsonResponse({ data });
+  }
   if (body.action === 'media') {
     if (!isUuid(body.message_id) || !Number.isInteger(body.index) || Number(body.index)<0 || Number(body.index)>19)
       return jsonResponse({ error: 'Adjunto inválido' },400);
