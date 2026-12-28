@@ -6,7 +6,7 @@ import { mediaSpec } from '../../supabase/functions/_shared/omniMedia';
 import { createVoiceRecorder, recordingFile } from '../lib/omnichannel/mediaRecorder';
 import { microphonePolicyAllowed, microphoneIssueFromError, type MicrophoneIssue } from '../lib/omnichannel/microphone';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AlertCircle, ArrowLeft, Check, CheckCheck, ChevronLeft, ChevronRight, Clock, Inbox, Instagram, MessageCircle, PanelRightClose, PanelRightOpen, Search, Send, Settings2, Smile, Sparkles, Zap, Paperclip, Mic, Square, X, Download } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, CheckCheck, ChevronLeft, ChevronRight, Clock, Inbox, Instagram, MessageCircle, PanelRightClose, PanelRightOpen, Search, Send, Settings2, Smile, Sparkles, Zap, Paperclip, Mic, Square, X, Download, UserRound } from 'lucide-react';
 import { insertAtSelection, quickEmojis } from '../lib/omnichannel/composer';
 import { useInboxLive } from '../lib/omnichannel/useInboxLive';
 import '../styles/omni-inbox.css';
@@ -273,6 +273,9 @@ export default function OmnichannelInbox() {
   const previousPage = useRef(0);
   const readKey = useRef('');
   const current = selectedConversation?.id === selected ? selectedConversation : null;
+  const handlingLabel = (c: Conversation) => c.control === 'suggest' ? 'IA'
+    : c.assigned_uid ? 'Humano · ' + (operators.find(o => o.uid === c.assigned_uid)?.label ?? 'Asignado')
+    : 'Humano · sin asignar';
   const refreshList = useCallback(async () => {
     const seq = ++listSeq.current;
     const rows = await rpc<Conversation[]>('omni_conversation_list',{
@@ -293,7 +296,7 @@ export default function OmnichannelInbox() {
       supabase.from('omni_notes').select('id,body,created_at').eq('conversation_id',selected).order('created_at',{ascending:false}).limit(30),
       supabase.from('omni_suggestions').select('id,version,status,answer,sources').eq('conversation_id',selected)
         .order('created_at',{ascending:false}).limit(1).maybeSingle(),
-      supabase.from('omni_outbox').select('id,status,body,available_at,error_code').eq('conversation_id',selected)
+      supabase.from('omni_outbox').select('id,status,body,available_at,error_code,auto_suggestion_id').eq('conversation_id',selected)
         .order('created_at',{ascending:false}).limit(10),
       supabase.from('omni_conversations').select('id,contact_name,contact_phone,control,assigned_uid,version,unread,last_at')
         .eq('id',selected).maybeSingle(),
@@ -476,7 +479,7 @@ export default function OmnichannelInbox() {
             </div>
             <label className="omni-status-filter"><span>Estado</span>
               <select value={control} onChange={e => { setControl(e.target.value as typeof control); setOffset(0); }}>
-                <option value="">Todos</option><option value="unread">No leídos</option><option value="human">Humano</option><option value="suggest">Sugerencias</option>
+                <option value="">Todos</option><option value="unread">No leídos</option><option value="human">Humano</option><option value="suggest">IA</option>
               </select>
             </label>
           </div>
@@ -491,6 +494,10 @@ export default function OmnichannelInbox() {
                 <span className="omni-conversation-bottom"><span>{c.last_message || 'Mensaje sin texto'}</span>
                   {c.unread > 0 && <b aria-label={c.unread + ' sin leer'}>{c.unread}</b>}</span>
                 <small>{channelNames[c.channel]}{c.channel === 'whatsapp' && c.contact_phone && contactLabel(c) !== c.contact_phone ? ` · ${c.contact_phone}` : ''}</small>
+                <span className={'omni-handling ' + (c.control === 'suggest' ? 'is-ai' : 'is-human')}>
+                  {c.control === 'suggest' ? <Sparkles size={12} aria-hidden="true"/> : <UserRound size={12} aria-hidden="true"/>}
+                  <span>{handlingLabel(c)}</span>
+                </span>
               </span>
             </button>)}
           </div>
@@ -564,7 +571,9 @@ export default function OmnichannelInbox() {
               </div>
             </div>
             <div className="omni-compose-area">
-          {suggestion?.status === 'ready' && suggestion.version === current?.version && <div className="omni-suggestion">
+          {suggestion?.status === 'ready' && suggestion.version === current?.version
+            && !outbox.some(o => o.auto_suggestion_id === suggestion.id && ['pending','sending','retry','accepted','uncertain'].includes(o.status))
+            && <div className="omni-suggestion">
             <h3 className="omni-suggestion-title"><Sparkles size={16}/> Respuesta sugerida</h3><p className="my-2 whitespace-pre-wrap text-sm">{suggestion.answer}</p>
             {suggestion.sources?.products?.map((p,i) => <div key={i} className="my-2 flex items-center gap-2 text-xs omni-muted">
               {p.imageUrl?.startsWith('https://') && <img src={p.imageUrl} alt="" referrerPolicy="no-referrer" className="h-12 w-12 rounded object-contain"/>}
