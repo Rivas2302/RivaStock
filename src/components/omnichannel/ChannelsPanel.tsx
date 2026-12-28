@@ -1,3 +1,4 @@
+import AgentTrainingPanel from './AgentTrainingPanel';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, ChevronDown, History, Inbox, Instagram, Link2, LoaderCircle,
@@ -234,6 +235,7 @@ export default function ChannelsPanel() {
       {loading && <p className="mt-3 flex items-center gap-2 text-sm text-[var(--ink-muted)]" role="status"><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" /> Cargando cuentas…</p>}
     </section>
 
+    <AgentTrainingPanel />
     <section aria-labelledby="preferences-title" className="space-y-3">
       <h3 id="preferences-title" className="text-base font-semibold">Asistencia y privacidad</h3>
       <div className={'divide-y rounded-2xl border bg-[var(--surface)] ' + line + ' divide-[var(--line)]'}>
