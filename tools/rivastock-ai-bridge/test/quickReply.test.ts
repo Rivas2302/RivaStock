@@ -24,3 +24,11 @@ test('does not invent a price or answer unrelated questions with products', () =
   assert.equal(groundedQuickReply('Cuál es la garantía del envío',products),null);
   assert.equal(groundedQuickReply('Dónde está mi pedido',products),null);
 });
+
+test('matches plural searches and includes more than three products', () => {
+  const many: CatalogBotProduct[] = Array.from({length: 7}, (_, i) => ({
+    name: 'Auricular modelo ' + (i + 1), category: 'Audio', description: '', availability: 'in_stock', price: 1000 + i,
+  }));
+  const answer = groundedQuickReply('Quiero auriculares', many);
+  assert.ok(answer?.includes('Auricular modelo 7'));
+});

@@ -4,7 +4,7 @@ En Bandeja omnicanal > Configurar canales > Entrenar la IA de la bandeja se edit
 
 ## Stock y fotos
 
-Activá Consultar todo el stock disponible para incluir productos del negocio aunque no estén publicados en el catálogo. Enviar fotos de productos adjunta hasta tres imágenes públicas con nombre y precio. Solo se ofrecen productos con stock y se vuelve a comprobar su disponibilidad al enviar.
+Activá Consultar todo el stock disponible para incluir productos del negocio aunque no estén publicados en el catálogo. Enviar fotos de productos adjunta imágenes públicas con nombre y precio. Configurá Productos por tanda entre 1 y 12 (8 por defecto). Si quedan opciones, el cliente puede escribir «más» para continuar la búsqueda sin repetir productos durante la conversación reciente. Solo se ofrecen productos con stock y se vuelve a comprobar su disponibilidad al enviar.
 
 ## Atención automática
 

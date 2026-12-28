@@ -4,9 +4,9 @@ import { supabase } from '../../lib/supabase';
 import { rpc } from '../../lib/omnichannel/api';
 
 type FAQ = { question: string; answer: string };
-type Config = { multimedia: boolean; fullStock: boolean; shareImages: boolean; greeting: string; fallback: string; faq: FAQ[] };
+type Config = { photoBatchSize: number; multimedia: boolean; fullStock: boolean; shareImages: boolean; greeting: string; fallback: string; faq: FAQ[] };
 const defaults: Config = {
-  multimedia: false, fullStock: false, shareImages: false, greeting: '¡Hola! ¿En qué te puedo ayudar?',
+  photoBatchSize: 8, multimedia: false, fullStock: false, shareImages: false, greeting: '¡Hola! ¿En qué te puedo ayudar?',
   fallback: '¿Podés contarme un poco más sobre lo que necesitás?', faq: [],
 };
 const field = 'w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface-raised)] px-3 py-2 text-sm text-[var(--ink)]';
@@ -19,11 +19,11 @@ export default function AgentTrainingPanel() {
   const [dirty,setDirty]=useState(false);
   useEffect(()=>{
     let active=true;
-    void supabase.from('omni_settings').select('agent_multimedia_enabled,agent_full_stock,agent_share_images,agent_greeting,agent_fallback,agent_faq')
+    void supabase.from('omni_settings').select('agent_photo_batch_size,agent_multimedia_enabled,agent_full_stock,agent_share_images,agent_greeting,agent_fallback,agent_faq')
       .maybeSingle().then(({data,error})=>{
         if (!active) return;
         if (error) { setNotice('No se pudo cargar la configuración.'); return; }
-        if (data) setConfig({multimedia:data.agent_multimedia_enabled===true,fullStock:data.agent_full_stock===true,shareImages:data.agent_share_images===true,
+        if (data) setConfig({photoBatchSize:data.agent_photo_batch_size ?? 8,multimedia:data.agent_multimedia_enabled===true,fullStock:data.agent_full_stock===true,shareImages:data.agent_share_images===true,
           greeting:data.agent_greeting ?? defaults.greeting,fallback:data.agent_fallback ?? defaults.fallback,
           faq:Array.isArray(data.agent_faq) ? data.agent_faq as FAQ[] : []});
         setLoaded(true);
@@ -60,7 +60,15 @@ export default function AgentTrainingPanel() {
         <span><span className="block font-semibold">Consultar todo el stock disponible</span><span className="text-[var(--ink-muted)]">Incluye productos aunque no estén publicados en el catálogo. Comparte nombre, precio y disponibilidad.</span></span></label>
       <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 accent-[var(--brand)]" checked={config.shareImages}
         disabled={!config.fullStock} onChange={e=>update({shareImages:e.target.checked})}/>
-        <span><span className="block font-semibold">Enviar fotos de productos</span><span className="text-[var(--ink-muted)]">Adjunta hasta tres imágenes públicas de productos disponibles, con sus precios.</span></span></label>
+        <span><span className="block font-semibold">Enviar fotos de productos</span><span className="text-[var(--ink-muted)]">Envía fotos públicas con nombre y precio en tandas. El cliente puede pedir más opciones.</span></span></label>
+      <label className="block space-y-1 text-sm">
+        <span className="font-semibold">Productos por tanda</span>
+        <select className={field} value={config.photoBatchSize} disabled={!config.shareImages}
+          onChange={e=>update({photoBatchSize:Number(e.target.value)})}>
+          {Array.from({length:12},(_,i)=>i+1).map(n=><option key={n} value={n}>{n} {n===1?'producto':'productos'}</option>)}
+        </select>
+        <span className="text-[var(--ink-muted)]">Cuando quedan opciones, el cliente puede escribir «más» para ver la siguiente tanda sin repetir.</span>
+      </label>
       <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 accent-[var(--brand)]" checked={config.multimedia}
         onChange={e=>update({multimedia:e.target.checked})}/>
         <span><span className="block font-semibold">Interpretar audios, fotos y videos</span><span className="text-[var(--ink-muted)]">El Bridge descarga modelos locales al activarlo. Los videos se analizan mediante hasta tres fotogramas y los primeros 30 segundos de audio.</span></span></label>
