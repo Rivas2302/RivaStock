@@ -18,7 +18,7 @@ test('does not mix a new product search with the previous topic', () => {
 });
 test('only accepts supported text models', () => {
   assert.equal(agentTextModel('qwen-1.7b'), 'qwen-1.7b');
-  assert.equal(agentTextModel('unknown'), 'qwen-0.6b');
+  assert.equal(agentTextModel('unknown'), 'codex-luna');
 });
 
 test('accepts Codex model choices and rejects unknown model IDs', () => {
