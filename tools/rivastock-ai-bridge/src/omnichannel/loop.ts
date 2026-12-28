@@ -2,7 +2,7 @@ import { analyzeMedia, warmMedia } from './media.ts';
 import { availableParallelism } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { EMBEDDING_MODEL, embedQuery } from '../knowledge/embed.ts';
-import { buildAgentPrompt, codexModelId, generateCatalogBotAnswer } from './generate.ts';
+import { buildAgentPrompt, codexModelId, generateCatalogBotAnswer, summarizeConversationMemory } from './generate.ts';
 import { groundedQuickReply } from './quickReply.ts';
 import { contextualQuestion } from './context.ts';
 import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type CatalogBotSource } from './types.ts';
@@ -10,6 +10,7 @@ import type { CodexModelId } from '../types.ts';
 
 interface Task { id: string; question: string; history?: AgentHistoryMessage[]; model?: string; media?: Array<{messageId:string;index:number;kind:string}> }
 interface Context { sources: CatalogBotSource[]; products: CatalogBotProduct[] }
+interface ConversationMemoryState { summary: string; summarizedMessageCount: number; totalMessageCount: number; autoReplyEnabled: boolean }
 type CodexGenerate = (input: { prompt: string; model: CodexModelId; signal: AbortSignal }) => Promise<string>;
 export function hasSupportedPrices(answer: string, products: CatalogBotProduct[]): boolean {
   const allowed = new Set(products.flatMap(p => typeof p.price === 'number' ? [p.price] : []));
@@ -36,6 +37,7 @@ export async function runOmnichannelLoop(options: {
     const payload = await response.json() as { data: T | null };
     return payload.data;
   }
+  const memoryJobs = new Set<Promise<void>>();
   let mediaReady=false, warming=false, nextCheck=0;
   async function checkMedia() {
     if (Date.now()<nextCheck || warming) return;
@@ -92,7 +94,10 @@ export async function runOmnichannelLoop(options: {
           if (!descriptions.length && !question.trim()) {await call('fail',{id:task.id});continue;}
           question=[question,...descriptions].filter(Boolean).join('\n').slice(0,1500);
         }
-        const history = Array.isArray(task.history) ? task.history.slice(-12) : [];
+        const history = Array.isArray(task.history) ? task.history.slice(-24) : [];
+        const memory = history.length >= 24
+          ? await call<ConversationMemoryState>('memory_read', { id: task.id }).catch(() => null)
+          : null;
         const retrievalQuestion = contextualQuestion(question, history);
         const embedding = await embedQuery(retrievalQuestion);
         const context = await call<Context>('context', { id: task.id, embedding, model: EMBEDDING_MODEL, question: retrievalQuestion });
@@ -105,15 +110,36 @@ export async function runOmnichannelLoop(options: {
           ?? await infer(async () => {
             if (codexId) {
               if (!options.generateCodex) throw new Error('El Bridge no tiene Codex habilitado para responder en la bandeja.');
-              const output = await options.generateCodex({ prompt: buildAgentPrompt({ question, sources, products, history, model: selectedModel }),
+              const output = await options.generateCodex({ prompt: buildAgentPrompt({ question, sources, products, history, model: selectedModel, memorySummary: memory?.summary }),
                 model: codexId, signal: AbortSignal.timeout(120_000) });
               const safe = output.trim().replace(/<\|[^<>]{0,80}\|>/g, '').slice(0, 1000);
               return safe.length >= 2 ? safe : null;
             }
-            return generateCatalogBotAnswer({ question, sources, products, history, model: selectedModel });
+            return generateCatalogBotAnswer({ question, sources, products, history, model: selectedModel, memorySummary: memory?.summary });
           });
-        if (answer && hasSupportedPrices(answer, context.products)) await call('complete', { id: task.id, answer });
-        else {
+        if (answer && hasSupportedPrices(answer, context.products)) {
+          const completed = await call<{ ok: boolean }>('complete', { id: task.id, answer });
+          if (completed?.ok && memory?.autoReplyEnabled && memory.totalMessageCount >= 24
+            && memory.totalMessageCount - memory.summarizedMessageCount >= 12) {
+            const memoryWork = (async () => {
+              const summary = await infer(() => summarizeConversationMemory({ previousSummary: memory.summary, history,
+                question, answer, model: selectedModel }, { generateCodex: options.generateCodex }));
+              if (!summary) throw new Error('No se pudo actualizar el resumen.');
+              let stored = false;
+              for (let attempt = 0; attempt < 5 && !options.isStopping(); attempt++) {
+                const result = await call<{ ok: boolean; stored: boolean }>('memory_write', {
+                  id: task.id, summary, through_count: memory.totalMessageCount + 1,
+                });
+                if (!result || !result.ok) break;
+                if (result.stored) { stored = true; break; }
+                if (attempt < 4) await delay(1500);
+              }
+              if (!stored) throw new Error('El resumen no pudo guardarse después del envío.');
+            })().catch(() => options.log('Bandeja IA: el resumen se actualizará en un próximo turno.'));
+            memoryJobs.add(memoryWork);
+            void memoryWork.finally(() => memoryJobs.delete(memoryWork));
+          }
+        } else {
           options.log('Bandeja IA: no se obtuvo una respuesta respaldada por las fuentes.');
           await call('fail', { id: task.id });
         }
@@ -128,4 +154,5 @@ export async function runOmnichannelLoop(options: {
   }
   }
   await Promise.all(Array.from({ length: 3 }, () => consume()));
+  await Promise.allSettled(Array.from(memoryJobs));
 }
