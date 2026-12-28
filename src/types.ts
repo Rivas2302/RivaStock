@@ -729,6 +729,7 @@ export interface ReportSaleRow {
   date: string;
   productName: string;
   quantity: number;
+  unitPrice?: number | null;
   subtotal: number;
   discount: number;
   adjustment: number;

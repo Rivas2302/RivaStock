@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep, win32 } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   GetObjectCommand,
@@ -18,8 +18,12 @@ const DOWNLOAD_CONCURRENCY = 3;
 const PROJECT_REF_PATTERN = /^[a-z0-9]{20}$/;
 
 function isPathInside(parent, child) {
-  const pathFromParent = relative(parent, child);
-  return pathFromParent === '' || (pathFromParent !== '..' && !pathFromParent.startsWith(`..${sep}`) && !isAbsolute(pathFromParent));
+  // Handle Windows paths consistently when validating a backup on another OS.
+  const windowsPath = value => /^[a-z]:[\\/]|^\\\\/i.test(value);
+  if (windowsPath(parent) !== windowsPath(child)) return false;
+  const paths = windowsPath(parent) ? win32 : { relative, sep, isAbsolute };
+  const pathFromParent = paths.relative(parent, child);
+  return pathFromParent === '' || (pathFromParent !== '..' && !pathFromParent.startsWith(`..${paths.sep}`) && !paths.isAbsolute(pathFromParent));
 }
 
 function projectRefFromEnvironment() {

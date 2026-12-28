@@ -259,7 +259,8 @@
       const title = node.querySelector('.descrip h1, .header, h1, h2, h3, [itemprop="name"], .product-title, .woocommerce-loop-product__title, .js-item-name, [class*="title"], [class*="nombre"], [class*="name"]');
       const priceNodes = [...node.querySelectorAll('[itemprop="price"], p.datos strong, strong.caja_precio_noimptk, .price-current, .sale-price, .woocommerce-Price-amount, .price, [class*="price"], [class*="precio"], [class*="ars"], [class*="usd"], p, span, strong, b')]
         .filter(candidate => !candidate.closest(`${LIST_PRICE_SELECTORS},[class*="bulto"],[class*="pack"],[class*="bulk"],[class*="case"]`)
-          && PRICE_TEXT.test(safeText(candidate.textContent)));
+          && (PRICE_TEXT.test(safeText(candidate.textContent))
+            || (candidate.matches('p.datos strong, strong.caja_precio_noimptk') && /^\d+(?:[.,]\d+)*$/.test(safeText(candidate.textContent)))));
       const genericPriceLeaves = [...node.querySelectorAll('*')].filter(candidate => candidate.children.length === 0
         && !candidate.closest(LIST_PRICE_SELECTORS)
         && PRICE_TEXT.test(safeText(candidate.textContent)));

@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
+import { vi } from 'vitest';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+vi.mock('../../lib/supabase', () => ({ supabaseProjectUrl: 'https://project.supabase.co' }));
 import ProductThumbnail from './ProductThumbnail';
 import StockBadge from './StockBadge';
 

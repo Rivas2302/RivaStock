@@ -65,7 +65,7 @@ export default function Settings() {
   const location = useLocation();
   const [activeTab, setActiveTab] = useState<Tab>(() => {
     const tabFromQuery = new URLSearchParams(location.search).get('tab');
-    if (tabFromQuery && isTab(tabFromQuery)) return tabFromQuery;
+    if (tabFromQuery && isTab(tabFromQuery) && (isOwner || !['channels', 'equipo'].includes(tabFromQuery))) return tabFromQuery;
     return 'general';
   });
   const [mobileSubscreen, setMobileSubscreen] = useState<MobileSettingsScreen | null>(null);

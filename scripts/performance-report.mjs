@@ -44,7 +44,12 @@ for (const [source, key] of routes) {
 }
 const json = JSON.stringify(report, null, 2);
 if (process.argv[2] && !process.argv[2].startsWith('--')) writeFileSync(process.argv[2], json);
-else console.log(json);
+else if (process.argv.includes('--check')) {
+  // Keep the route measurements readable in CI even for large manifests.
+  console.log('PERF_ROUTE_BYTES ' + JSON.stringify(Object.fromEntries(
+    Object.entries(report).map(([route, data]) => [route, [data.gzipJsBytes, data.gzipCssBytes]]),
+  )));
+} else console.log(json);
 if (process.argv.includes('--check')) {
   // AIHub shares the small lazy-route manifest for the product-photo workflow.
   // H3 added 234 B gzip to the wrapper; H4 adds 1,060 B for mobile URL/history

@@ -32,6 +32,8 @@ export function isLegacySupplierPhotoUrl(rawUrl: string | null | undefined, supp
   try {
     const url = new URL(rawUrl);
     const source = new URL(supplierUrl);
+    // Storage photos are managed only when they carry the supplier marker.
+    if (/\/storage\/v1\/object\//i.test(url.pathname)) return false;
     return url.protocol === 'https:' && isAllowedSupplierImageUrl(source.href, url.href);
   } catch {
     return false;
