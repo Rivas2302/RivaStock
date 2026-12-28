@@ -1,9 +1,26 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { authorizeWorker, isUuid, jsonResponse, readJsonLimited } from '../_shared/workerAuth.ts';
+import { dispatchOutbox } from '../_shared/omniDispatch.ts';
+import { ZernioV2 } from '../_shared/zernio.ts';
 
 const url = Deno.env.get('SUPABASE_URL') ?? '';
 const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+const zernioKey = Deno.env.get('ZERNIO_API_KEY') ?? '';
 const db = url && key ? createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
+
+// The authenticated Bridge also drains automatic replies. The outbox claim
+// rechecks control, version, channel window and idempotency before dispatch.
+async function flushAutomatic(owner: string): Promise<void> {
+  if (!db || !zernioKey) return;
+  const { data, error } = await db.rpc('omni_auto_prepare', { p_owner: owner });
+  if (error || !Array.isArray(data)) return;
+  const provider = new ZernioV2(zernioKey);
+  for (const row of data) {
+    if (!isUuid(row.outbox_id)) continue;
+    try { await dispatchOutbox(db, provider, owner, row.outbox_id); }
+    catch { /* A claimed send is reconciled by the existing outbox policy. */ }
+  }
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST' || req.headers.has('origin')) return jsonResponse({ error: 'Acceso denegado' }, 403);
@@ -27,5 +44,11 @@ Deno.serve(async (req: Request) => {
       : body.action === 'complete' ? { answer: body.answer } : {},
   });
   if (error) return jsonResponse({ error: 'No se pudo procesar el turno' }, 409);
+  if (body.action === 'claim' || body.action === 'complete' || body.action === 'fail') {
+    const work = flushAutomatic(owner).catch(() => undefined);
+    const runtime = (globalThis as unknown as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime;
+    if (runtime) runtime.waitUntil(work);
+    else await work;
+  }
   return jsonResponse({ data });
 });

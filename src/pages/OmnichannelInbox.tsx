@@ -507,7 +507,7 @@ export default function OmnichannelInbox() {
                 onClick={() => { if (sendingRef.current) return; stopRecording(true); setConverting(false); clearAttachment(); setSelected(null); setDetailsOpen(false); }}><ArrowLeft size={19}/></button>
               {current && <Avatar name={contactLabel(current)} channel={current.channel}/>}
               <div className="omni-thread-title"><h2>{current ? contactLabel(current) : 'Conversación'}</h2>
-                <p>{current ? channelNames[current.channel] : 'Canal'}{current?.channel === 'whatsapp' && current.contact_phone && contactLabel(current) !== current.contact_phone ? ` · ${current.contact_phone}` : ''} <span>·</span> {current?.control === 'suggest' ? 'Con sugerencias' : 'Control humano'}</p></div>
+                <p>{current ? channelNames[current.channel] : 'Canal'}{current?.channel === 'whatsapp' && current.contact_phone && contactLabel(current) !== current.contact_phone ? ` · ${current.contact_phone}` : ''} <span>·</span> {current?.control === 'suggest' ? 'Con IA' : 'Control humano'}</p></div>
               <button type="button" className="omni-icon-button" aria-label={detailsOpen ? 'Cerrar detalles del contacto' : 'Abrir detalles del contacto'}
                 aria-expanded={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)}>
                 {detailsOpen ? <PanelRightClose size={19}/> : <PanelRightOpen size={19}/>}
@@ -669,7 +669,7 @@ export default function OmnichannelInbox() {
             {canWrite && <section className="omni-detail-section"><h3>Gestión</h3>
               <button className="omni-button" disabled={busy} onClick={() => void act(async () => {
                 await operate('control',selected,{control:current?.control === 'suggest' ? 'human' : 'suggest'});
-              })}>{current?.control === 'suggest' ? 'Tomar control' : 'Habilitar sugerencias'}</button>
+              })}>{current?.control === 'suggest' ? 'Tomar control' : 'Habilitar IA'}</button>
               <label className="omni-detail-label">Operador
                 <select className="omni-field" aria-label="Asignar operador" value={current?.assigned_uid || ''} disabled={busy}
                   onChange={e => { const actor = e.target.value || null; void act(async () => { await operate('assign',selected,{actor}); }); }}>
