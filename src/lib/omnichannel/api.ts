@@ -17,7 +17,7 @@ export interface Suggestion {
   sources: { documents: Array<{ title: string; section_path: string }>; products: Array<{ name: string; price: number | null; imageUrl?: string | null }> };
 }
 export interface Connection { id: string; channel: Channel; label: string; status: string }
-export interface Outbox { id: string; status: string; body: string; available_at: string; error_code: string | null }
+export interface Outbox { id: string; auto_suggestion_id?: string | null; status: string; body: string; available_at: string; error_code: string | null }
 
 export async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await supabase.rpc(name, args);
