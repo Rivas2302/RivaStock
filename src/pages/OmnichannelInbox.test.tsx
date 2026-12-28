@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('../AuthContext', () => ({ useAuth: () => ({ isOwner:false, permissions:{pedidos:{write:true}} }) }));
 vi.mock('../lib/omnichannel/useInboxLive', () => ({ useInboxLive: () => 'live' }));
-vi.mock('../components/omnichannel/CrmProposal', () => ({ default: () => null }));
 vi.mock('../lib/omnichannel/api', () => ({
   channelNames: { whatsapp:'WhatsApp', instagram:'Instagram', facebook:'Messenger' },
   contactLabel: () => 'Ana',
@@ -43,6 +42,15 @@ afterEach(async () => {
   await act(async () => root.unmount()); host.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals();
 });
 describe('bandeja de conversación', () => {
+  it('muestra los detalles sin ofrecer acciones de CRM', async () => {
+    await act(async () => root.render(<OmnichannelInbox />));
+    await act(async () => host.querySelector<HTMLButtonElement>('.omni-conversation')!.click());
+    const openDetails = host.querySelector<HTMLButtonElement>('[aria-label="Abrir detalles del contacto"]');
+    if (openDetails) await act(async () => openDetails.click());
+    const details = host.querySelector('.omni-details');
+    expect(details).not.toBeNull();
+    expect(details?.textContent).not.toContain('Preparar acción de CRM');
+  });
   it('enfoca el editor en PC y envía sin confirmación', async () => {
     const confirm = vi.spyOn(window,'confirm').mockReturnValue(false);
     await act(async () => root.render(<OmnichannelInbox />));

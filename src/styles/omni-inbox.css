@@ -426,10 +426,13 @@
 .omni-mic-help p { margin:3px 0 0; color:var(--oi-muted); font-size:.8rem; line-height:1.4; }
 .omni-mic-help-actions { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
 
+.omni-conversation-text > small {
+  display: block; margin-top: 3px; overflow: hidden; text-overflow: ellipsis;
+}
 .omni-handling {
-  display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
-  margin-top: 5px; padding: 2px 7px; border: 1px solid var(--oi-line);
-  border-radius: 999px; font-size: .68rem; line-height: 1.3; font-weight: 650;
+  display: flex; box-sizing: border-box; width: fit-content; align-items: center; gap: 4px; max-width: 100%;
+  margin-top: 7px; padding: 3px 8px; border: 1px solid var(--oi-line);
+  border-radius: 999px; font-size: .7rem; line-height: 1.3; font-weight: 650;
 }
 .omni-handling svg { flex-shrink: 0; }
 .omni-handling span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

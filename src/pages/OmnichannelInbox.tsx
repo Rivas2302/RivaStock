@@ -13,7 +13,6 @@ import '../styles/omni-inbox.css';
 import { Link, useOutletContext } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import { supabase } from '../lib/supabase';
-import CrmProposal from '../components/omnichannel/CrmProposal';
 import {
   channelAction, channelNames, contactLabel, loadMedia, operate, rpc,
   type Channel, type Conversation, type Message, type Outbox, type Suggestion,
@@ -696,7 +695,6 @@ export default function OmnichannelInbox() {
                 <button className="omni-button" disabled={busy || !note.trim()}>Guardar</button>
               </form>}
             </section>
-            {canWrite && <CrmProposal key={selected} conversationId={selected}/>}
           </aside>
         </>}
       </div>
