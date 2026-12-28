@@ -1,3 +1,5 @@
+import { dispatchOutbox } from '../_shared/omniDispatch.ts';
+import { ZernioV2 } from '../_shared/zernio.ts';
 import { contactIdentity } from '../_shared/contact-identity.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { normalizeZernioV2, readBytesLimited, record, verifyStandardWebhook, isChannel } from '../_shared/omnichannel.ts';
@@ -120,6 +122,22 @@ async function recoverWhatsAppStart(event: {
   return true;
 }
 
+// A signed inbound event can release a ready stock answer immediately. The outbox
+// claim still checks the current version, human control and the channel window.
+async function flushInbound(accountId:string, channel:string, profileId:string|null) {
+  const key=Deno.env.get('ZERNIO_API_KEY');
+  if (!db || !key) return;
+  await new Promise(resolve=>setTimeout(resolve,1100));
+  const {data:connection,error}=await db.from('omni_connections').select('owner_uid,profile_id')
+    .eq('account_id',accountId).eq('channel',channel).eq('status','connected').maybeSingle();
+  if (error || !connection || (profileId && connection.profile_id !== profileId)) return;
+  const {data:rows,error:queueError}=await db.rpc('omni_auto_prepare',{p_owner:connection.owner_uid});
+  if (queueError || !Array.isArray(rows)) return;
+  const provider=new ZernioV2(key);
+  await Promise.allSettled(rows.filter(r=>typeof r.outbox_id === 'string')
+    .map(r=>dispatchOutbox(db!,provider,connection.owner_uid,r.outbox_id)));
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return reply(405);
   if (!db || !secret) return reply(503);
@@ -153,6 +171,11 @@ Deno.serve(async (req: Request) => {
     if (error) return reply(503);
     // A newly connected account may be awaiting an authenticated sync. Ask Zernio to retry.
     if (data === 'unrouted') return reply(503);
+    if (data === 'recorded' && normalized.type === 'message.received' && normalized.direction === 'incoming' && !normalized.standby) {
+      const work=flushInbound(normalized.accountId,normalized.channel,normalized.profileId ?? null).catch(()=>undefined);
+      const runtime=(globalThis as unknown as {EdgeRuntime?:{waitUntil:(p:Promise<unknown>)=>void}}).EdgeRuntime;
+      if (runtime) runtime.waitUntil(work); else await work;
+    }
     if (normalized.type === 'conversation.started' && normalized.channel === 'whatsapp'
       && !await recoverWhatsAppStart(normalized)) return reply(503);
     return reply(200);
