@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { EMBEDDING_MODEL, embedQuery } from '../knowledge/embed.ts';
 import { generateCatalogBotAnswer } from './generate.ts';
@@ -30,11 +31,26 @@ export async function runOmnichannelLoop(options: {
     const payload = await response.json() as { data: T | null };
     return payload.data;
   }
+  // Independent conversations can make progress while a model turn is running.
+  // Bound inference separately to keep CPU and memory use predictable.
+  const maxInference = Math.max(1, Math.min(2, availableParallelism() - 1));
+  let running = 0;
+  const waiting: Array<() => void> = [];
+  async function infer<T>(work: () => Promise<T>): Promise<T> {
+    if (running >= maxInference) await new Promise<void>(resolve => waiting.push(resolve));
+    else running++;
+    try { return await work(); }
+    finally {
+      const next = waiting.shift();
+      if (next) next(); else running--;
+    }
+  }
+  async function consume() {
   while (!options.isStopping()) {
     try {
-      if (!options.canProcess()) { await delay(3000); continue; }
+      if (!options.canProcess()) { await delay(1500 + Math.floor(Math.random() * 500)); continue; }
       const task = await call<Task>('claim');
-      if (!task) { await delay(3000); continue; }
+      if (!task) { await delay(1500 + Math.floor(Math.random() * 500)); continue; }
       try {
         const embedding = await embedQuery(task.question);
         const context = await call<Context>('context', { id: task.id, embedding, model: EMBEDDING_MODEL });
@@ -43,7 +59,7 @@ export async function runOmnichannelLoop(options: {
         const sources = context.sources.map(s => ({ title: clean(s.title), section_path: clean(s.section_path), content: clean(s.content) }));
         const products = context.products.map(p => ({ ...p, name: clean(p.name), category: clean(p.category), description: clean(p.description) }));
         const answer = (sources.length || products.length ? groundedQuickReply(question, products) : null)
-          ?? await generateCatalogBotAnswer({ question, sources, products });
+          ?? await infer(() => generateCatalogBotAnswer({ question, sources, products }));
         if (answer && hasSupportedPrices(answer, context.products)) await call('complete', { id: task.id, answer });
         else {
           options.log('Bandeja IA: no se obtuvo una respuesta respaldada por las fuentes.');
@@ -58,4 +74,6 @@ export async function runOmnichannelLoop(options: {
       await delay(5000);
     }
   }
+  }
+  await Promise.all(Array.from({ length: 3 }, () => consume()));
 }

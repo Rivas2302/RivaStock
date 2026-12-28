@@ -75,6 +75,21 @@ export class ZernioV2 {
     const data = record(payload.data);
     return {messageId:payload.success === true && typeof data?.messageId === 'string' ? data.messageId : null, conversationId};
   }
+  async sendProductImage(conversationId:string, accountId:string, message:string, imageUrl:string, key:string) {
+    if (!opaqueId(conversationId) || !providerId(accountId) || !this.key) throw new Error('Invalid request');
+    const res=await this.fetcher('https://zernio.com/api/v1/inbox/conversations/' + encodeURIComponent(conversationId) + '/messages', {
+      method:'POST',headers:{Authorization:'Bearer ' + this.key,'Idempotency-Key':key,'Content-Type':'application/json',Accept:'application/json'},
+      body:JSON.stringify({accountId,message,attachmentUrl:imageUrl,attachmentType:'image'}),
+      redirect:'error',signal:AbortSignal.timeout(60000),
+    });
+    const payload=record(await res.json().catch(()=>null)) ?? {};
+    if (!res.ok) {
+      const retry=Number(res.headers.get('retry-after'));
+      throw new ZernioError(res.status,'provider_error',Number.isFinite(retry) && retry > 0 ? Math.min(retry,3600) : null);
+    }
+    const data=record(payload.data);
+    return {messageId:payload.success === true && typeof data?.messageId === 'string' ? data.messageId : null,conversationId};
+  }
   async sendReply(conversationId:string, accountId:string, message:string, key:string, replyTo:string) {
     if (!opaqueId(conversationId) || !providerId(accountId) || !/^wamid\.[a-zA-Z0-9_.:+/=-]{1,194}$/.test(replyTo)) throw new Error('Invalid request');
     const res = await this.fetcher('https://zernio.com/api/v1/inbox/conversations/' + encodeURIComponent(conversationId) + '/messages', {
