@@ -127,6 +127,7 @@ const RPC_INVALIDATIONS: Record<string, string[]> = {
   adjust_product_stock: ['inventory_holdings', 'inventory_stock_commands', 'products'],
   transfer_inventory_holding_stock: ['inventory_holdings', 'inventory_stock_commands', 'products'],
   save_product_with_holdings: ['products', 'inventory_holdings', 'inventory_stock_commands'],
+  link_product_variant: ['products'],
   receive_inventory_holding_stock: ['products', 'inventory_holdings', 'inventory_stock_commands', 'stock_intakes'],
 };
 
