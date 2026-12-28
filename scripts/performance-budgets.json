@@ -1,0 +1,140 @@
+{
+  "baselineCommit": "d6285df02ac58984b2490eb5d75e98e867a2c658",
+  "measurement": "GitHub Actions, Node 24, Vite production build, gzip bytes",
+  "jsHeadroomBytes": 2048,
+  "cssHeadroomBytes": 512,
+  "routes": {
+    "index.html": [
+      220774,
+      30389
+    ],
+    "src/pages/Dashboard.tsx": [
+      237739,
+      30389
+    ],
+    "src/pages/Stock.tsx": [
+      276896,
+      30389
+    ],
+    "src/pages/Sales.tsx": [
+      262857,
+      30491
+    ],
+    "src/pages/Intake.tsx": [
+      239224,
+      30389
+    ],
+    "src/pages/CashFlow.tsx": [
+      248188,
+      31220
+    ],
+    "src/pages/OmnichannelInbox.tsx": [
+      241126,
+      35753
+    ],
+    "src/pages/Orders.tsx": [
+      228604,
+      31220
+    ],
+    "src/pages/Calculator.tsx": [
+      226759,
+      31220
+    ],
+    "src/pages/Settings.tsx": [
+      241849,
+      30389
+    ],
+    "src/pages/CatalogOnline.tsx": [
+      265210,
+      31806
+    ],
+    "src/pages/Automations.tsx": [
+      247224,
+      30389
+    ],
+    "src/pages/PublicCatalog.tsx": [
+      263542,
+      37225
+    ],
+    "src/pages/Quotes.tsx": [
+      246013,
+      31322
+    ],
+    "src/pages/QuotePublic.tsx": [
+      223912,
+      30389
+    ],
+    "src/pages/OrderStatusPublic.tsx": [
+      224652,
+      30389
+    ],
+    "src/pages/Customers.tsx": [
+      233208,
+      31220
+    ],
+    "src/pages/Suppliers.tsx": [
+      230982,
+      31220
+    ],
+    "src/pages/SupplierOrders.tsx": [
+      230252,
+      30389
+    ],
+    "src/pages/Login.tsx": [
+      223189,
+      33999
+    ],
+    "src/pages/ForgotPassword.tsx": [
+      222334,
+      30389
+    ],
+    "src/pages/ResetPassword.tsx": [
+      223811,
+      30389
+    ],
+    "src/pages/AuthConfirm.tsx": [
+      222588,
+      30389
+    ],
+    "src/pages/POS.tsx": [
+      243849,
+      30389
+    ],
+    "src/pages/Reports.tsx": [
+      356097,
+      31220
+    ],
+    "src/pages/AuditTrail.tsx": [
+      237578,
+      30389
+    ],
+    "src/pages/QuickPrice.tsx": [
+      238014,
+      30389
+    ],
+    "src/pages/ProductPhotosRoute.tsx": [
+      221465,
+      30389
+    ],
+    "src/pages/AIHub.tsx": [
+      267279,
+      30389
+    ],
+    "src/pages/Knowledge.tsx": [
+      233802,
+      32180
+    ],
+    "src/pages/AdvancedTools.tsx": [
+      223251,
+      30389
+    ],
+    "src/pages/PlatformAdmin.tsx": [
+      240033,
+      30389
+    ],
+    "src/pages/Welcome.tsx": [
+      222759,
+      30389
+    ]
+  }
+}

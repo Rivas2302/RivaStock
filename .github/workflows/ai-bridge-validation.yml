@@ -52,20 +52,6 @@ jobs:
       - id: build
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
         run: npm run build
-      - name: Measure base branch bundle
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '[:space:]')
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-recurse-submodules --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "${{ github.base_ref }}"
-          git -c advice.detachedHead=false worktree add --detach "$RUNNER_TEMP/rivastock-base" FETCH_HEAD
-          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/rivastock-base/node_modules"
-          cd "$RUNNER_TEMP/rivastock-base"
-          npm run build
-          node scripts/performance-report.mjs "$RUNNER_TEMP/base-perf.json"
-          node -e 'const r=require(process.argv[1]); console.log("BASE_PERF_ROUTE_BYTES "+JSON.stringify(Object.fromEntries(Object.entries(r).map(([k,v])=>[k,[v.gzipJsBytes,v.gzipCssBytes]]))))' "$RUNNER_TEMP/base-perf.json"
       - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: npm run perf:check
 
