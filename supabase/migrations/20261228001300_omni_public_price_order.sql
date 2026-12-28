@@ -1,5 +1,4 @@
 -- Prioritize available, lower-priced public products for explicit budget queries.
-BEGIN;
 CREATE OR REPLACE FUNCTION public.omni_suggestion_worker(p_action text, p_owner uuid, p_worker uuid, p_id uuid DEFAULT NULL::uuid, p_payload jsonb DEFAULT '{}'::jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -83,4 +82,3 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.omni_suggestion_worker(text,uuid,uuid,uuid,jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.omni_suggestion_worker(text,uuid,uuid,uuid,jsonb) TO service_role;
-COMMIT;
