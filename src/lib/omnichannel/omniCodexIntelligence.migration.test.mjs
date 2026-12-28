@@ -43,7 +43,7 @@ it('routes Codex turns through the model and only attaches requested product pho
       CREATE FUNCTION omni_agent_photo(uuid,uuid,numeric) RETURNS text LANGUAGE sql AS $$ SELECT 'https://example.test/photo.jpg' $$;
       CREATE FUNCTION omni_agent_price(numeric) RETURNS text LANGUAGE sql AS $$ SELECT $1::text $$;
     `);
-    await db.exec(await readFile(new URL('../../../supabase/migrations/20261228162707_omni_codex_conversation_intelligence.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../../../supabase/migrations/20261228174555_omni_codex_conversation_intelligence.sql', import.meta.url), 'utf8'));
     await db.exec(`
       CREATE TRIGGER apply_fast AFTER INSERT ON omni_suggestions FOR EACH ROW EXECUTE FUNCTION omni_agent_apply_fast();
       INSERT INTO ai_bridge_devices VALUES ('${worker}','${owner}',NULL);
