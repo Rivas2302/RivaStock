@@ -34,8 +34,8 @@ test('memory summarization uses the configured Codex model and bounds the result
     model: 'codex-sol' }, { generateCodex: async ({ prompt, model }) => {
       seen = prompt;
       assert.equal(model, 'gpt-6.1-sol');
-      return '• Busca auriculares de vincha negros. • Ya vio dos opciones. • Falta confirmar cuál prefiere.';
+      return '• Busca auriculares de vincha negros por $12.000. • Ya vio dos opciones. • Quedan 4 unidades.';
     } });
   assert.match(seen, /No guardes precios/);
-  assert.equal(summary, '• Busca auriculares de vincha negros. • Ya vio dos opciones. • Falta confirmar cuál prefiere.');
+  assert.equal(summary, '• Busca auriculares de vincha negros por [precio omitido]. • Ya vio dos opciones. • [disponibilidad omitida].');
 });
