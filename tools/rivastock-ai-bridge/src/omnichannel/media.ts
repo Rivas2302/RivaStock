@@ -1,7 +1,5 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { AutoProcessor, AutoModelForVision2Seq, RawImage, pipeline } from '@huggingface/transformers';
-import sharp from 'sharp';
 
 const require=createRequire(import.meta.url);
 const VISION='HuggingFaceTB/SmolVLM-256M-Instruct';
@@ -40,13 +38,17 @@ function runDecoder(input:Buffer,args:string[],maxOutput:number):Promise<Buffer>
 }
 function getSpeech():Promise<Speech> {
   if(!speech) {
+    speech=(async()=>{
+    const {pipeline}=await import('@huggingface/transformers');
     const make=pipeline as unknown as (task:string,model:string,options:object)=>Promise<Speech>;
-    speech=make('automatic-speech-recognition',SPEECH,{dtype:'q8',device:'cpu'}).catch(e=>{speech=null;throw e;});
+    return await make('automatic-speech-recognition',SPEECH,{dtype:'q8',device:'cpu'});
+    })().catch(e=>{speech=null;throw e;});
   }
   return speech;
 }
 function getVision() {
   if(!vision) vision=(async()=>{
+    const {AutoProcessor,AutoModelForVision2Seq}=await import('@huggingface/transformers');
     const processor=await AutoProcessor.from_pretrained(VISION) as unknown as VisionProcessor;
     const model=await AutoModelForVision2Seq.from_pretrained(VISION,{
       dtype:{embed_tokens:'q8',vision_encoder:'q4',decoder_model_merged:'q4'},device:'cpu',
@@ -55,7 +57,10 @@ function getVision() {
   })().catch(e=>{vision=null;throw e;});
   return vision;
 }
+async function getSharp() { return (await import('sharp')).default; }
 async function describe(input:Buffer):Promise<string> {
+  const sharp=await getSharp();
+  const {RawImage}=await import('@huggingface/transformers');
   const resized=await sharp(input,{limitInputPixels:16000000,animated:false}).rotate()
     .resize(512,512,{fit:'inside',withoutEnlargement:true}).jpeg().toBuffer();
   const image=await RawImage.fromBlob(new Blob([new Uint8Array(resized)]));
@@ -92,6 +97,7 @@ export async function warmMedia():Promise<void> {
   wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(32000,40);
   await runDecoder(wav,['-map','0:a:0','-f','f32le'],100000);
   await getSpeech(); await getVision();
+  const sharp=await getSharp();
   const sample=await sharp({create:{width:64,height:64,channels:3,background:'#ffffff'}}).png().toBuffer();
   if (!(await describe(sample))) throw new Error('Vision self-test failed');
   await transcribe(wav);
