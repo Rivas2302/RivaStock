@@ -9,8 +9,8 @@ const labels: Record<string, string> = {
 const topics: Record<string,string> = {
   general:'General',producto:'Productos',entrega:'Entregas',pago:'Pagos',garantia:'Garantías',horario:'Horarios',
 };
-type Silenced = { reason:string; topic:string };
-type Group = Silenced & { total: number; example_id: string };
+type Silenced = { reason:string; topic:string; cluster_id:string|null };
+type Group = Silenced & { cluster_id:string; total: number; example_id: string };
 
 export default function LearningImprovements() {
   const [groups, setGroups] = useState<Group[]>([]);
@@ -21,8 +21,8 @@ export default function LearningImprovements() {
     setLoading(true); setError('');
     try {
       const [pending,muted]=await Promise.all([
-        rpc<Group[]>('ai_suggestion_feedback_manage', { p_action:'list' }),
-        rpc<Silenced[]>('ai_suggestion_feedback_manage', { p_action:'silenced' }),
+        rpc<Group[]>('ai_feedback_clusters_manage', { p_action:'list' }),
+        rpc<Silenced[]>('ai_feedback_clusters_manage', { p_action:'silenced' }),
       ]);
       setGroups(pending);setSilenced(muted);
     }
@@ -32,17 +32,21 @@ export default function LearningImprovements() {
   useEffect(() => { void refresh(); }, [refresh]);
   async function act(action:string,reason:string,id?:string) {
     try {
-      await rpc('ai_suggestion_feedback_manage', { p_action:action, p_suggestion:id??null,p_reason:reason });
+      if(action==='legacy-unsilence') {
+        await rpc('ai_suggestion_feedback_manage', {p_action:'unsilence',p_reason:reason});
+      } else {
+        await rpc('ai_feedback_clusters_manage', { p_action:action, p_id:id??null,p_reason:reason });
+      }
       await refresh();
     } catch { setError('No se pudo actualizar el grupo.'); }
   }
   return <section className="space-y-3">
     <h2 className="text-lg font-bold">Mejoras</h2>
-    <p className="text-sm text-[var(--ink-muted)]">Las valoraciones se agrupan por motivo y tema. Revisá un ejemplo antes de proponer una enseñanza.</p>
+    <p className="text-sm text-[var(--ink-muted)]">Las valoraciones similares se agrupan por motivo y tema. Revisá un ejemplo antes de proponer una enseñanza.</p>
     {loading && <p role="status">Cargando mejoras…</p>}
     {error && <p role="alert">{error} <button onClick={() => void refresh()}>Reintentar</button></p>}
     {!loading && !error && !groups.length && <p>No hay valoraciones pendientes.</p>}
-    {groups.map(group => <article key={group.reason+group.topic} className="space-y-2 rounded-xl border border-[var(--line)] p-4">
+    {groups.map(group => <article key={group.cluster_id+group.reason} className="space-y-2 rounded-xl border border-[var(--line)] p-4">
       <h3 className="font-semibold">{labels[group.reason] ?? group.reason} · {topics[group.topic]} · {group.total}</h3>
       <div className="flex flex-wrap gap-3 text-sm">
         <Link to={`/ia/conocimientos/ensenar?sugerencia=${encodeURIComponent(group.example_id)}`} className="text-[var(--brand)]">Revisar ejemplo</Link>
@@ -51,9 +55,11 @@ export default function LearningImprovements() {
         <button onClick={() => void act('silence',group.reason,group.example_id)}>Silenciar grupo</button>
       </div>
     </article>)}
-    {silenced.map(group=><div key={group.reason+group.topic} className="flex flex-wrap gap-3 text-sm">
+    {silenced.map(group=><div key={(group.cluster_id??'legacy')+group.reason+group.topic} className="flex flex-wrap gap-3 text-sm">
       <span>Silenciado · {labels[group.reason]} · {topics[group.topic]}</span>
-      <button onClick={()=>void act('unsilence',group.reason+':'+group.topic)}>Reactivar</button>
+      <button onClick={()=>void (group.cluster_id
+        ? act('unsilence',group.reason,group.cluster_id)
+        : act('legacy-unsilence',group.reason+':'+group.topic))}>Reactivar</button>
     </div>)}
   </section>;
 }
