@@ -209,3 +209,7 @@ Bridge 2.4.25 incorpora al registro del turno los contadores que entrega el SDK 
 ## 2026-12-29 · Recopilación de evidencia
 
 Se ejecutó el recopilador de referencias de los 100 escenarios. Aprobaron 37 suites con 242 pruebas y se midió la cola sintética. Cinco rutas de navegador o configuración quedan para Playwright en CI. El informe conserva los estados integrales pendientes y la huella del árbol evaluado. Las suites usan un entorno temporal sin credenciales de usuario.
+
+## 2026-12-29 · Suite general reproducible
+
+Se corrigió la dependencia de variables locales de Supabase al iniciar Vitest. La suite completa sin variables externas aprobó 1.608 pruebas Vitest y 24 pruebas Node. Una prueba adicional verifica la configuración sintética. Los seis trabajos del workflow 48 aprobaron. La aceptación integral sigue pendiente de Luna, Supabase aislado y los canales reales.

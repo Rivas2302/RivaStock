@@ -317,3 +317,9 @@ Bridge 2.4.25 registra los contadores de tokens informados por el SDK cuando est
 El ejecutor de evidencia completó 37 suites con 242 pruebas y una medición de cola sintética. Cinco rutas de navegador o configuración requieren la ejecución Playwright específica de CI. El informe de 100 escenarios está en `aceptacion-evidencia-componentes-20261229.json`. Cada referencia conserva el resultado de su suite. La ejecución no acredita aceptación integral ni usa servicios reales.
 
 El lint y las dos pruebas del recopilador aprobaron localmente. Se aisló el entorno de las suites con credenciales de prueba y un directorio de usuario temporal.
+
+## 2026-12-29 · Configuración aislada de pruebas
+
+La suite general sin variables locales fallaba al crear el cliente de Supabase. La configuración de Vitest ahora usa una URL y clave sintéticas. Una prueba comprueba esos valores incluso si el entorno contiene valores inválidos. La ejecución completa sin variables externas aprobó 293 archivos y 1.608 pruebas Vitest, más 24 pruebas Node. La nueva prueba de configuración también aprobó por separado.
+
+El [workflow 48](https://github.com/Rivas2302/RivaStock/actions/runs/52521101565) aprobó los seis trabajos de Windows y Linux para la revisión de contadores del proveedor. Los recorridos de navegador usan servicios interceptados.

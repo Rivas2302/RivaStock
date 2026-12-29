@@ -50,6 +50,13 @@ export default defineConfig(() => {
     define: {
       __RIVASTOCK_BUILD_ID__: JSON.stringify(buildId),
     },
+    // Tests must never depend on a developer's Supabase credentials.
+    test: {
+      env: {
+        VITE_SUPABASE_URL: 'https://example.supabase.co',
+        VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_public_key',
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
