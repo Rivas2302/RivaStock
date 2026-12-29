@@ -22,11 +22,14 @@ export async function runOmnichannelLoop(options: {
   endpoint: string; token: string; workerId: string; isStopping: () => boolean; canProcess: () => boolean;
   log: (message: string) => void;
   generateCodex?: CodexGenerate;
-  runtime?: { fetch?: typeof fetch; embedQuery?: typeof embedQuery; wait?: (ms: number) => Promise<unknown> };
+  runtime?: { fetch?: typeof fetch; embedQuery?: typeof embedQuery; wait?: (ms: number) => Promise<unknown>;
+    analyzeMedia?: typeof analyzeMedia; warmMedia?: typeof warmMedia };
 }): Promise<void> {
   const request=options.runtime?.fetch ?? fetch;
   const embed=options.runtime?.embedQuery ?? embedQuery;
   const wait=options.runtime?.wait ?? delay;
+  const analyze=options.runtime?.analyzeMedia ?? analyzeMedia;
+  const warm=options.runtime?.warmMedia ?? warmMedia;
   async function call<T>(action: string, fields: Record<string, unknown> = {}): Promise<T | null> {
     const response = await request(options.endpoint, {
       method: 'POST', headers: { Authorization: `Bearer ${options.token}`, 'Content-Type': 'application/json' },
@@ -47,7 +50,7 @@ export async function runOmnichannelLoop(options: {
       if (!config?.enabled) {mediaReady=false;return;}
       if (!mediaReady) {
         warming=true;
-        void warmMedia().then(()=>{mediaReady=true;options.log('Bandeja IA: multimedia disponible.');})
+        void warm().then(()=>{mediaReady=true;options.log('Bandeja IA: multimedia disponible.');})
           .catch(()=>{mediaReady=false;nextCheck=Date.now()+300_000;options.log('Bandeja IA: multimedia aún no disponible.');})
           .finally(()=>{warming=false;});
       }
@@ -99,7 +102,7 @@ export async function runOmnichannelLoop(options: {
         if (mediaReady && task.media?.length) {
           const descriptions:string[]=[];
           for (const ref of task.media.slice(0,3)) {
-            try {const description=await analyzeMedia(ref.kind,await readMedia(task,ref));if(description) descriptions.push(description);}
+            try {const bytes=await readMedia(task,ref);const description=await infer(()=>analyze(ref.kind,bytes));if(description) descriptions.push(description);}
             catch {options.log('Bandeja IA: no se pudo interpretar un adjunto.');}
           }
           if (!descriptions.length && !question.trim()) {await call('fail',{id:task.id});continue;}
@@ -160,7 +163,7 @@ export async function runOmnichannelLoop(options: {
         if(!job){await wait(15000);continue;}
         try{
           const bytes=await readTeachingMediaBytes(job.url,options.endpoint);
-          const text=await infer(()=>analyzeMedia(job.kind,bytes),true);
+          const text=await infer(()=>analyze(job.kind,bytes),true);
           if(!text.trim())throw new Error('Sin texto reconocible.');
           await call('teaching_media_complete',{id:job.id,text:text.trim().slice(0,1200)});
         }catch{
@@ -180,7 +183,7 @@ export async function runOmnichannelLoop(options: {
         try {
           const output = await infer(() => options.generateCodex!({
             prompt: trainingPrompt(turn), model: 'gpt-6-luna', effort: 'xhigh', signal: AbortSignal.timeout(120_000),
-          }));
+          }),true);
           const reply = parseTrainingReply(output);
           if (!reply || (reply.proposals && !turn.multiple_proposals)) throw new Error('Respuesta de entrenamiento inválida.');
           await call('training_complete', { id: turn.id, text: JSON.stringify(reply) });
@@ -198,7 +201,7 @@ export async function runOmnichannelLoop(options: {
         const job = await call<TeachingSimulation>('simulation_claim');
         if (!job) { await wait(5000); continue; }
         try {
-          const result = await runTeachingSimulation(job, options.generateCodex, infer, async () =>
+          const result = await runTeachingSimulation(job, options.generateCodex, work => infer(work,true), async () =>
             (await call<{valid:boolean}>('simulation_check',{id:job.id}))?.valid===true);
           await call('simulation_complete', { id:job.id, result });
         } catch {

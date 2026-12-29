@@ -247,3 +247,7 @@ Se agregaron recorridos de navegador para editar y aprobar una enseñanza, desca
 ## 2026-12-29 · Confirmación de acciones en interfaz
 
 El [workflow 33](https://github.com/Rivas2302/RivaStock/actions/runs/52510866492) aprobó aplicación, Bridge y navegador en Windows y Linux. Chromium aprobó 40 pruebas por sistema. La revisión posterior añade dos pruebas de componente para vencimiento y error doble, y doce recorridos Playwright de confirmación en escritorio y móvil. Los recorridos usan la tarjeta real y respuestas de API interceptadas. La ejecución de esta revisión en GitHub sigue pendiente.
+
+## 2026-12-29 · Capacidad del trabajador
+
+El análisis de adjuntos entrantes y las tareas de fondo pasan por la misma cola limitada. La prueba `worker-capacity.test.ts` verifica el límite en el ciclo real del trabajador con un analizador sustituido. Las 52 pruebas dirigidas y el typecheck pasaron localmente. La revisión 2.4.20 requiere repetir la CI y actualizar el Bridge en una instalación de prueba futura.

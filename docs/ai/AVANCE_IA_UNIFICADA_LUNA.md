@@ -129,3 +129,9 @@ El [workflow 33](https://github.com/Rivas2302/RivaStock/actions/runs/52510866492
 Se corrigió la tarjeta de propuestas para retirar los controles al vencer sin recargar la página. Si falla tanto la confirmación como la recarga, se conserva el error original. Se añadieron pruebas de componente y recorridos de navegador en escritorio y móvil para confirmar, cancelar, deshacer, permisos, suspensión y vencimiento. La ejecución de los nuevos recorridos queda pendiente en GitHub. Las operaciones de servidor se verifican por separado con las pruebas SQL locales.
 
 La próxima verificación consiste en revisar el resultado de esos recorridos en Windows y Linux y corregir cualquier fallo antes de registrarlos como aprobados.
+
+## 2026-12-29 · Capacidad del trabajador
+
+El [workflow 34](https://github.com/Rivas2302/RivaStock/actions/runs/52511858683) aprobó los recorridos de navegador en Windows y Linux, con 52 pruebas por sistema y servicios interceptados. Incluye la revisión de acciones.
+
+El análisis de adjuntos entrantes ahora comparte el límite de inferencias con las respuestas. La preparación de enseñanzas y las simulaciones usan la prioridad de fondo. Bridge 2.4.20. Una prueba del ciclo del trabajador reproduce tres análisis simultáneos con un analizador de prueba y comprueba que no excedan dos. Pasaron 52 pruebas dirigidas y el typecheck del Bridge. No se midió la latencia de Luna real.
