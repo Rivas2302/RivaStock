@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "test:ai-worker-postgres": "node --import tsx --test scripts/test-ai-worker-postgres.mjs",
     "predev": "node scripts/copy-tesseract-assets.mjs && node scripts/package-facebook-extension.mjs && node scripts/package-ai-bridge.mjs",
     "prebuild": "node scripts/check-no-secrets.mjs && node scripts/copy-tesseract-assets.mjs && node scripts/package-facebook-extension.mjs && node scripts/package-ai-bridge.mjs",
     "package:ai-bridge": "node scripts/package-ai-bridge.mjs",

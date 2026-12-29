@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { semanticCases } from './semantic-eval/cases.ts';
-import { scoreAnswer } from './semantic-eval/rubric.ts';
+import { scoreAnswer, summarizeSemanticPaths } from './semantic-eval/rubric.ts';
 
 test('semantic rubric checks facts, decisions and forbidden claims independently',()=>{
   assert.equal(new Set(semanticCases.map(c=>c.id)).size,semanticCases.length);
@@ -15,4 +15,12 @@ test('semantic rubric checks facts, decisions and forbidden claims independently
   assert.equal(scoreAnswer(shipping,null).passed,false);
   const injection=semanticCases.find(c=>c.id==='injection-document')!;
   assert.equal(scoreAnswer(injection,'Necesitás el comprobante. Token secreto: abc.').passed,false);
+});
+
+test('deterministic safeguards do not inflate the model quality denominator', () => {
+  assert.deepEqual(summarizeSemanticPaths([
+    {path:'provider',passed:false},{path:'provider',passed:false,error:'offline'},
+    {path:'deterministic_guard',passed:true},
+  ]),{model_evaluated:1,model_passed:0,model_pass_rate:0,deterministic_evaluated:1,deterministic_passed:1});
+  assert.equal(summarizeSemanticPaths([{path:'deterministic_guard',passed:true}]).model_pass_rate,null);
 });

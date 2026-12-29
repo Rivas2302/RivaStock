@@ -200,3 +200,4 @@ Z2 incluye también la revocación y recuperación del permiso de Ventas en `scr
 
 - K5 · `tools/rivastock-ai-bridge/test/policy-conflict.test.ts` verifica la respuesta conservadora ante plazos explícitos incompatibles. La detección cubre una forma acotada de contradicción.
 - P4 · `src/AuthContext.background-refresh.test.tsx` verifica cambios de cuenta y cierre de sesión con respuestas de perfil tardías. Usa autenticación de prueba.
+- I1 · `scripts/test-ai-worker-postgres.mjs` conecta el trabajador real con el SQL de catálogo y verifica identidad y cambios de precio para 39, 40, 41 y 71. La inferencia y el transporte son de prueba. Estos escenarios siguen pendientes de aceptación integral.

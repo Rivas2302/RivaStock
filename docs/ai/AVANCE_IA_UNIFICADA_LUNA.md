@@ -12,7 +12,7 @@ El árbol exacto del commit local `61988a0` se guardó en GitHub como `ab81bdf07
 | U1 | Registro de versiones, permisos por destino y versión, revocación, importación de FAQ y activación optativa. Pruebas SQL aisladas. | Ensayo de instalación y actualización completas con todo el esquema y migración de Skills heredadas. |
 | U2 | Chat de enseñanza, propuestas independientes por mensaje, borradores, edición, restauración, simulación comparada y revisión de correcciones. | Validación con Luna real. |
 | U3 | Contexto por posición, compactación, invalidación, presupuesto en bytes, referencias y preferencias entre visitas con identidad confirmada y olvido. Skills versionadas y selección por permisos. | Evaluación semántica con modelo real y medición por tokens. |
-| U4 | Valoraciones, agrupación por similitud con índice temporal, silencio por grupo y revisión de una regresión vinculada a cada corrección. | Revisión previa de políticas, Skills de atención y modelo de respuestas. Las regresiones relacionadas bloquean la activación si fallan. Quedan pendientes los cambios de código del generador y otras áreas. |
+| U4 | Valoraciones, agrupación por similitud con índice temporal, silencio por grupo y revisión de una regresión vinculada a cada corrección. | Revisión previa de políticas, Skills de atención y modelo de respuestas. Las regresiones relacionadas bloquean la activación si fallan. La batería de CI incluye regresiones del generador. Las comparaciones con herramientas y modelos reales de otros destinos siguen pendientes. |
 | U5 | Medición por etapa, prioridad de inferencia y pruebas sintéticas con 1, 5, 10 y 25 conversaciones. Se conserva el adaptador SDK. | Comparación integral con base y proveedor reales, cuotas, transferencia y recuperación del despacho en staging. |
 | U6 | Perfiles internos, creación guiada por conversación, permisos de lectura, acciones comerciales confirmadas y delegación de texto con alcance acotado. Pruebas SQL y del Bridge. | Recorridos completos de los seis perfiles y confirmación con modelo real. |
 | U7 | Entrada de texto y dictado, extracción de documentos e imágenes, cola privada de audio y video, borradores de marketing y automatizaciones internas. | Validar formatos, modelos locales, imagen final y programador real en entorno autorizado. |
@@ -20,15 +20,15 @@ El árbol exacto del commit local `61988a0` se guardó en GitHub como `ab81bdf07
 
 ## Componentes y límites
 
-Las migraciones aditivas propias llegan hasta `20261228227000_ai_change_preflight.sql`. Las pruebas SQL usan PostgreSQL WASM y datos sintéticos, con fixtures separados por capacidad. No demuestran por sí solas instalación completa sobre Supabase. El Bridge declara 2.4.13 y evita generar la rama de comparación cuando repite una regresión. El paquete local de desarrollo carece de firma de actualización y no se instaló en la PC del propietario.
+Las migraciones aditivas propias llegan hasta `20261228234000_ai_catalog_typo_fallback.sql`. Las pruebas SQL usan PostgreSQL WASM y datos sintéticos, con fixtures separados por capacidad. No demuestran por sí solas instalación completa sobre Supabase. El Bridge declara 2.4.24 y evita generar la rama de comparación cuando repite una regresión. El paquete local de desarrollo carece de firma de actualización y no se instaló en la PC del propietario.
 
-La agrupación usa vectores cuando están disponibles y coincidencia de huella como alternativa. La evidencia temporal vence a los 30 días y se limpia en el despachador. Las correcciones requieren una prueba completada, una expectativa y revisión explícita. Si cambian la propuesta, las reglas, las Skills o el modelo, la revisión deja de ser válida. Las correcciones de políticas repiten automáticamente las pruebas de otras correcciones aprobadas antes de activar la propuesta. Hay un máximo de tres simulaciones activas y 20 repeticiones por negocio en 24 horas. Una prueba pendiente o fallida impide aprobar. Los cambios de Skills de atención y del modelo de respuesta también se preparan y prueban antes de activarse. La revisión incluye la expectativa del dueño y la repetición de correcciones aprobadas. Las Skills de otros destinos y cambios de código del generador requieren validación adicional.
+La agrupación usa vectores cuando están disponibles y coincidencia de huella como alternativa. La evidencia temporal vence a los 30 días y se limpia en el despachador. Las correcciones requieren una prueba completada, una expectativa y revisión explícita. Si cambian la propuesta, las reglas, las Skills o el modelo, la revisión deja de ser válida. Las correcciones de políticas repiten automáticamente las pruebas de otras correcciones aprobadas antes de activar la propuesta. Hay un máximo de tres simulaciones activas y 20 repeticiones por negocio en 24 horas. Una prueba pendiente o fallida impide aprobar. Los cambios de Skills de atención y del modelo de respuesta también se preparan y prueban antes de activarse. La revisión incluye la expectativa del dueño y la repetición de correcciones aprobadas. Los cambios de Skills de otros destinos también tienen revisión previa. El código del generador se valida mediante regresiones de CI y revisión de cambios.
 
 ## Pruebas y continuidad
 
 Ver `docs/ai/MATRIZ_ACEPTACION_IA_UNIFICADA_LUNA.md`, `docs/ai/VALIDACION_IA_UNIFICADA_LUNA.md`, `docs/ai/benchmark-contexto-local.json` y `docs/ai/benchmark-cola-local.json`. Las pruebas de sockets MCP y la inferencia real requieren un entorno que los permita. No se utilizaron credenciales ni canales reales.
 
-Quedan por completar la revisión de cambios de código del generador y de Skills de otros destinos, la equivalencia semántica con búsqueda vectorial y las verificaciones de instalación y recorridos integrados en un entorno descartable autorizado.
+Quedan por completar la validación con modelos y herramientas reales de otros destinos, la equivalencia semántica con búsqueda vectorial y las verificaciones de instalación y recorridos integrados en un entorno descartable autorizado.
 
 ## Publicación posterior y reversión
 
@@ -193,3 +193,11 @@ La respuesta avisa si faltan fotos o si el comercio no permite compartirlas. La 
 Bridge 2.4.24 solicita confirmación del comercio cuando dos fuentes describen plazos explícitos distintos para la misma política y unidad. La detección se limita a formulaciones sin condiciones adicionales. Las contradicciones semánticas más complejas requieren evaluación con el modelo real.
 
 Se agregaron pruebas de cambio de cuenta y cierre de sesión mientras hay consultas de perfil pendientes. La respuesta anterior no restablece el perfil. El [workflow 43](https://github.com/Rivas2302/RivaStock/actions/runs/52517326773) aprobó los seis trabajos de Windows y Linux tras ajustar la carga de fixtures.
+
+## 2026-12-29 · Trabajador y catálogo en PostgreSQL
+
+`npm run test:ai-worker-postgres` conecta el ciclo del Bridge con las funciones y disparadores de identidad del catálogo sobre PostgreSQL WASM. Comprueba una respuesta válida, una variante cruzada rechazada y una modificación de precio antes de completar y antes de despachar. El transporte, la recuperación inicial y Luna son sustitutos de prueba.
+
+El [workflow 44](https://github.com/Rivas2302/RivaStock/actions/runs/52517985906) aprobó los seis trabajos. La revisión posterior incorpora controles de políticas y sesiones. La nueva prueba conjunta y las regresiones dirigidas se verificaron localmente y requieren su propia CI. Los 100 escenarios siguen pendientes de aceptación integral con servicios reales.
+
+El evaluador semántico separa las respuestas del proveedor de los controles deterministas para evitar atribuir a Luna resultados que no generó. El modelo local autenticado de RivaStock sigue sin estar disponible en este entorno.

@@ -295,3 +295,11 @@ La prueba de conversación con PostgreSQL WASM y las 18 pruebas financieras aisl
 ## 2026-12-29 · Conflictos y cambio de cuenta
 
 Las pruebas dirigidas de políticas y precios aprobaron 39 casos y el typecheck del Bridge. La respuesta de conflicto se produce antes de llamar al modelo cuando se detectan plazos explícitos incompatibles. La prueba de sesión aprobó cuatro casos y el lint de la aplicación. El proveedor de autenticación se sustituyó en estas pruebas.
+
+## 2026-12-29 · Ciclo del trabajador y SQL
+
+`npm run test:ai-worker-postgres` aprobó el flujo del trabajador con PostgreSQL WASM, las funciones reales de identidad de catálogo y sus disparadores. Usa transporte e inferencia de prueba y un esquema mínimo. Verifica un precio correcto, el rechazo de una referencia cruzada y la invalidación de un precio modificado antes del despacho.
+
+La batería ampliada de regresiones del generador aprobó 137 pruebas locales. La CI de esta revisión queda pendiente. El ensayo no acredita Luna, Supabase alojado ni Zernio.
+
+El evaluador semántico distingue respuestas del proveedor y controles deterministas. Solo las primeras entran en el porcentaje del modelo. Si ninguna llega al proveedor, la evaluación termina con error. Se probó esta separación sin llamar a Luna.

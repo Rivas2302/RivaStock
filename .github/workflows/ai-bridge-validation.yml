@@ -67,6 +67,8 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test_public_key
         run: npm test
       - if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
+        run: npm run test:ai-worker-postgres
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
         run: npm run check:no-secrets
       - id: build
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
