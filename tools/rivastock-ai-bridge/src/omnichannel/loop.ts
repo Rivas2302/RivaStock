@@ -7,7 +7,7 @@ import { readTeachingMediaBytes } from './teachingMedia.ts';
 import { availableParallelism } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { EMBEDDING_MODEL, embedQuery } from '../knowledge/embed.ts';
-import { codexModelId, summarizeConversationMemory } from './generate.ts';
+import { codexModelId, photoOfferSearchQuestion, summarizeConversationMemory } from './generate.ts';
 import { answerTurn, type CodexGenerate } from './answerTurn.ts';
 export { hasSupportedPrices } from './answerTurn.ts';
 import { contextualQuestion } from './context.ts';
@@ -115,11 +115,12 @@ export async function runOmnichannelLoop(options: {
         const codexId = codexModelId(selectedModel);
         timingDetails.model = selectedModel;
         if (codexId) timingDetails.effort = 'xhigh';
-        const retrievalQuestion = contextualQuestion(question, history);
+        const photoQuestion = photoOfferSearchQuestion(question, history);
+        const retrievalQuestion = photoQuestion ?? contextualQuestion(question, history);
         const embeddingWork = embed(retrievalQuestion);
         const embedding = await timing.measure('embedding', () => codexId ? boundedEmbedding(embeddingWork) : embeddingWork);
         const context = await timing.measure('retrieval', () => call<Context>('context', { id: task.id, embedding, model: EMBEDDING_MODEL,
-          question: retrievalQuestion, original_question: question }));
+          question: retrievalQuestion, original_question: photoQuestion ?? question }));
         if (!context || options.isStopping()) continue;
         const sources = context.sources.map(s => ({ title: clean(s.title), section_path: clean(s.section_path), content: clean(s.content) }));
         const products = context.products.map(p => ({ ...p, name: clean(p.name), category: clean(p.category), description: clean(p.description) }));

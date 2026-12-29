@@ -233,3 +233,13 @@ Las cinco pruebas nuevas se incorporaron a la batería de regresión. El typeche
 No se instaló el Bridge ni se modificó ningún entorno remoto de ejecución. Los 100 escenarios integrales siguen pendientes.
 
 La CI de `e6626a9` aprobó los seis trabajos de aplicación, Bridge y navegador en Windows y Linux. Ver [workflow 52573379395](https://github.com/Rivas2302/RivaStock/actions/runs/52573379395). La aceptación integral y la generación nueva con Luna siguen pendientes.
+
+## 2026-12-29 · Atención V3 y fotos de seguimiento
+
+Se revisó el informe aportado por Kevin con base `e6626a9`. La rama estaba en `63d8533`. El parche de mínimos mayoristas y la instrucción de foto se integraron sobre esa base. Bridge 2.4.28 conserva la validación de reglas vigentes, cantidades y referencias de catálogo.
+
+Se amplió el recorrido de foto. El Bridge usa la oferta inmediatamente anterior para recuperar el producto y conserva la pregunta original para generar la respuesta. Una salida limitada al precio recibe una respuesta segura sobre la foto. Cuando el catálogo confirma que no hay imagen compartible, se evita la llamada al modelo. La migración `20261229000100_omni_photo_offer_followup.sql` permite encolar solo la foto de un ID inequívoco, del mismo negocio, con precio vigente y permiso para compartir. Se vuelve a verificar la foto al despachar. Las ofertas ambiguas o los cambios de producto no habilitan adjuntos.
+
+Las cinco respuestas reales informadas por Astra se guardaron con su procedencia en `semantic-eval-luna-63d8533-windows-dirigido.json`. La prueba local reprocesa esos textos con el validador actual. La revisión final agrega cambios posteriores a la prueba Windows y requiere una generación nueva. No se ejecutó Luna en este entorno ni se aplicó la migración a un servicio remoto.
+
+Para una validación posterior autorizada, comprobar primero la migración y el Bridge juntos en un entorno descartable. Las verificaciones de imagen usan PostgreSQL local y transporte sustituido. Los 100 escenarios integrales siguen pendientes.

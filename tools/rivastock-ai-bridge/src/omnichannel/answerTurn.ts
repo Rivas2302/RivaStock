@@ -1,4 +1,4 @@
-import { buildAgentPrompt, codexModelId, generateCatalogBotAnswer } from './generate.ts';
+import { buildAgentPrompt, codexModelId, generateCatalogBotAnswer, photoOfferSearchQuestion } from './generate.ts';
 import { conflictingPolicyNotice } from './policyConflict.ts';
 import { groundedQuickReply } from './quickReply.ts';
 import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type CatalogBotSource, type CatalogBotSkill } from './types.ts';
@@ -75,7 +75,7 @@ function unitCount(value: string): number | null {
 // Neither conversation history nor a model-generated quantity can supply this value.
 function approvedWholesaleMinimum(text: string, rules: string[], question: string): boolean {
   const line = normalizePriceEvidence(text);
-  const answer = line.match(/^(?:el )?minimo mayorista(?: de (.+?) es| es)? (?:de )?(\w+) unidades$/)
+  const answer = line.match(/^(?:(?:el )?minimo mayorista(?: de (.+?) es| es)?|por mayor (?:el )?minimo es) (?:de )?(\w+) unidades$/)
     ?? line.match(/^para comprar ([a-z]+(?: [a-z]+){0,4}) por mayor el minimo es de (\w+) unidades(?: con (\w+) no llegas al minimo)?$/);
   if (!answer) return false;
   const requested = unitCount(answer[2]);
@@ -409,6 +409,14 @@ export async function answerTurn(input: {
 }): Promise<string | null> {
   const policyNotice = conflictingPolicyNotice(input.retrievalQuestion, input.sources);
   if (policyNotice) return policyNotice;
+  const acceptedPhoto = photoOfferSearchQuestion(input.question, input.history);
+  if (acceptedPhoto && input.products.length && input.products.every(product => product.imageUrl === null)) {
+    const notice = input.taskState && typeof input.taskState === 'object' && 'search_notice' in input.taskState
+      && typeof input.taskState.search_notice === 'string' ? input.taskState.search_notice : '';
+    return notice.includes('No puedo compartir fotos')
+      ? 'No puedo compartir fotos del catálogo en este momento.'
+      : 'No tengo una foto disponible para compartir de esa opción en este momento.';
+  }
   const model = agentTextModel(input.model);
   const codexId = codexModelId(model);
   const identityBacked = input.catalogPriceIdentity === true || input.products.some(product => isCatalogId(product.id));
@@ -430,7 +438,16 @@ export async function answerTurn(input: {
     answer = await run(() => generateCatalogBotAnswer({...input,model}));
   }
   if (!answer) return null;
-  if (identityBacked) return resolveCatalogPriceReferences(quick ? JSON.stringify({ message: answer }) : answer, input.products,
-    Boolean(quick && !notice), input.rules, input.question);
-  return hasSupportedPrices(answer,input.products,input.retrievalQuestion,identityBacked) ? answer : null;
+  const validated = identityBacked
+    ? resolveCatalogPriceReferences(quick ? JSON.stringify({ message: answer }) : answer, input.products,
+      Boolean(quick && !notice), input.rules, input.question)
+    : hasSupportedPrices(answer,input.products,input.retrievalQuestion,identityBacked) ? answer : null;
+  // A price-only answer does not address an accepted photo offer. Avoid claiming
+  // an image was sent; the outbox independently checks the product and permission.
+  if (validated && acceptedPhoto
+    && !/\b(?:foto|imagen)\b/i.test(validated)
+    && !/\b(?:rosa|azul|verde|negro|blanco|violeta|gris|amarillo|naranja)\b.*\bo\b.*\?/i.test(validated)) {
+    return 'Dale, tengo que verificar la foto antes de pasártela.';
+  }
+  return validated;
 }

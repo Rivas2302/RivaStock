@@ -348,3 +348,13 @@ El recopilador completo posterior al parche aprobó 40 suites con 305 pruebas, m
 - El resultado de 23 de 23 del informe de Astra corresponde al reprocesamiento de respuestas anteriores con transporte simulado. La generación nueva, la revisión humana de foto, entrega, color y presupuesto y la validación de memoria persistente requieren el entorno autorizado. Los 100 escenarios siguen pendientes de aceptación integral.
 
 El [workflow 52573379395](https://github.com/Rivas2302/RivaStock/actions/runs/52573379395) aprobó los seis trabajos de aplicación, Bridge y navegador en Windows y Linux para `e6626a9`. Las pruebas de navegador usan servicios interceptados. Esta CI no ejecutó Luna real ni Supabase aislado.
+
+## 2026-12-29 · Atención V3
+
+Astra informó 5/5 respuestas nuevas del proveedor en Windows sobre un candidato basado en `e6626a9`. Mediana 9,421 s y promedio informado 8,72 s. Se informaron 67.960 tokens de entrada, 35.712 en caché y 804 de salida. Son tiempos del proveedor, sin espera ni entrega. La evaluación V2 anterior informó 21/23 respuestas del modelo aprobadas y 1/1 control determinista. Se conservan separados ambos resultados.
+
+El archivo `semantic-eval-luna-63d8533-windows-dirigido.json` contiene las cinco respuestas sintéticas aportadas y la huella del conjunto. `luna-reported-evidence.test.ts` verifica la huella, la rúbrica y el procesamiento local de esas respuestas. No llama al proveedor. Las regresiones cubren la formulación «Por mayor, el mínimo es de cinco unidades», reglas cambiadas, filtrado de stock y contexto de foto.
+
+Las pruebas PostgreSQL WASM cubren búsqueda de la variante ofrecida, selección de un ID, aislamiento por negocio, precio cambiado, ausencia de foto y permiso desactivado. El transporte externo se sustituye. Falta verificar entrega de imágenes y generación nueva con Luna y servicios aislados. El preflight local terminó con código 2 y `bridge_home_missing`, sin respuestas nuevas. Para Windows se mantiene `tools/rivastock-ai-bridge/windows/validate-luna.ps1 -IncludeMemory` desde una copia aislada autorizada.
+
+La aceptación integral permanece pendiente. No se modificaron servicios remotos.

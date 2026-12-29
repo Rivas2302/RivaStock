@@ -23,6 +23,8 @@ export interface CatalogBotProduct {
   description: string;
   availability: 'in_stock' | 'out_of_stock';
   price: number | null;
+  /** Present only when the catalog lookup evaluated photo-sharing permission. */
+  imageUrl?: string | null;
 }
 
 export type AgentTextModel = 'qwen-0.6b' | 'qwen-1.7b' | 'codex-luna' | 'codex-sol' | 'codex-astra';

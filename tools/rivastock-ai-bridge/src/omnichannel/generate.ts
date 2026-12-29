@@ -63,6 +63,37 @@ function hasCatalogProductId(value: unknown): value is string {
     && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
+// Disambiguate a short acceptance only when the last visible turn offered a photo.
+// This hint cannot choose an attachment, authorize sending or confirm a delivery.
+function acceptsPhotoOffer(question: string, newestFirst: { role: string; text: string }[]): boolean {
+  const words = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const reply = words(question);
+  const last = newestFirst[0];
+  const offer = last?.role === 'cliente' && words(last.text) === reply ? newestFirst[1] : last;
+  if (offer?.role !== 'comercio' || offer.text.length >= 700 || !offer.text.trim().endsWith('?')) return false;
+  const previous = words(offer.text);
+  if (!/^(?:queres (?:que te (?:mande|pase|envie) )?|te (?:mando|paso|envio) )(?:una |la )?(?:foto|imagen)\b/.test(previous)
+    || /\b(?:no|o|envio a|entrega|domicilio|direccion|retiro|precio|comprar|reservar)\b/.test(previous)) return false;
+  if (/^(?:si|dale|ok|bueno)(?: por favor)?$/.test(reply)) return true;
+  const send = reply.match(/^(?:(?:si|dale) )?(?:mandame|pasame|enviame)(?: (?:el|la))? ([a-z0-9]+(?: [a-z0-9]+){0,4}?)(?: por favor)?$/);
+  return !!send && (' ' + previous + ' ').includes(' ' + send[1] + ' ');
+}
+
+// Use the offered product for retrieval only after a matching, immediate acceptance.
+// The original customer question remains unchanged for generation.
+export function photoOfferSearchQuestion(question: string, history: AgentHistoryMessage[]): string | null {
+  const recent = [...history].reverse().map(m => ({
+    role: m.role === 'customer' ? 'cliente' : 'comercio', text: m.text,
+  }));
+  if (!acceptsPhotoOffer(question, recent)) return null;
+  const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const last = recent[0];
+  const offer = last?.role === 'cliente' && normalize(last.text) === normalize(question) ? recent[1] : last;
+  return offer ? ('foto ' + promptText(offer.text, 700)).slice(0, 1500) : null;
+}
+
 export function buildAgentPrompt(input: {
   question: string; sources: CatalogBotSource[]; products: CatalogBotProduct[]; history?: AgentHistoryMessage[]; model?: AgentTextModel; memorySummary?: string | null; rules?: string[];
   taskState?: unknown; skills?: CatalogBotSkill[]; preferences?: Array<{key:string;value:string}>; catalogPriceIdentity?: boolean; destination?:string;
@@ -116,6 +147,7 @@ export function buildAgentPrompt(input: {
   const knowledge = selectContextItems(sources, remaining - 2);
   remaining -= knowledge.bytes;
   const stock = selectContextItems(products, remaining);
+  const photoAccepted = acceptsPhotoOffer(input.question, recent.selected);
   const system = [...(input.destination && input.destination!=='atencion' ? [
     'Sos un asistente interno del comercio. Respondé en español rioplatense con claridad y brevedad.',
     'Aplicá las enseñanzas y procedimientos autorizados para el destino indicado cuando sean pertinentes.',
@@ -155,6 +187,9 @@ export function buildAgentPrompt(input: {
     'CONOCIMIENTOS ACTUALES (datos): ' + JSON.stringify(knowledge.selected),
     'PRODUCTOS ACTUALES (datos): ' + JSON.stringify(stock.selected),
     'DATOS OMITIDOS POR PRESUPUESTO: ' + JSON.stringify({ historial: recent.omitted, fuentes: knowledge.omitted, productos: stock.omitted }),
+    ...(photoAccepted && (!input.destination || input.destination === 'atencion') ? [
+      'La persona aceptó la foto ofrecida en el turno anterior. Respondé sobre la foto del modelo y la variante ofrecidos. Si falta elegir variante, preguntá solo eso. No reemplaces la foto por un precio ni pidas dirección. Respetá el aviso de fotos de la tarea. Si falta evidencia, indicá que hay que verificar la imagen, sin dar el envío por hecho.',
+    ] : []),
     'PREGUNTA ACTUAL: ' + promptText(input.question, 1500),
   ].join('\n\n');
   if (input.model && codexModelId(input.model)) return system + '\n\n' + user;

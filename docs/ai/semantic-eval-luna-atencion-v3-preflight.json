@@ -1,0 +1,12 @@
+{
+  "status": "blocked",
+  "preflight_reason": "bridge_home_missing",
+  "preflight_exit": 2,
+  "planned": 24,
+  "model_evaluated": 0,
+  "deterministic_evaluated": 0,
+  "model_pass_rate": null,
+  "provider_latency_ms": null,
+  "token_usage": null,
+  "integral_acceptance": false
+}

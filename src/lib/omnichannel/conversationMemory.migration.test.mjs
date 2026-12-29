@@ -227,6 +227,12 @@ await q('update omni_settings set agent_share_images=true where owner_uid=$1',[o
 const availablePhoto=await typoSearch('Mostrame foto de joystick PS3 negro');
 assert(availablePhoto.products.some(p=>p.imageUrl));
 assert(!availablePhoto.answer.includes('No tengo fotos disponibles'));
+await q("insert into products(id,user_id,name,category,stock,catalog_only,sale_price,image_url) values " +
+  "('12345678-1234-4234-8234-123456789012',$1,'Auricular S20 Rosa','Audio',2,false,21900,'https://test.supabase.co/storage/v1/object/public/a/rosa.jpg')," +
+  "('12345678-1234-4234-8234-123456789013',$1,'Auricular S20 Azul','Audio',2,false,25900,'https://test.supabase.co/storage/v1/object/public/a/azul.jpg')",[owner]);
+const offered=await typoSearch('foto ¿Querés una foto del S20 Rosa?');
+assert.deepEqual(offered.products.map(p=>p.id),['12345678-1234-4234-8234-123456789012']);
+assert.match(offered.products[0].imageUrl,/rosa.jpg/);
 
 } finally { await db.close(); }
 }, 60_000);

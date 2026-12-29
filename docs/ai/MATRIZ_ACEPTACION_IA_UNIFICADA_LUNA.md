@@ -220,4 +220,8 @@ La ejecución del recopilador sobre el árbol `c6d8c3644d33743f750a75b614b55fc36
 
 ## 2026-12-29 · Evidencia del diagnóstico de Astra
 
-C10 · `tools/rivastock-ai-bridge/test/catalog-sdk-output.test.ts` aporta evidencia de componente para formato del proveedor, referencias de catálogo, presupuesto y mínimos mayoristas. Las cinco pruebas usan respuestas sintéticas. Los escenarios de memoria, atención y presupuesto mantienen su estado integral pendiente. La generación nueva con Luna y la persistencia en Supabase requieren validación independiente.
+- C10 · `tools/rivastock-ai-bridge/test/catalog-sdk-output.test.ts` aporta evidencia de componente para formato del proveedor, referencias de catálogo, presupuesto y mínimos mayoristas. Las cinco pruebas usan respuestas sintéticas. Los escenarios de memoria, atención y presupuesto mantienen su estado integral pendiente. La generación nueva con Luna y la persistencia en Supabase requieren validación independiente.
+
+## 2026-12-29 · Atención V3
+
+- C11 · `tools/rivastock-ai-bridge/test/catalog-sdk-output.test.ts`, `tools/rivastock-ai-bridge/test/luna-reported-evidence.test.ts`, `src/lib/omnichannel/omniCodexIntelligence.migration.test.mjs` y `src/lib/omnichannel/conversationMemory.migration.test.mjs` aportan evidencia parcial de foto contextual, variante y mínimo mayorista. La evidencia de cinco respuestas reales proviene del candidato probado por Astra. La selección de imagen se prueba con PostgreSQL local y transporte sustituido. Los 100 estados integrales permanecen pendientes.
