@@ -1,7 +1,7 @@
 {
   "scope": "component_suites_only",
   "integral_acceptance": false,
-  "base_tree": "d6dad010b6db6efdbd4f7c98e38a4b7a906fc6de",
+  "base_tree": "abcd946a0f04ba7ca37107b86bfee0f24f593c83",
   "matrix_sha256": "191c1dc6f57507097bb26cf723938a238808bca39f4a51464e2eee09ba78e8c2",
   "suites": [
     {
@@ -209,49 +209,49 @@
             "conversations": 1,
             "turns": 4,
             "retries": 1,
-            "wall_ms": 40.82,
-            "total_median_ms": 8.16,
-            "total_p95_ms": 16.27,
+            "wall_ms": 41.54,
+            "total_median_ms": 8.29,
+            "total_p95_ms": 16.35,
             "wait_p95_ms": 0.02,
-            "provider_p95_ms": 16.23,
-            "cpu_ms": 5.48,
-            "rss_mib": 55
+            "provider_p95_ms": 16.27,
+            "cpu_ms": 2.34,
+            "rss_mib": 38
           },
           {
             "conversations": 5,
             "turns": 20,
             "retries": 1,
-            "wall_ms": 102.52,
-            "total_median_ms": 20.5,
-            "total_p95_ms": 37.85,
-            "wait_p95_ms": 29.64,
-            "provider_p95_ms": 8.32,
-            "cpu_ms": 3.04,
-            "rss_mib": 55
+            "wall_ms": 105.2,
+            "total_median_ms": 23.82,
+            "total_p95_ms": 39.4,
+            "wait_p95_ms": 31.05,
+            "provider_p95_ms": 8.33,
+            "cpu_ms": 2.32,
+            "rss_mib": 38
           },
           {
             "conversations": 10,
             "turns": 40,
             "retries": 1,
-            "wall_ms": 183.28,
-            "total_median_ms": 40.77,
-            "total_p95_ms": 54.07,
-            "wait_p95_ms": 46.86,
-            "provider_p95_ms": 8.21,
-            "cpu_ms": 1.55,
-            "rss_mib": 55
+            "wall_ms": 185.68,
+            "total_median_ms": 40.93,
+            "total_p95_ms": 54.39,
+            "wait_p95_ms": 46.14,
+            "provider_p95_ms": 8.29,
+            "cpu_ms": 2.97,
+            "rss_mib": 38
           },
           {
             "conversations": 25,
             "turns": 100,
             "retries": 1,
-            "wall_ms": 426.8,
-            "total_median_ms": 101.55,
-            "total_p95_ms": 106.68,
-            "wait_p95_ms": 98.47,
-            "provider_p95_ms": 8.24,
-            "cpu_ms": 5.3,
-            "rss_mib": 56
+            "wall_ms": 429.52,
+            "total_median_ms": 100.14,
+            "total_p95_ms": 106.21,
+            "wait_p95_ms": 97.96,
+            "provider_p95_ms": 8.29,
+            "cpu_ms": 7.09,
+            "rss_mib": 39
           }
         ]
       }
@@ -620,7 +620,7 @@
         "failed": 0,
         "skipped": 0
       },
-      "sha256": "909fef71490c47a02022374aafc8cfd66616aaf2eec2519f9eb9935dd17dc6fd"
+      "sha256": "b77903241e0d9902718ab6b787d1ebef74d6e1356f07efc91417ef115d2ae0bd"
     }
   ],
   "scenarios": [

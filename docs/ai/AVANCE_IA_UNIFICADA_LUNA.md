@@ -273,3 +273,5 @@ La medición `benchmark-catalogo-contexto-20261229.json` usa 1.000 iteraciones p
 U5 mantiene pendiente la medición con Luna real. U0–U8 conservan sus criterios de aceptación y la matriz de 100 escenarios sigue pendiente de validación integral con servicios aislados. No se instaló ni activó el Bridge y no se modificaron entornos compartidos.
 
 La ejecución general local aprobó 1.609 pruebas Vitest y 24 pruebas Node. El recopilador de los 100 escenarios registró 44 suites aprobadas con 334 pruebas, una medición sintética de cola y cinco rutas reservadas a navegador o configuración. Ver `aceptacion-evidencia-contexto-precios-20261229.json`. El informe identifica el árbol evaluado y conserva la aceptación integral pendiente.
+
+La primera CI de Windows detectó una diferencia de finales de línea al extraer SQL para la prueba nueva. Se normalizó CRLF en el lector de secciones. El recorrido local volvió a aprobar y se regeneró el informe de componentes sobre el árbol `abcd946a0f04ba7ca37107b86bfee0f24f593c83`. La CI posterior debe confirmar el ajuste en Windows.
