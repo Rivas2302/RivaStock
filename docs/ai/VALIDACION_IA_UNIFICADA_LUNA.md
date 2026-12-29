@@ -307,3 +307,7 @@ El evaluador semántico distingue respuestas del proveedor y controles determini
 ## 2026-12-29 · Lectura de enseñanzas durante una suspensión
 
 La prueba PostgreSQL WASM comprueba que consultar enseñanzas vencidas desde una cuenta suspendida no intenta escribir. La lista muestra la enseñanza como reemplazada y las reglas efectivas ya la excluyen. El trabajador de servicio puede persistir la limpieza. El disparador de prueba sigue rechazando escrituras autenticadas durante la suspensión.
+
+## 2026-12-29 · Contadores de inferencia
+
+Bridge 2.4.25 registra los contadores de tokens informados por el SDK cuando están disponibles. Se omiten datos adicionales y valores inválidos. Si el proveedor no entrega contadores, el registro no incluye ese campo. Las pruebas dirigidas verifican el filtrado y la propagación al registro del trabajador con un proveedor sustituido. La medición con Luna real sigue pendiente.

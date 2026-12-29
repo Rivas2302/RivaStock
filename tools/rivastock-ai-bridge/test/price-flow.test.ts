@@ -42,8 +42,11 @@ test('worker completes catalog-grounded answers and fails crossed variant refere
     endpoint:'https://local.invalid',token:'test',workerId:'test',
     isStopping:()=>completed.length===2||Date.now()>deadline,canProcess:()=>true,log:line=>logs.push(line),
     runtime:{fetch:transport,embedQuery:async()=>Array(384).fill(0),wait:()=>wait(5)},
-    generateCodex:async ({prompt})=>JSON.stringify({message:
-      (prompt.includes('PREGUNTA ACTUAL: Precio cruzado')?'La Pava Eléctrica Blanca sale ':'')+'[[PRODUCTO:'+(prompt.includes('PREGUNTA ACTUAL: Precio cruzado')?black:white)+']]'}),
+    generateCodex:async ({prompt,onUsage})=>{
+      onUsage?.({input_tokens:120,cached_input_tokens:30,cache_write_input_tokens:5,output_tokens:24,reasoning_output_tokens:12});
+      return JSON.stringify({message:
+        (prompt.includes('PREGUNTA ACTUAL: Precio cruzado')?'La Pava Eléctrica Blanca sale ':'')+'[[PRODUCTO:'+(prompt.includes('PREGUNTA ACTUAL: Precio cruzado')?black:white)+']]'});
+    },
   });
   assert.deepEqual(unexpected,[]);
   assert.deepEqual(completed.sort((a,b)=>a.id.localeCompare(b.id)),[
@@ -58,6 +61,7 @@ test('worker completes catalog-grounded answers and fails crossed variant refere
     assert.equal(typeof entry.context_bytes,'number');
     assert.equal(typeof (entry.stages_ms as Record<string,unknown>).provider,'number');
     assert.equal(typeof (entry.stages_ms as Record<string,unknown>).inference_queue,'number');
+    assert.deepEqual(entry.provider_usage,{input_tokens:120,cached_input_tokens:30,cache_write_input_tokens:5,output_tokens:24,reasoning_output_tokens:12});
     assert(!JSON.stringify(entry).includes('Pava Eléctrica'));
   }
 });

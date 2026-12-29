@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { ThreadEvent, ThreadItem } from '@openai/codex-sdk';
+import { reportProviderUsage } from './omnichannel/providerUsage.ts';
 import { DEFAULT_CODEX_SECURITY, type BridgeConfig, type AIProvider, type AIProviderId, type AIProviderOptions, type CodexSecuritySettings } from './types.ts';
 import { createToolChannel, type ToolChannel } from './mcp/toolChannel.ts';
 
@@ -167,6 +168,7 @@ export class CodexLocalProvider implements AIProvider {
               try { options.onFirstProviderEvent?.(); } catch { /* timing must not interrupt generation */ }
             }
             if (event.type === 'turn.failed') throw new Error(event.error.message);
+            if (event.type === 'turn.completed') reportProviderUsage(event.usage, options.onProviderUsage);
             if (event.type === 'error') throw new Error(event.message);
             if (event.type === 'item.started' || event.type === 'item.updated' || event.type === 'item.completed') {
               const message = completedAgentMessage(event.item);
@@ -227,6 +229,7 @@ export class CodexLocalProvider implements AIProvider {
         turnInput,
         { outputSchema: OUTPUT_SCHEMA, signal: executionSignal },
       );
+      reportProviderUsage(turn.usage, options.onProviderUsage);
       const parsed = JSON.parse(turn.finalResponse) as { text?: unknown };
       if (typeof parsed.text !== 'string' || parsed.text.trim().length === 0) throw new Error('Codex devolvió una respuesta vacía.');
       const sessionId = thread.id;

@@ -1,6 +1,7 @@
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { StreamReporter } from './streamReporter.ts';
+import type { ProviderUsage } from './omnichannel/providerUsage.ts';
 
 export type AIProviderId = 'mock' | 'codex' | 'claude';
 export type CodexModelId = 'gpt-6-luna' | 'gpt-6.1-sol' | 'gpt-6-astra';
@@ -33,6 +34,7 @@ export interface AIProviderOptions {
   onFirstProviderEvent?: () => void;
   onCodexStart?: () => void;
   onPromptBuilt?: (length: number) => void;
+  onProviderUsage?: (usage: ProviderUsage) => void;
   plain_text?: boolean;
   assistant?: { business_card: string; agent_instructions?: string };
 }

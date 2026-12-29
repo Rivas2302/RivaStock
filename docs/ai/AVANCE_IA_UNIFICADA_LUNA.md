@@ -201,3 +201,7 @@ Se agregaron pruebas de cambio de cuenta y cierre de sesión mientras hay consul
 El [workflow 44](https://github.com/Rivas2302/RivaStock/actions/runs/52517985906) aprobó los seis trabajos. La revisión posterior incorpora controles de políticas y sesiones. La nueva prueba conjunta y las regresiones dirigidas se verificaron localmente y requieren su propia CI. Los 100 escenarios siguen pendientes de aceptación integral con servicios reales.
 
 El evaluador semántico separa las respuestas del proveedor de los controles deterministas para evitar atribuir a Luna resultados que no generó. El modelo local autenticado de RivaStock sigue sin estar disponible en este entorno.
+
+## 2026-12-29 · Medición de tokens
+
+Bridge 2.4.25 incorpora al registro del turno los contadores que entrega el SDK para entrada, caché, salida y razonamiento. Los contadores ausentes o inválidos se omiten. Las pruebas dirigidas y la compilación de tipos aprobaron con datos de prueba. Falta medir con Luna real.

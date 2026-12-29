@@ -1,4 +1,5 @@
 import { TurnTiming } from './turnTiming.ts';
+import type { ProviderUsage } from './providerUsage.ts';
 import { createInferenceQueue } from './inferenceQueue.ts';
 import { runTeachingSimulation, type TeachingSimulation } from './simulation.ts';
 import { analyzeMedia, warmMedia } from './media.ts';
@@ -96,7 +97,7 @@ export async function runOmnichannelLoop(options: {
       const task = await call<Task>(mediaReady ? 'claim_v2' : 'claim');
       if (!task) { await wait(1500 + Math.floor(Math.random() * 500)); continue; }
       const timing = new TurnTiming();
-      const timingDetails: { turn_id: string; model?: string; effort?: string; context_bytes?: number } = { turn_id: task.id };
+      const timingDetails: { turn_id: string; model?: string; effort?: string; context_bytes?: number; provider_usage?: ProviderUsage } = { turn_id: task.id };
       try {
         let question=clean(task.question);
         if (mediaReady && task.media?.length) {
@@ -128,7 +129,9 @@ export async function runOmnichannelLoop(options: {
           question, retrievalQuestion, sources, products, history, model:selectedModel,
           memorySummary:memory?.summary, rules:context.rules, skills:context.skills, taskState:context.task_state, preferences:context.preferences,
           catalogPriceIdentity:context.catalog_price_identity === true,
-          generateCodex:options.generateCodex, runInference:work => {
+          generateCodex:options.generateCodex ? request => options.generateCodex!({ ...request,
+            onUsage:usage => { timingDetails.provider_usage = usage; },
+          }) : undefined, runInference:work => {
             const queuedAt = performance.now();
             return infer(() => {
               timing.record('inference_queue', performance.now() - queuedAt);

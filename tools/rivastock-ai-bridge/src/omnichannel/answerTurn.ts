@@ -3,9 +3,11 @@ import { conflictingPolicyNotice } from './policyConflict.ts';
 import { groundedQuickReply } from './quickReply.ts';
 import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type CatalogBotSource, type CatalogBotSkill } from './types.ts';
 import type { CodexModelId } from '../types.ts';
+import type { ProviderUsage } from './providerUsage.ts';
 
 export type CodexGenerate = (input: {
   prompt: string; model: CodexModelId; signal: AbortSignal; effort?: 'low' | 'xhigh';
+  onUsage?: (usage: ProviderUsage) => void;
 }) => Promise<string>;
 
 function normalizePriceEvidence(value: string): string {
