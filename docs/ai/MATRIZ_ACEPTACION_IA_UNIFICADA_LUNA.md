@@ -179,3 +179,5 @@ La batería de navegador del workflow 30 aprobó 34 pruebas en Windows y 34 en L
 - B2 · `e2e/ai-action-review.spec.ts` cubre confirmación, cancelación, reversión, permisos, suspensión, error de recarga y vencimiento en la interfaz real con API interceptada. `src/components/ai/AIChatActionProposalCard.test.tsx` cubre localmente el vencimiento y el error doble. La ejecución de B2 en CI sigue pendiente. Esta evidencia parcial no cambia los 100 estados integrales.
 
 - Q3 · `tools/rivastock-ai-bridge/test/worker-capacity.test.ts` verifica parcialmente que los adjuntos respetan el límite del trabajador. El analizador y el transporte son de prueba. No acredita una medición de capacidad real.
+
+- C6 · `tools/rivastock-ai-bridge/test/price-claims.test.ts` añade variantes con nombre idéntico, precio no publicado y validación de etiquetas. Evidencia parcial para 39 a 42, sin cambio en la aceptación integral.

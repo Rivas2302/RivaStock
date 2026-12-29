@@ -136,3 +136,34 @@ test('catalog labels and prices are rendered together for each variant ID', asyn
   });
   assert.equal(result, '• Pava Eléctrica Negra · $41.200\n• Pava Eléctrica Blanca · $34.500');
 });
+
+test('variants with the same product name retain their own attribute and price', async () => {
+  const products = identifiedCatalog.map(product => ({ ...product, name: 'Pava Eléctrica' }));
+  const result = await answerTurn({
+    question, retrievalQuestion: question, products, sources: [], history: [], model: 'codex-luna',
+    generateCodex: async () => JSON.stringify({ message: `[[PRODUCTO:${whiteId}]]\n[[PRODUCTO:${blackId}]]` }),
+  });
+  assert.equal(result, 'Pava Eléctrica · Color: Blanca · $34.500\nPava Eléctrica · Color: Negra · $41.200');
+});
+
+test('catalog variant labels cannot inject lines, references or prices', async () => {
+  for (const value of ['Blanca\nOtra línea', 'Blanca [[PRODUCTO:otro]]', 'Blanca $1.000']) {
+    const products = [{ ...identifiedCatalog[0], variant: { ...identifiedCatalog[0].variant!, value } }];
+    const result = await answerTurn({ question, retrievalQuestion: question, products, sources: [], history: [], model: 'codex-luna',
+      generateCodex: async () => JSON.stringify({ message: `[[PRODUCTO:${whiteId}]]` }) });
+    assert.equal(result, null, value);
+  }
+});
+
+test('quick replies use the selected variant ID and respect hidden prices', async () => {
+  const products = identifiedCatalog.map(product => ({ ...product, name: 'Pava Eléctrica' }));
+  const ask = (question: string, catalog: CatalogBotProduct[]) => answerTurn({
+    question, retrievalQuestion: question, products: catalog, sources: [], history: [], model: 'qwen-0.6b',
+  });
+  const white = await ask('Cuánto sale la pava eléctrica blanca', products);
+  assert.ok(white?.includes('Pava Eléctrica · Color: Blanca · $34.500 (disponible)'));
+  assert.ok(!white?.includes('$41.200'));
+  const hidden = await ask('Cuánto sale la pava eléctrica blanca', [{ ...products[0], price: null }]);
+  assert.ok(hidden?.includes('Color: Blanca'));
+  assert.ok(!hidden?.includes('$'));
+});

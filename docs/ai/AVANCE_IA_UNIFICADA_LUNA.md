@@ -135,3 +135,9 @@ La próxima verificación consiste en revisar el resultado de esos recorridos en
 El [workflow 34](https://github.com/Rivas2302/RivaStock/actions/runs/52511858683) aprobó los recorridos de navegador en Windows y Linux, con 52 pruebas por sistema y servicios interceptados. Incluye la revisión de acciones.
 
 El análisis de adjuntos entrantes ahora comparte el límite de inferencias con las respuestas. La preparación de enseñanzas y las simulaciones usan la prioridad de fondo. Bridge 2.4.20. Una prueba del ciclo del trabajador reproduce tres análisis simultáneos con un analizador de prueba y comprueba que no excedan dos. Pasaron 52 pruebas dirigidas y el typecheck del Bridge. No se midió la latencia de Luna real.
+
+## 2026-12-29 · Nombres iguales en variantes
+
+Bridge 2.4.21 presenta el atributo y valor de la variante cuando el nombre del producto no contiene ese valor. Cada etiqueta e importe se obtiene del mismo ID y se valida individualmente. Esto permite distinguir variantes con idéntico nombre base. Las respuestas rápidas también usan referencias de catálogo y omiten el importe cuando no está publicado. Se rechazaron etiquetas con saltos de línea, referencias incrustadas o precios.
+
+Las 41 pruebas dirigidas de precios, respuestas rápidas y ciclo del trabajador pasaron localmente. La revisión requiere CI en ambos sistemas. No se instaló el Bridge.

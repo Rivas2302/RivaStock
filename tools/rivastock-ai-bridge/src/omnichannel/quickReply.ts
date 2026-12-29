@@ -6,7 +6,7 @@ const words = (s: string) => normalize(s).split(/[^a-z0-9]+/).filter(w =>
   (w.length >= 4 || /^(?=.*[a-z])(?=.*\d)[a-z0-9]{2,12}$/.test(w)) && !ignored.has(w));
 const sameWord = (a: string, b: string) => a === b || a + 's' === b || a + 'es' === b || b + 's' === a || b + 'es' === a;
 
-export function groundedQuickReply(question: string, products: CatalogBotProduct[]): string | null {
+export function groundedQuickReply(question: string, products: CatalogBotProduct[], catalogReferences = false): string | null {
   const lines = question.split(/\n+/).map(s => s.trim()).filter(Boolean);
   if (!lines.length) return null;
   const greeting = (s: string) => /^(hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|que tal)[\s!¡?.¿]*$/.test(normalize(s).replace(/^[¡¿]+/, ''));
@@ -15,7 +15,7 @@ export function groundedQuickReply(question: string, products: CatalogBotProduct
   if (/\b(garantia|garantias|envios?|entregas?|devoluciones?|cambios?|pedidos?|facturas?|pagos?|horarios?|abren|cierran|direccion|sucursales?)\b/.test(normalize(line))) return null;
   const queryWords = new Set(words(line));
   const matches = products.map(p => {
-    const nameWords = new Set(words(p.name));
+    const nameWords = new Set(words([p.name, p.variant?.value ?? ''].join(' ')));
     const score = [...nameWords].filter(w => [...queryWords].some(q => sameWord(w, q))).length;
     return { p, score };
   }).filter(x => x.score > 0);
@@ -25,7 +25,10 @@ export function groundedQuickReply(question: string, products: CatalogBotProduct
     matches.sort((a,b) => b.score - a.score || (cheap ? (a.p.price ?? Infinity) - (b.p.price ?? Infinity) : 0) || a.p.name.localeCompare(b.p.name,'es'));
     const bestScore = matches[0].score;
     const selected = matches.filter(x => x.score === bestScore).slice(0, 12).map(x => x.p);
+    if (catalogReferences && selected.some(p => !p.id || (p.price != null && (typeof p.price !== 'number'
+      || !Number.isFinite(p.price) || p.price < 0)))) return null;
     const details = selected.map(p => {
+      if (catalogReferences) return `• [[PRODUCTO:${p.id}]]`;
       const price = typeof p.price === 'number' && Number.isFinite(p.price) && p.price >= 0 ? ' · $ ' + p.price.toLocaleString('es-AR') : '';
       return '• ' + p.name + price + (p.availability === 'in_stock' ? ' (disponible)' : ' (sin disponibilidad inmediata)');
     });

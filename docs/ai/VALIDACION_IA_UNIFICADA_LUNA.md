@@ -251,3 +251,7 @@ El [workflow 33](https://github.com/Rivas2302/RivaStock/actions/runs/52510866492
 ## 2026-12-29 · Capacidad del trabajador
 
 El análisis de adjuntos entrantes y las tareas de fondo pasan por la misma cola limitada. La prueba `worker-capacity.test.ts` verifica el límite en el ciclo real del trabajador con un analizador sustituido. Las 52 pruebas dirigidas y el typecheck pasaron localmente. La revisión 2.4.20 requiere repetir la CI y actualizar el Bridge en una instalación de prueba futura.
+
+## 2026-12-29 · Variantes de nombre idéntico
+
+Se probaron variantes con el mismo nombre y distintos precios, referencias malformadas, etiquetas con importes y respuestas rápidas con precio oculto. Las 41 pruebas dirigidas pasaron. Las referencias se resuelven y validan por ID, incluyendo en la respuesta rápida. La CI de esta revisión sigue pendiente.

@@ -40,12 +40,22 @@ function isCatalogId(value: unknown): value is string {
 function isCatalogVariant(value: unknown): value is NonNullable<CatalogBotProduct['variant']> {
   if (!value || typeof value !== 'object') return false;
   const variant = value as Record<string, unknown>;
-  return isCatalogId(variant.groupId) && typeof variant.name === 'string' && !!variant.name.trim()
-    && typeof variant.attribute === 'string' && !!variant.attribute.trim()
-    && typeof variant.value === 'string' && !!variant.value.trim();
+  const validLabel = (part: unknown, max: number): part is string => typeof part === 'string'
+    && !!part.trim() && part.length <= max && !/[\u0000-\u001f\u007f]/.test(part);
+  return isCatalogId(variant.groupId) && validLabel(variant.name,160)
+    && validLabel(variant.attribute,80) && validLabel(variant.value,80);
 }
 
-function resolveCatalogPriceReferences(output: string, products: CatalogBotProduct[]): string | null {
+function catalogDisplayName(product: CatalogBotProduct): string {
+  const name = product.name.trim();
+  if (!product.variant) return name;
+  const value = normalizePriceEvidence(product.variant.value);
+  const normalizedName = normalizePriceEvidence(name);
+  return value && (normalizedName === value || normalizedName.endsWith(' ' + value))
+    ? name : `${name} · ${product.variant.attribute.trim()}: ${product.variant.value.trim()}`;
+}
+
+function resolveCatalogPriceReferences(output: string, products: CatalogBotProduct[], showAvailability = false): string | null {
   const trimmed = output.trim();
   const json = trimmed.startsWith('```')
     ? trimmed.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()
@@ -80,9 +90,14 @@ function resolveCatalogPriceReferences(output: string, products: CatalogBotProdu
     if (used.has(id)) return null;
     used.add(id);
     const product = catalog.get(id);
-    if (!product || typeof product.price !== 'number' || !Number.isFinite(product.price) || product.price < 0) return null;
-    if (!product.name.trim() || /[\r\n]/.test(product.name)) return null;
+    if (!product || (product.price != null && (typeof product.price !== 'number' || !Number.isFinite(product.price) || product.price < 0))) return null;
+    if (!product.name.trim() || /[\u0000-\u001f\u007f]/.test(product.name)) return null;
     if (product.variant !== undefined && product.variant !== null && !isCatalogVariant(product.variant)) return null;
+    const label = catalogDisplayName(product);
+    if (/\[\[|\]\]/.test(label) || priceClaims(label)?.length !== 0) return null;
+    // Validate each label against its own ID. Distinct variants may share a base name.
+    if (product.price != null && !hasSupportedPrices(`${label} · $${new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(product.price)}`,
+      [{ ...product, name: label }], '', true)) return null;
   }
   if (/\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/i.test(withoutReferences)) return null;
   if (/\b(?:stock|quedan?|unidades?|existencias?|cantidades?)\b/i.test(withoutReferences) && /\d/.test(withoutReferences)) return null;
@@ -90,8 +105,9 @@ function resolveCatalogPriceReferences(output: string, products: CatalogBotProdu
   if (!remainingClaims || remainingClaims.length > 0) return null;
   const rendered = message.replace(referencePattern, (_token, id: string) => {
     const product = catalog.get(id.toLowerCase())!;
-    const amount = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(product.price!);
-    return `${product.name.trim()} · $${amount}`;
+    const amount = product.price == null ? '' : ' · $' + new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(product.price);
+    const availability = showAvailability ? (product.availability === 'in_stock' ? ' (disponible)' : ' (sin disponibilidad inmediata)') : '';
+    return catalogDisplayName(product) + amount + availability;
   });
   return rendered.length >= 2 && rendered.length <= 1000 ? rendered : null;
 }
@@ -311,7 +327,7 @@ export async function answerTurn(input: {
   const notice = input.taskState && typeof input.taskState === 'object' && 'search_notice' in input.taskState
     && typeof input.taskState.search_notice === 'string' ? input.taskState.search_notice : null;
   const quick = !input.forceGeneration && !codexId && !input.rules?.length && !input.skills?.length && !input.preferences?.length && input.retrievalQuestion === input.question
-    ? (notice ?? ((input.sources.length || input.products.length) ? groundedQuickReply(input.question,input.products) : null)) : null;
+    ? (notice ?? ((input.sources.length || input.products.length) ? groundedQuickReply(input.question,input.products,identityBacked) : null)) : null;
   let answer = quick;
   const run = input.runInference ?? (<T>(work: () => Promise<T>) => work());
   if (!answer && codexId) {
@@ -325,6 +341,6 @@ export async function answerTurn(input: {
     answer = await run(() => generateCatalogBotAnswer({...input,model}));
   }
   if (!answer) return null;
-  const materialized = identityBacked && !quick ? resolveCatalogPriceReferences(answer, input.products) : answer;
-  return materialized && hasSupportedPrices(materialized,input.products,input.retrievalQuestion,identityBacked) ? materialized : null;
+  if (identityBacked) return resolveCatalogPriceReferences(quick ? JSON.stringify({ message: answer }) : answer, input.products, Boolean(quick && !notice));
+  return hasSupportedPrices(answer,input.products,input.retrievalQuestion,identityBacked) ? answer : null;
 }
