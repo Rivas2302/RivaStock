@@ -187,3 +187,5 @@ La batería de navegador del workflow 30 aprobó 34 pruebas en Windows y 34 en L
 - Z2 · `scripts/test-ai-automations.mjs` cubre la recuperación de informes semanales y cambios de horario con PostgreSQL WASM. Aporta evidencia parcial a 95, 96, 98, 99 y 100. No se ejecutó pg_cron en una instancia aislada.
 
 Z2 incluye también la revocación y recuperación del permiso de Ventas en `scripts/test-ai-automations.mjs`.
+
+- B3 · `e2e/ai-action-review.spec.ts` conecta la tarjeta real con la función SQL de confirmación sobre PostgreSQL WASM. Comprueba presupuesto único y precio obsoleto. El transporte HTTP y la sesión son de prueba. La ejecución en CI queda pendiente.

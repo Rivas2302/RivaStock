@@ -1,9 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { createCommercialDatabase } from '../scripts/fixtures/ai-commercial-db.mjs';
 
 const owner = '10000000-0000-4000-8000-000000000001';
 const id = '30000000-0000-4000-8000-000000000001';
 
-async function fixture(page: Page, options: { collaborator?: boolean; suspended?: boolean; fail?: boolean; failReload?: boolean; expire?: boolean } = {}) {
+async function fixture(page: Page, options: { collaborator?: boolean; suspended?: boolean; fail?: boolean; failReload?: boolean; expire?: boolean;
+  sql?: Awaited<ReturnType<typeof createCommercialDatabase>>; requestId?: string } = {}) {
   const calls: string[] = [];
   const now = new Date().toISOString();
   let status = 'pending';
@@ -36,6 +38,11 @@ async function fixture(page: Page, options: { collaborator?: boolean; suspended?
       const name = path.split('/').pop()!;
       calls.push(name);
       const body = route.request().postDataJSON() as Record<string, unknown>;
+      if (options.sql && name === 'ai_action_confirm') {
+        if (body.p_request_id !== options.requestId) return reply({ message: 'ID incorrecto' }, 400);
+        try { return reply(await options.sql.confirm(options.requestId)); }
+        catch (error) { return reply({ message: error instanceof Error ? error.message : 'Error SQL' }, 400); }
+      }
       if (body.p_request_id !== id) return reply({ message: 'ID incorrecto' }, 400);
       if (name === 'ai_action_confirm' && options.fail) return reply({ message: 'La propuesta cambió. Prepará una nueva.' }, 400);
       if (name === 'ai_action_confirm') { status = 'confirmed'; executed = now; }
@@ -45,6 +52,13 @@ async function fixture(page: Page, options: { collaborator?: boolean; suspended?
       return reply({ ok: true });
     }
     if (path === '/rest/v1/ai_action_requests') {
+      if (options.sql) {
+        const row = await options.sql.q(`SELECT jsonb_build_object('id',id,'action_key',action_key,'source','internal',
+          'params',params,'draft_content',draft_content,'status',action_state,'result',result,'undo',NULL,
+          'expires_at',expires_at,'executed_at',executed_at,'error',NULL,'created_at',now()) x
+          FROM ai_action_requests WHERE id=$1 AND user_id=$2`, [options.requestId, options.sql.owner]);
+        return reply(row ? [row] : []);
+      }
       if (options.failReload) return reply({ message: 'No disponible' }, 400);
       return reply([{ id, action_key: 'product.update', source: 'internal', params: {},
         draft_content: { summary: 'Cambiar el nombre del producto.', before: { nombre: 'Cámara A' }, after: { nombre: 'Cámara B' } },
@@ -52,7 +66,8 @@ async function fixture(page: Page, options: { collaborator?: boolean; suspended?
     }
     return route.abort();
   });
-  await page.goto('/e2e/fixtures/ai-action-review.html' + (options.expire ? '?expire=1' : ''));
+  const query = options.requestId ? '?request=' + options.requestId : options.expire ? '?expire=1' : '';
+  await page.goto('/e2e/fixtures/ai-action-review.html' + query);
   await expect(page.getByRole('region', { name: 'Propuesta de cambio de IA' })).toBeVisible();
   return calls;
 }
@@ -106,3 +121,29 @@ test('una cuenta suspendida no puede confirmar', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Confirmar' })).toBeDisabled();
   expect(calls).toEqual([]);
 });
+
+for (const changePrice of [false, true]) {
+  test(`confirmación comercial con PostgreSQL ${changePrice ? 'rechaza precio cambiado' : 'crea un único presupuesto'}`, async ({ page }) => {
+    const sql = await createCommercialDatabase();
+    try {
+      await sql.scope(1, ['quote.create']);
+      await sql.db.exec("UPDATE ai_agent_profiles SET status='active'");
+      const proposal = await sql.propose();
+      const calls = await fixture(page, { sql, requestId: proposal.request_id });
+      await expect(page.getByRole('button', { name: 'Confirmar' })).toBeEnabled();
+      expect(await sql.q('SELECT count(*)::int x FROM quotes')).toBe(0);
+      if (changePrice) await sql.db.exec('UPDATE products SET sale_price=26000');
+      await page.getByRole('button', { name: 'Confirmar' }).click();
+      if (changePrice) {
+        await expect(page.getByRole('alert')).toContainText('Los datos cambiaron');
+        expect(await sql.q('SELECT count(*)::int x FROM quotes')).toBe(0);
+      } else {
+        await expect(page.getByText('Hecho', { exact: true })).toBeVisible();
+        expect(await sql.q('SELECT count(*)::int x FROM quotes')).toBe(1);
+        await sql.confirm(proposal.request_id);
+        expect(await sql.q('SELECT count(*)::int x FROM quotes')).toBe(1);
+      }
+      expect(calls).toEqual(['ai_action_confirm']);
+    } finally { await sql.db.close(); }
+  });
+}

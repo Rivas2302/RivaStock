@@ -8,6 +8,8 @@ import '../../src/index.css';
 function Review() {
   const { loading } = useAuth();
   if (loading) return <p>Cargando cuenta de prueba…</p>;
+  const requestId = new URLSearchParams(location.search).get('request');
+  if (requestId) return <main className="mx-auto max-w-3xl p-3"><AIChatActionProposalCard requestId={requestId}/></main>;
   const expires = new URLSearchParams(location.search).has('expire');
   const request: AIChatActionRequest = {
     id: '30000000-0000-4000-8000-000000000001', action_key: 'product.update', source: 'internal',

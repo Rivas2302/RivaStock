@@ -157,3 +157,7 @@ Las pruebas SQL locales cubren recuperación al día siguiente, duplicados, acti
 ## 2026-12-29 · Permisos de informes
 
 La migración posterior `20261228232000_ai_automation_sales_permission.sql` vuelve a verificar el módulo Ventas al previsualizar o ejecutar un informe. Si se retira el permiso, el trabajador registra el error y reintenta según su política. Se verificó con PostgreSQL WASM que no se crea el informe sin permiso y que se recupera al restablecerlo.
+
+## 2026-12-29 · Confirmación comercial con PostgreSQL
+
+Se reutilizó la base desechable de pruebas comerciales en los recorridos Playwright de acciones. La tarjeta real solicita la confirmación y la ruta de prueba ejecuta la función SQL de la migración sobre PostgreSQL WASM. Los recorridos comprueban la creación única de un presupuesto y el rechazo de un precio cambiado. La interfaz HTTP y la autenticación siguen interceptadas. Falta ejecutar esta revisión en GitHub y verificar el flujo con Supabase aislado.

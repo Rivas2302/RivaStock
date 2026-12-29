@@ -267,3 +267,7 @@ El [workflow 36](https://github.com/Rivas2302/RivaStock/actions/runs/52512979236
 ## 2026-12-29 · Revocación de Ventas
 
 La prueba SQL de automatizaciones cubre la denegación de una vista previa y de un informe programado después de revocar Ventas. Tras restaurar el permiso, se genera un solo informe. La prueba financiera aislada aprobó 18 casos.
+
+## 2026-12-29 · Interfaz y SQL comercial
+
+La prueba SQL comercial pasó localmente después de extraer su base desechable compartida. Playwright descubre los nuevos recorridos en escritorio y móvil. Su ejecución requiere Chromium en CI. La base usa PostgreSQL WASM con dependencias mínimas, sin Supabase ni envíos externos.
