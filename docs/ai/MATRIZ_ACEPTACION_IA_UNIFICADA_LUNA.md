@@ -153,3 +153,8 @@ Actualización posterior: se leyó el informe Windows de Astra con 126 pruebas d
 - C5 · `tools/rivastock-ai-bridge/test/price-claims.test.ts`, `tools/rivastock-ai-bridge/test/price-flow.test.ts` y `scripts/test-ai-catalog-price-identity.mjs`. Aporta cobertura parcial para 29, 33, 39, 40, 41 y 42 mediante referencias por ID, variantes y revalidación SQL. El ciclo del worker usa transporte e inferencia de prueba.
 
 Los 100 estados integrales permanecen pendientes. La evidencia local no acredita el recorrido completo con Luna, interfaz, Supabase y canal real.
+
+## 2026-12-29 · Evidencia adicional de revisión por destino
+
+- K4 · `scripts/test-ai-change-preflight.mjs`, `src/components/knowledge/DocumentSkillAccess.test.tsx` y `tools/rivastock-ai-bridge/test/teaching-simulation.test.ts`. Verifica parcialmente la selección y revisión de Skills por destino y el rechazo de cambios sin permiso. Usa datos sintéticos y un sustituto de la distancia vectorial y de la inferencia.
+- K4 aporta evidencia de componentes para 44, 45, 48, 51, 63, 67 y 68. Ningún escenario se considera aceptado integralmente por estas pruebas. Los 100 siguen pendientes.

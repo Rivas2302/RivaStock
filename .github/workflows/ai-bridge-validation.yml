@@ -1,6 +1,8 @@
 name: AI Bridge release validation
 
 on:
+  push:
+    branches: [feat/ia-unificada-luna]
   pull_request:
     branches: [main]
     paths:
@@ -8,9 +10,18 @@ on:
       - 'src/components/ai/BridgeControlPanel*'
       - 'src/lib/aiBridge*'
       - 'src/pages/AIHub.tsx'
+      - 'src/components/ai/**'
+      - 'src/components/knowledge/**'
+      - 'src/components/omnichannel/**'
+      - 'src/lib/omnichannel/**'
       - 'supabase/functions/ai-bridge/**'
+      - 'supabase/functions/omni-worker/**'
       - 'supabase/migrations/*ai_bridge_control.sql'
+      - 'supabase/migrations/*ai_*.sql'
       - 'scripts/*ai-bridge*'
+      - 'scripts/test-ai-*.mjs'
+      - 'package.json'
+      - 'package-lock.json'
       - 'public/downloads/rivastock-ai-bridge-updater.ps1'
       - '.github/workflows/ai-bridge-validation.yml'
 
@@ -51,6 +62,9 @@ jobs:
         run: npm run check:no-secrets
       - id: build
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
+        env:
+          VITE_SUPABASE_URL: https://example.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test_public_key
         run: npm run build
       - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: npm run perf:check

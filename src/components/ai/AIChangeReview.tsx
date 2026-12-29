@@ -7,11 +7,19 @@ type Simulation = { status:string; error_code:string|null; result:{ current:Arra
   candidate:Array<{question:string;answer:string}> }|null };
 const button='rounded-lg border border-[var(--line)] px-3 py-2 text-sm font-semibold disabled:opacity-50';
 const field='block w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2 text-sm';
+const sampleQuestions:Record<string,string>={
+  ventas:'¿Cómo reviso una venta con garantía?\n¿Qué información necesito para preparar el pedido?',
+  marketing:'¿Cómo preparo una publicación de este producto?\n¿Qué datos debo revisar antes de publicar?',
+  stock:'¿Cómo verifico una diferencia de stock?\n¿Qué reviso antes de ajustar una variante?',
+  administracion:'¿Cómo reviso un cobro pendiente?\n¿Qué datos necesito para revisar una factura?',
+  interno:'¿Cómo aplico este procedimiento?\n¿Qué información necesito para continuar?',
+};
 
 export default function AIChangeReview({kind,payload,onApplied,onCancel}:{
   kind:'skill'|'model'; payload:Record<string,unknown>; onApplied:()=>void; onCancel:()=>void;
 }) {
-  const [questions,setQuestions]=useState('¿Tenés auriculares S20?\n¿Tenés más opciones?');
+  const [questions,setQuestions]=useState(()=>sampleQuestions[String(payload.destination??'')]
+    ??'¿Tenés auriculares S20?\n¿Tenés más opciones?');
   const [change,setChange]=useState<Change|null>(null),[simulation,setSimulation]=useState<Simulation|null>(null);
   const [expected,setExpected]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const id=change?.id, simId=change?.simulation_id;
@@ -52,7 +60,7 @@ export default function AIChangeReview({kind,payload,onApplied,onCancel}:{
       <textarea className={field} rows={4} value={questions} onChange={e=>setQuestions(e.target.value)}/></label>
       <button className={button} disabled={busy||!questions.trim()} onClick={()=>void act('create')}>Iniciar prueba</button></>}
     {change&&<>
-      {simulation?.status==='queued'&&<p className="text-sm text-[var(--ink-muted)]">La prueba requiere el Bridge 2.4.13 y las funciones actualizadas.</p>}
+      {simulation?.status==='queued'&&<p className="text-sm text-[var(--ink-muted)]">La prueba requiere el Bridge 2.4.17 y las funciones actualizadas.</p>}
       <p role="status" className="text-sm">{change.stale?'La configuración cambió. Cancelá e iniciá otra prueba.':
         'Prueba · '+(simulation?.status??'queued')}</p>
       {simulation?.result&&<div className="grid gap-3 md:grid-cols-2">{(['current','candidate'] as const).map(side=><div key={side} className="space-y-2">

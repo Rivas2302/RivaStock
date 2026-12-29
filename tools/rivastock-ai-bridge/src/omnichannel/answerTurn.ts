@@ -288,7 +288,7 @@ export async function answerTurn(input: {
   question: string; retrievalQuestion: string; history: AgentHistoryMessage[]; sources: CatalogBotSource[];
   products: CatalogBotProduct[]; model: string; memorySummary?: string | null; rules?: string[];
   skills?: CatalogBotSkill[]; preferences?: Array<{key:string;value:string}>;
-  catalogPriceIdentity?: boolean;
+  catalogPriceIdentity?: boolean; destination?:string;
   generateCodex?: CodexGenerate;
   taskState?: unknown; forceGeneration?: boolean;
   runInference?: <T>(work: () => Promise<T>) => Promise<T>;

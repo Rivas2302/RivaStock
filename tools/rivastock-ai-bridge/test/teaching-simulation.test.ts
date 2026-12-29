@@ -58,3 +58,19 @@ test('staged changes use the candidate model and Skills only in the candidate br
   assert.match(calls[1].prompt,/Solicitar comprobante/);
   assert.equal(result.change_protocol,1);
 });
+
+test('destination review uses internal instructions and isolates proposed Skills',async()=>{
+  const prompts:string[]=[];
+  const result=await runTeachingSimulation({id:'sales',questions:['¿Cómo reviso la garantía?'],current_rules:['Regla ventas'],
+    candidate_rules:['Regla ventas'],model:'codex-luna',change_protocol:1,simulation_destination:'ventas',
+    skills_by_turn:[[]],candidate_skills_by_turn:[[{document_id:'doc',version_id:'v',revision:'r',
+      title:'Garantía',description:'Procedimiento',steps:'Solicitar comprobante'}]]},async request=>{
+    prompts.push(request.prompt);return 'Revisá la documentación.';
+  });
+  assert.equal(prompts.length,2);
+  for(const prompt of prompts){assert.match(prompt,/DESTINO DE LA PRUEBA: ventas/);assert.match(prompt,/asistente interno/);}
+  assert.doesNotMatch(prompts[0],/Solicitar comprobante/);
+  assert.match(prompts[1],/Solicitar comprobante/);
+  assert.equal(result.destination_review_protocol,1);
+  assert.equal(result.simulation_destination,'ventas');
+});

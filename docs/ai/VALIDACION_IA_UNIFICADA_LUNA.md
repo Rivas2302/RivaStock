@@ -189,3 +189,13 @@ El informe adjunto de Astra sobre `591de3a` describe 13 discrepancias adicionale
 La suite general pasó 291 archivos y 1.591 pruebas Vitest, más 21 pruebas Node. La batería Bridge sin `mcp.test.ts` ni `mcp-codex.integration.test.ts` aprobó 345 pruebas y omitió una por plataforma. Pasó el typecheck del Bridge 2.4.16. La migración se ejecutó contra un esquema de prueba reducido, sin una instalación completa de Supabase.
 
 La comprobación de catálogo se hace dentro de la transacción de reserva. El envío externo puede ocurrir después de un cambio posterior a esa reserva. El ensayo de concurrencia real y actualización coordinada sigue pendiente. Ninguna prueba anterior acredita una conversación con Luna, Windows o un canal real. Los 100 escenarios integrales siguen pendientes.
+
+## 2026-12-29 · Skills por destino
+
+La prueba SQL `scripts/test-ai-change-preflight.mjs` ejecuta la migración nueva con PostgreSQL WASM y la consulta real de selección de Skills. El tipo vectorial y su distancia se sustituyen en el entorno de prueba. Verifica permiso por destino, separación de Atención y Ventas, rechazo de un protocolo anterior, invalidación por revocación y repetición de una expectativa aprobada antes de aplicar. La inferencia de las comparaciones se reemplaza por resultados de prueba.
+
+`src/components/knowledge/DocumentSkillAccess.test.tsx` comprueba que retirar una Skill de Ventas abre la revisión sin guardar directamente. `test/teaching-simulation.test.ts` verifica que el prompt de comparación identifica el destino y separa los procedimientos de ambas ramas. La prueba no ejecuta herramientas ni usa Luna.
+
+La suite general local pasó 292 archivos y 1.592 pruebas Vitest, además de 21 pruebas Node. El Bridge 2.4.17 pasó typecheck y 362 pruebas, con una omitida por plataforma, excluyendo los dos archivos MCP de sockets. Pasaron lint, compilación, revisión de secretos y presupuesto de 33 rutas. Los valores de Supabase usados para compilar fueron ficticios. Se añadió ejecución de CI en la rama de trabajo para Windows y Linux. Su resultado requiere verificación en GitHub.
+
+La prueba de selector usa un sustituto para la distancia vectorial. Quedan pendientes la calidad semántica real, la ejecución de agentes con herramientas, Luna real y los 100 escenarios integrales. No se modificaron main, staging compartido ni producción.

@@ -11,7 +11,7 @@ export default function DocumentSkillAccess({documentId,versionId,canWrite}:{doc
   const [grants,setGrants]=useState<Grant[]>([]),[skills,setSkills]=useState<Skill[]>([]);
   const [destination,setDestination]=useState('atencion'),[description,setDescription]=useState(''),[conditions,setConditions]=useState('');
   const [change,setChange]=useState<Record<string,unknown>|null>(null);
-  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[editing,setEditing]=useState(false);
+  const [error,setError]=useState(''),[editing,setEditing]=useState(false);
   useEffect(()=>{
     let live=true;setSkills([]);setGrants([]);setError('');setEditing(false);setChange(null);
     void Promise.all([rpc<Grant[]>('ai_document_source_manage',{p_action:'list',p_document:documentId}),
@@ -27,19 +27,8 @@ export default function DocumentSkillAccess({documentId,versionId,canWrite}:{doc
   }
   async function save(remove=false){
     if(!versionId)return;
-    if(destination==='atencion') {
-      setChange({operation:remove?'remove':'save',document_id:documentId,version_id:versionId,
-        previous_revision:current?.revision??null,description,conditions:conditions.split('\n').map(x=>x.trim()).filter(Boolean)});
-      return;
-    }
-    setBusy(true);setError('');
-    try {
-      const rows=await rpc<Skill[]>('ai_skill_manage',{p_action:remove?'remove':'save',p_document:documentId,
-        p_version:versionId,p_destination:destination,p_revision:current?.revision??null,
-        p_description:description,p_conditions:conditions.split('\n').map(x=>x.trim()).filter(Boolean)});
-      setSkills(rows);setEditing(false);
-    } catch(e){setError(e instanceof Error?e.message:'No se pudo guardar la Skill.');}
-    finally{setBusy(false);}
+    setChange({operation:remove?'remove':'save',destination,document_id:documentId,version_id:versionId,
+      previous_revision:current?.revision??null,description,conditions:conditions.split('\n').map(x=>x.trim()).filter(Boolean)});
   }
   return <section className="space-y-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
     <h3 className="font-bold">Usar como Skill</h3>
@@ -49,13 +38,13 @@ export default function DocumentSkillAccess({documentId,versionId,canWrite}:{doc
       {destinations.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
     {!versionId||!authorized?<p className="text-sm">Publicá, indexá y autorizá esta versión para el destino elegido.</p>:<>
       {current&&!editing&&<p className="text-sm">{current.description} · {current.conditions.join(', ')}</p>}
-      {!editing&&<div className="flex gap-3"><button disabled={!canWrite||busy} onClick={edit}>{current?'Editar Skill':'Registrar Skill'}</button>
-        {current&&<button disabled={!canWrite||busy} onClick={()=>void save(true)}>Retirar</button>}</div>}
+      {!editing&&<div className="flex gap-3"><button disabled={!canWrite} onClick={edit}>{current?'Editar Skill':'Registrar Skill'}</button>
+        {current&&<button disabled={!canWrite} onClick={()=>void save(true)}>Retirar</button>}</div>}
       {editing&&<div className="space-y-2">
         <label className="text-sm">Descripción<textarea className={field} maxLength={500} value={description} onChange={e=>setDescription(e.target.value)}/></label>
         <label className="text-sm">Cuándo usarla, una frase por línea<textarea className={field} maxLength={1452} rows={3} value={conditions} onChange={e=>setConditions(e.target.value)} placeholder="garantía de auriculares"/></label>
-        <div className="flex gap-3"><button disabled={busy||description.trim().length<2||!conditions.trim()} onClick={()=>void save()}>Guardar</button>
-          <button disabled={busy} onClick={()=>setEditing(false)}>Cancelar</button></div>
+        <div className="flex gap-3"><button disabled={description.trim().length<2||!conditions.trim()} onClick={()=>void save()}>Guardar</button>
+          <button onClick={()=>setEditing(false)}>Cancelar</button></div>
       </div>}
     </>}
     </fieldset>

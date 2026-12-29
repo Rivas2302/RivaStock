@@ -71,3 +71,13 @@ La ejecución local pasó 291 archivos y 1.591 pruebas Vitest, 21 pruebas Node d
 No se desplegaron las migraciones ni la función. Para una futura instalación autorizada hay que coordinar esquema, `omni-worker` y Bridge 2.4.16. La función rechaza reservas de Bridges anteriores al protocolo de catálogo. Debe ensayarse la actualización y la reversión en una instancia descartable antes de habilitarla. El proveedor de mensajería opera fuera de la transacción de base de datos, por lo que todavía existe un intervalo entre la última comprobación y la entrega externa.
 
 Los 100 escenarios integrales continúan pendientes. Persisten la validación con Luna real, Windows, navegador ejecutable, Supabase descartable y la batería MCP local completa. Quedan también la revisión previa de Skills de otros destinos y de cambios de código del generador, y las verificaciones semánticas y de instalación completas. No se modificaron main, producción ni staging compartido. No se enviaron mensajes a clientes.
+
+## 2026-12-29 · Revisión de Skills por destino
+
+La migración `20261228229000_ai_destination_skill_review.sql` extiende la revisión previa a Ventas, Marketing, Stock, Administración y Asistente interno. La interfaz propone cambios mediante el mismo flujo de comparación y aprobación. La API impide guardar o retirar Skills directamente. Se comprueban el permiso de la versión, su revisión y los cambios de configuración durante la prueba. Se repiten las expectativas aprobadas de otras Skills del mismo destino cuando corresponde.
+
+El Bridge 2.4.17 negocia el protocolo de revisión por destino. Un Bridge anterior no puede reservar pruebas de destinos internos. La comparación usa reglas y procedimientos del destino elegido, con datos sintéticos y sin herramientas ni acciones externas. No valida por sí sola el comportamiento de cada perfil de agente con sus herramientas o su modelo específico.
+
+Se amplió el flujo de GitHub Actions para ejecutar validaciones del repositorio y del Bridge en Windows y Linux al subir a esta rama. Su resultado remoto debe registrarse por separado. Los cambios requieren actualizar coordinadamente esquema, `omni-worker` y Bridge 2.4.17 en un futuro entorno autorizado. No se realizó ese despliegue.
+
+Quedan pendientes la revisión previa de cambios de código del generador y las pruebas completas con Luna real, agentes y servicios aislados. La aceptación integral continúa pendiente.

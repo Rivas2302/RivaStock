@@ -6,6 +6,7 @@ export interface TeachingSimulation {
   id: string; questions: string[]; current_rules: string[]; candidate_rules: string[]; model: string;
   regression_replay?:boolean;
   change_protocol?:number; candidate_model?:string; candidate_skills_by_turn?:CatalogBotSkill[][];
+  simulation_destination?:string;
   skills_by_turn?: CatalogBotSkill[][];
 }
 type Fixture = CatalogBotProduct & { id: string };
@@ -88,6 +89,7 @@ export async function runTeachingSimulation(job:TeachingSimulation, generateCode
       const retrievalQuestion=contextualQuestion(question,history);
       const answer=await answerTurn({question,retrievalQuestion,history,sources:[],products,
         model:candidate ? job.candidate_model??job.model : job.model,rules,forceGeneration:job.change_protocol===1,
+        destination:job.simulation_destination,
         skills:(candidate ? job.candidate_skills_by_turn : undefined)?.[index]??job.skills_by_turn?.[index]??[],
         generateCodex:boundedGenerate,runInference});
       if (!answer) throw new Error('No se obtuvo una respuesta respaldada.');
@@ -107,6 +109,7 @@ export async function runTeachingSimulation(job:TeachingSimulation, generateCode
     const current=job.regression_replay?[]:await branch(job.current_rules);
     const candidate=await branch(job.candidate_rules,true);
     deadline.throwIfAborted();
-    return {fixture:'catalogo_sintetico_v1',current,candidate,...(job.change_protocol===1?{change_protocol:1}:{})};
+    return {fixture:'catalogo_sintetico_v1',current,candidate,...(job.change_protocol===1?{change_protocol:1}:{}),
+      ...(job.simulation_destination?{destination_review_protocol:1,simulation_destination:job.simulation_destination}:{})};
   } finally { if(timer)clearInterval(timer); }
 }
