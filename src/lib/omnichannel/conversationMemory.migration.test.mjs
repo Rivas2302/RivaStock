@@ -180,6 +180,12 @@ for(const [begin,end] of [
   assert(from>=0 && to>from);
   await db.exec(unified.slice(from,to+end.length));
 }
+await db.exec(await readFile(new URL('../../../supabase/migrations/20261228230000_ai_unified_catalog_legacy_faq_guard.sql',import.meta.url),'utf8'));
+await q('update omni_settings set agent_faq=$2::jsonb where owner_uid=$1',
+  [owner,JSON.stringify([{question:'Hacen envíos',answer:'Respuesta antigua sin revisar.'}])]);
+assert.equal((await q('select ai_omni_stock_page($1,$2,$3) r',[owner,'¿Hacen envíos?',cc]))[0].r,null);
+assert.equal((await q('select omni_agent_preview($1) r',['Hacen envíos']))[0].r.answer,'Respuesta antigua sin revisar.');
+await q("update omni_settings set agent_faq='[]'::jsonb where owner_uid=$1",[owner]);
 const unifiedChat='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const selected=['dddddddd-dddd-4ddd-8ddd-dddddddddd01','dddddddd-dddd-4ddd-8ddd-dddddddddd02'];
 await q("insert into omni_conversations values ($1,$2,'99999999-9999-4999-8999-999999999999','customer4','suggest',1,now())",[unifiedChat,owner]);

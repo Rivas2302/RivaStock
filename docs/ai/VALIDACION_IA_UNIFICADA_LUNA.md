@@ -223,3 +223,9 @@ En el [workflow 28](https://github.com/Rivas2302/RivaStock/actions/runs/52506454
 En el [workflow 29](https://github.com/Rivas2302/RivaStock/actions/runs/52507779763), Linux registró 30 pruebas de navegador aprobadas, 8 omitidas y 3 fallidas. Windows también registró tres fallos por el aviso de instalación superpuesto en iPhone. Las trazas mostraron que el aviso interceptaba los clics. Se corrigió la interfaz y se agregó una prueba específica para el espacio de IA.
 
 Las 34 pruebas dirigidas de precios pasaron en el Bridge 2.4.18. La suite local sin los dos archivos MCP aprobó 364 pruebas y omitió una. Typecheck del Bridge y lint de la aplicación aprobados. La nueva salida usa nombre y precio obtenidos juntos por ID. La prueba de flujo usa transporte e inferencia de prueba. La validación completa en CI queda pendiente para esta revisión.
+
+## 2026-12-29 · Navegador verificado y preguntas heredadas
+
+Los jobs de navegador del [workflow 30](https://github.com/Rivas2302/RivaStock/actions/runs/52508863318), commit `ebd7d4f`, aprobaron 34 pruebas cada uno en Windows y Linux. Usaron Chromium, emulación de dispositivos y API interceptada con datos sintéticos. No verifican un iPhone físico ni servicios externos.
+
+La prueba `src/lib/omnichannel/conversationMemory.migration.test.mjs` ejecutó la migración de protección de preguntas heredadas en PostgreSQL WASM. Comprueba que una respuesta antigua deja de aparecer en el buscador unificado y sigue disponible en el modo anterior. Pasó localmente. Falta repetir CI con esta migración.
