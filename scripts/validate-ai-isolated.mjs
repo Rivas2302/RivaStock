@@ -40,7 +40,7 @@ export function parseStatus(text) {
   return values;
 }
 export function supabaseDiagnostic(output,args,timedOut=false) {
-  const migrations=[...output.matchAll(/\b\d{10,20}_[a-zA-Z0-9_]+\.sql\b/g)];
+  const migrations=[...output.matchAll(/\b\d{4,20}_[a-zA-Z0-9_]+\.sql\b/g)];
   const state=output.match(/SQLSTATE\s+([A-Z0-9]{5})\b/)?.[1];
   const category=[[/address already in use|port is already allocated/i,'port_conflict'],
     [/health.?check|unhealthy/i,'health_check'],[/failed to pull|pull access denied|manifest unknown/i,'image_pull'],
@@ -53,6 +53,7 @@ export function supabaseDiagnostic(output,args,timedOut=false) {
     'docker container containers image images pull pulling network endpoint daemon response status exit code exited unhealthy ' +
     'health check permission denied access forbidden no such file directory exists invalid argument configuration config ' +
     'database db postgres migration migrations apply applying execute executing statement syntax already in use allocated ' +
+    'column expression type character varying uuid text jsonb integer boolean timestamp record return returns result query structure does match is not but function operator cast sql value ' +
     'server client socket port bind address resource exhausted memory killed signal process stopped terminated').split(' '));
   const hints=output.split(/\r?\n/).filter(line=>/error|failed|fatal|panic|cannot|unable/i.test(line)).slice(-4)
     .map(line=>(line.toLowerCase().match(/[a-z]+/g)??[]).slice(0,24).map(word=>words.has(word)?word:'?').join(' '));
