@@ -117,3 +117,7 @@ El workflow 30 aprobó los recorridos de navegador en Windows y Linux. Se detect
 El Bridge 2.4.19 registra el identificador del turno, modelo, esfuerzo, tamaño del contexto y tiempos separados de cola y proveedor. Los registros no incluyen el texto del turno ni del catálogo. Se conservaron mediciones locales de cola y selección de contexto.
 
 La ejecución directa de Luna en este entorno tampoco produjo respuesta. Con un directorio temporal escribible, el proceso informó que el aislamiento del sistema impide crear el socket NETLINK_ROUTE necesario para inicializar la sesión. Se mantuvo el aislamiento. Quedan pendientes la evaluación semántica real, Supabase aislado y la aceptación integral.
+
+## 2026-12-29 · Enseñanza en navegador
+
+Se amplió la batería de navegador con recorridos del chat de enseñanza en escritorio y móvil. Se corrigió el fixture financiero para omitir la migración de IA que depende de tablas ausentes en esa base aislada. Las 18 pruebas financieras pasaron localmente. La ejecución de navegador de los nuevos casos requiere CI.

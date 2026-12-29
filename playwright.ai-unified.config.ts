@@ -14,6 +14,8 @@ export default defineConfig({
       name:'skills-'+width+'-'+colorScheme,testMatch:'**/ai-unified.spec.ts',
       use:{viewport:{width,height:900},colorScheme},
     }))),
+    {name:'teaching-desktop',testMatch:'**/ai-teaching.spec.ts',use:{viewport:{width:1440,height:900}}},
+    {name:'teaching-mobile',testMatch:'**/ai-teaching.spec.ts',use:{...devices['Pixel 7']}},
     {name:'chromium',testMatch:'**/ai-mobile.spec.ts',use:{viewport:{width:1280,height:900}}},
     {name:'android-mobile-ai',testMatch:'**/ai-mobile.spec.ts',use:{...devices['Pixel 7'],browserName:'chromium'}},
     {name:'iphone-mobile-ai',testMatch:'**/ai-mobile.spec.ts',use:{...devices['iPhone 13'],browserName:'chromium'}},

@@ -237,3 +237,9 @@ Los seis jobs del [workflow 30](https://github.com/Rivas2302/RivaStock/actions/r
 El Bridge 2.4.19 pasó typecheck y 36 pruebas dirigidas de precios y tiempos. La prueba de flujo comprueba que los registros incluyen cola, proveedor, modelo y tamaño, sin texto del catálogo. Los archivos `benchmark-cola-local-20261229.json` y `benchmark-contexto-local-20261229.json` contienen mediciones sintéticas locales. La carga de 25 conversaciones usa un proveedor simulado de 8 ms y no mide red, Supabase ni Luna.
 
 Un nuevo intento directo con `gpt-6-luna` y esfuerzo `xhigh`, usando un directorio temporal, falló antes de la inferencia. El aislamiento del entorno impidió crear un socket NETLINK_ROUTE. No se recibió respuesta ni se calculó una tasa semántica. No se deshabilitó el aislamiento.
+
+## 2026-12-29 · Fixture financiero y enseñanza en navegador
+
+Los workflows 31 y 32 fallaron en la suite financiera al intentar aplicar una migración cuyo esquema de IA se omite en esa prueba aislada. Se añadió la nueva migración a las exclusiones explícitas de ese fixture. La protección sigue ejecutándose en la prueba PostgreSQL de conversación. Las 18 pruebas financieras dirigidas pasaron localmente.
+
+Se agregaron recorridos de navegador para editar y aprobar una enseñanza, descartar y corregir propuestas, y recuperar un borrador sin crear una regla al consultar. Usan el componente real con RPC interceptada y datos de prueba. La nueva ejecución en CI queda pendiente.
