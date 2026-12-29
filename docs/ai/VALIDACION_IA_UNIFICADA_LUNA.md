@@ -337,3 +337,12 @@ El preflight real terminó con código 2, `bridge_home_missing`, cero respuestas
 Para ejecutar desde Windows, usar `tools/rivastock-ai-bridge/windows/validate-luna.ps1` en una copia aislada con la sesión del Bridge autorizada. La guía del evaluador explica los informes privados y la revisión humana. La opción `-IncludeMemory` ejecuta además la evaluación de memoria con embeddings locales, sin descargar modelos. Requiere la caché local preparada. La persistencia y los 100 escenarios integrales siguen pendientes del entorno aislado autorizado.
 
 El recopilador completo posterior al parche aprobó 40 suites con 305 pruebas, midió la cola sintética y registró cinco rutas de navegador o configuración no ejecutadas por ese comando. Ver `aceptacion-evidencia-astra-20261229.json`. La evidencia conserva el árbol evaluado y los hashes de cada archivo de prueba. No acredita los 100 escenarios de extremo a extremo.
+
+## 2026-12-29 · Parche del diagnóstico 34e6abc
+
+- Se leyó el informe completo y el parche aplicó sin conflictos sobre la revisión de trabajo. La copia del informe se conserva en `DIAGNOSTICO_LUNA_34e6abc.md`.
+- `catalog-sdk-output.test.ts` aprobó cinco pruebas. Comprueba texto directo y objeto heredado, instrucciones por proveedor, rechazo de formatos e importes inválidos, mínimos mayoristas y presupuesto explícito. Las 204 regresiones anteriores también aprobaron.
+- `npm run typecheck` del Bridge y `npm run lint` de la aplicación aprobaron.
+- La ejecución completa local del Bridge se bloqueó en pruebas MCP que requieren sockets. Excluyéndolas, aprobaron 447 pruebas y una quedó omitida. La CI de Windows y Linux debe verificar la suite completa.
+- El preflight real terminó con código 2 y `bridge_home_missing`. Se evaluaron cero respuestas nuevas. No hay mediciones nuevas de latencia, tokens ni calidad. Ver `semantic-eval-luna-34e6abc-preflight.json`.
+- El resultado de 23 de 23 del informe de Astra corresponde al reprocesamiento de respuestas anteriores con transporte simulado. La generación nueva, la revisión humana de foto, entrega, color y presupuesto y la validación de memoria persistente requieren el entorno autorizado. Los 100 escenarios siguen pendientes de aceptación integral.

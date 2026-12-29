@@ -74,13 +74,21 @@ function unitCount(value: string): number | null {
 // Only authorize a standalone wholesale minimum from an applicable, current rule.
 // Neither conversation history nor a model-generated quantity can supply this value.
 function approvedWholesaleMinimum(text: string, rules: string[], question: string): boolean {
-  const answer = normalizePriceEvidence(text).match(/^(?:el )?minimo mayorista(?: de (.+?) es| es)? (?:de )?(\w+) unidades$/);
+  const line = normalizePriceEvidence(text);
+  const answer = line.match(/^(?:el )?minimo mayorista(?: de (.+?) es| es)? (?:de )?(\w+) unidades$/)
+    ?? line.match(/^para comprar ([a-z]+(?: [a-z]+){0,4}) por mayor el minimo es de (\w+) unidades(?: con (\w+) no llegas al minimo)?$/);
   if (!answer) return false;
   const requested = unitCount(answer[2]);
   if (requested === null) return false;
   const context = ' ' + normalizePriceEvidence(question) + ' ';
   if (!/\b(?:mayorista|mayoristas|por mayor)\b/.test(context)) return false;
   if (answer[1] && !context.includes(' ' + answer[1] + ' ')) return false;
+  if (answer[3]) {
+    // Only restate a quantity supplied by this customer, not a stock count.
+    const quantity = unitCount(answer[3]);
+    if (quantity === null || quantity >= requested
+      || !context.includes(' ' + answer[3] + ' ' + answer[1] + ' ')) return false;
+  }
   const limits = new Set<number>();
   for (const rule of rules) {
     const line = normalizePriceEvidence(rule);
@@ -104,7 +112,7 @@ function unsafeStockQuantity(text: string, products: CatalogBotProduct[], rules:
   if (/\b(?:stock|quedan?|disponib\w*|existencias)\b/.test(normalizePriceEvidence(question) + ' ' + normalized)
     && trailingCount.test(normalized)) return true;
   if (!/\b(?:stock|quedan?|unidades?|existencias?|cantidades?)\b/i.test(text)) return false;
-  if (/\bminimo mayorista\b/.test(normalized) && /\bunidades\b/.test(normalized)) {
+  if (/\bminimo\b/.test(normalized) && /\b(?:mayorista|por mayor)\b/.test(normalized) && /\bunidades\b/.test(normalized)) {
     return !approvedWholesaleMinimum(text, rules, question);
   }
   if (unitQuantity.test(normalized) || stockCount.test(normalized)) return true;
@@ -121,6 +129,15 @@ function unsafeStockQuantity(text: string, products: CatalogBotProduct[], rules:
   return words.some((word, index) =>
     (/\d/.test(word) && !codes.has(word)) ||
     (smallCardinals.includes(word) && (words[index + 1] === 'unidades' || words[index - 1] === 'quedan')));
+}
+
+// CodexLocalProvider already extracts the SDK's single text field. Keep legacy
+// envelopes for strict validation. Never treat malformed JSON as customer prose.
+function codexCatalogPayload(text: string): string {
+  if (text.startsWith('{') || text.startsWith('```') || /^\[(?!\[PRODUCTO:)/i.test(text)) return text;
+  if (/^(?:null|true|false|undefined|[0-9]+)$/i.test(text) || text.startsWith('"')) return '';
+  if (/[{}]/.test(text) || text.includes('```')) return '';
+  return JSON.stringify({ message: text });
 }
 
 function resolveCatalogPriceReferences(output: string, products: CatalogBotProduct[], showAvailability = false,
@@ -146,7 +163,7 @@ function resolveCatalogPriceReferences(output: string, products: CatalogBotProdu
   const referencePattern = /\[\[PRODUCTO:([0-9a-f-]{36})\]\]/gi;
   const references = [...message.matchAll(referencePattern)];
   const withoutReferences = message.replace(referencePattern, '');
-  if (/\[\[(?:PRODUCTO|PRECIO):/i.test(withoutReferences)) return null;
+  if (/\[\[|\]\]/.test(withoutReferences)) return null;
   // Each reference occupies its own line. The catalog supplies both the label
   // and the amount, so generated labels cannot be paired with a different ID.
   const used = new Set<string>();
@@ -406,8 +423,9 @@ export async function answerTurn(input: {
     const output = await run(() => input.generateCodex!({
       prompt: buildAgentPrompt({...input,model}), model: codexId, effort:'xhigh', signal:AbortSignal.timeout(120_000),
     }));
-    const safe = output.trim().replace(/<\|[^<>]{0,80}\|>/g,'');
-    answer = safe.length >= 2 && safe.length <= (identityBacked ? 6000 : 1000) ? safe : null;
+    const safe = output.trim().replace(/<\|[^<>]{0,80}\|>/g,'').trim();
+    if (safe.length < 2 || safe.length > (identityBacked ? 6000 : 1000)) return null;
+    answer = identityBacked ? codexCatalogPayload(safe) : safe;
   } else if (!answer && !codexId) {
     answer = await run(() => generateCatalogBotAnswer({...input,model}));
   }

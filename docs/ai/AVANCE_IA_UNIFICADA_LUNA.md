@@ -221,3 +221,13 @@ Se leyó íntegramente `VALIDACION_LUNA_ea58db7.md` y se aplicó su parche sobre
 La revisión adicional encontró frases como «Hay cinco disponibles del S20» que exponían cantidades sin mencionar stock. Se añadieron controles y regresiones para esas variantes. Bridge 2.4.26. La prueba real se bloqueó por ausencia del directorio autorizado del Bridge y resolución DNS fallida del proveedor. El procedimiento Windows está en `tools/rivastock-ai-bridge/windows/validate-luna.ps1`.
 
 La evidencia de componentes posterior al parche registra 40 suites y 305 pruebas aprobadas sobre el árbol `c6d8c3644d33743f750a75b614b55fc3637c27f1`. Se midió la cola sintética. Los recorridos de navegador tienen su propia ejecución en CI. La aceptación integral sigue pendiente.
+
+## 2026-12-29 · Diagnóstico de formato de Astra
+
+Se integró el parche de `DIAGNOSTICO_LUNA_34e6abc.md` sobre la rama de trabajo. Bridge 2.4.27 acepta texto directo del SDK y conserva la validación de los objetos heredados. Las referencias de catálogo siguen resolviéndose por ID. Se ajustó la validación del mínimo mayorista para aceptar únicamente cantidades respaldadas por una regla vigente y, cuando corresponde, por la consulta actual. El prompt distingue los formatos de Codex y del modelo local, conserva el contexto de foto y entrega y marca presupuestos explícitos en pesos.
+
+Astra informó 6 de 23 respuestas aceptadas originalmente y 23 de 23 tras reprocesar respuestas anteriores. Su batería de memoria informó 41 casos aprobados con almacenamiento temporal. No se dispone aquí de las respuestas originales para repetir ese reprocesamiento. La generación nueva de los 24 casos, la persistencia en Supabase y la aceptación integral siguen pendientes.
+
+Las cinco pruebas nuevas se incorporaron a la batería de regresión. El typecheck y el lint local aprobaron. El preflight posterior al parche terminó con `bridge_home_missing`, sin llamadas al proveedor. Ver `semantic-eval-luna-34e6abc-preflight.json`. La validación Windows se ejecuta en una copia aislada con `tools/rivastock-ai-bridge/windows/validate-luna.ps1 -IncludeMemory`. El script guarda los informes privados fuera del repositorio de forma predeterminada.
+
+No se instaló el Bridge ni se modificó ningún entorno remoto de ejecución. Los 100 escenarios integrales siguen pendientes.

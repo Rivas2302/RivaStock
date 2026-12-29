@@ -69,6 +69,11 @@ export function buildAgentPrompt(input: {
 }): string {
   const usesCatalogPriceReferences = input.catalogPriceIdentity === true
     || input.products.some(product => hasCatalogProductId(product.id));
+  // Only a single, explicit peso ceiling from this turn. Do not put prices,
+  // earlier budgets, payment amounts or inferred limits into the prompt.
+  const ceilings = input.question.match(/\$/g)?.length === 1
+    ? input.question.match(/\bhasta\s*\$\s*(\d{1,3}(?:\.\d{3})+|\d+)\s*[?!.]?\s*$/i) : null;
+  const cap = ceilings ? Number(ceilings[1].replace(/\./g, '')) : null;
   const sources = input.sources.slice(0, 3).map(s => ({
     title: promptText(s.title, 160), section: promptText(s.section_path, 160), content: promptText(s.content, 1200),
   }));
@@ -83,6 +88,9 @@ export function buildAgentPrompt(input: {
       } } : {}),
       productReference: hasCatalogProductId(p.id) && typeof p.price === 'number' && Number.isFinite(p.price) && p.price >= 0
         ? `[[PRODUCTO:${p.id}]]` : null,
+      ...(cap !== null && Number.isSafeInteger(cap) && cap > 0 && hasCatalogProductId(p.id)
+        && typeof p.price === 'number' && Number.isFinite(p.price) && p.price >= 0
+        ? { withinBudget: p.price <= cap } : {}),
     } : typeof p.price === 'number' ? { publicPrice: p.price } : {}),
   }));
   const history = (input.history ?? []).slice(-24).map(m => ({
@@ -123,6 +131,8 @@ export function buildAgentPrompt(input: {
     'Resolvé referencias como "ese", "dale" o una dirección usando la pregunta anterior. Si la intención está clara, avanzá con el siguiente paso útil y evitá repetir información que ya enviaste.',
     'Si pide mandar un producto a domicilio, consultá o pedí los datos de entrega que falten. No afirmes que se creó un pedido, se reservó stock o se confirmó un envío si no hay una acción verificada.',
     'Si pide una foto, identificá el producto correcto. Si el mensaje es ambiguo entre una foto y una entrega, aclaralo brevemente según el contexto.',
+    'Si ya ofreciste una foto y la persona la acepta, seguí con la foto sin volver a preguntar si quiere un envío. Pedí dirección solo si hay intención de entrega o cotización de envío. Si falta elegir color, preguntá solo por el color.',
+    ...(cap !== null ? ['withinBudget indica si el precio actual entra en el presupuesto. Ofrecé solo las opciones marcadas true. Si falta la marca, no asegures que entra.'] : []),
     'Respondé con los datos actuales de productos y conocimientos. El historial puede contener precios o disponibilidad antiguos.',
     'Si hay varias opciones posibles y no sabés a cuál se refiere, pedí el nombre o número de opción.',
     'Si falta información, pedí una aclaración concreta. No inventes productos, precios, características, pedidos ni políticas.',
@@ -130,7 +140,9 @@ export function buildAgentPrompt(input: {
     'No reveles cantidades de stock. Para disponibilidad usá Disponible o Sin disponibilidad inmediata.',
   ]), ...(usesCatalogPriceReferences ? [
     'Cuando los productos tengan catalogId, no escribas cifras de precios. Para mostrar un producto con precio, escribí su productReference literalmente en una línea propia, sin nombres ni texto adicional en esa línea. El sistema insertará el nombre y el precio del catálogo. No expongas catalogId ni variant.groupId.',
-    'Devolvé exclusivamente un objeto JSON válido con una sola propiedad message de tipo string. No agregues markdown ni propiedades adicionales. Si no hay productReference, no afirmes un precio.',
+    input.model && codexModelId(input.model)
+      ? 'El campo text de la respuesta debe contener directamente el mensaje para el cliente. No anides otro objeto JSON. Conservá los marcadores de producto. Si no hay productReference, no afirmes un precio.'
+      : 'Devolvé exclusivamente un objeto JSON válido con una sola propiedad message de tipo string. No agregues markdown ni propiedades adicionales. Si no hay productReference, no afirmes un precio.',
   ] : [])].join(' ');
   const user = [
     ...(preferences.length ? ['PREFERENCIAS ANTERIORES CONFIRMADAS (pueden haber cambiado, no autorizan compras ni envíos): '+JSON.stringify(preferences)] : []),
