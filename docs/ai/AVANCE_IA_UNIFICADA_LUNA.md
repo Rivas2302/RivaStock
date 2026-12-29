@@ -261,3 +261,13 @@ La CI de `aa43e06` aprobó los seis trabajos de Windows y Linux. Ver [workflow 5
 - La validación actual está en `docs/ai/VALIDACION_ASTRA_96d544e.md`.
 - Próxima tarea concreta. Ejecutar `tools/rivastock-ai-bridge/windows/validate-luna.ps1 -IncludeMemory` en una copia aislada de esta rama con sesión autorizada y caché local de embeddings. Revisar las respuestas y adjuntos en un destino de prueba autorizado. La memoria persistente y los 100 recorridos requieren además un Supabase aislado y revisión funcional.
 - Reversión. Revertir los commits propios en la rama de trabajo en orden inverso, conservando los cambios ajenos. No se desplegó ni activó ningún servicio.
+
+## 2026-12-29 · Contexto SQL y precios exactos
+
+Se revisó el hallazgo de Astra sobre el objeto de estado que devuelve la bandeja. El Bridge 2.4.30 admite el estado vacío o una tarjeta de catálogo idéntica al único producto seleccionado. El precio y la identidad se resuelven desde el catálogo. Historial, enseñanzas, fuentes, Skills, preferencias, memoria, contexto adicional o una tarjeta diferente conservan el recorrido de inferencia. La respuesta sigue pasando por el validador.
+
+Se añadieron regresiones del trabajador y una prueba con funciones SQL de contexto y catálogo en PostgreSQL WASM. En esta última, la búsqueda de conocimiento, Skills, expiración y la búsqueda de stock son dependencias de prueba. El transporte y la inferencia también son sustituidos. La suite local del Bridge aprobó 469 pruebas y omitió una; se excluyeron además los dos archivos MCP en esta ejecución local. Lint, tipos, controles de secretos, presupuestos de rutas y las dos pruebas de trabajador con PostgreSQL WASM aprobaron.
+
+La medición `benchmark-catalogo-contexto-20261229.json` usa 1.000 iteraciones por caso y un proveedor de prueba. La tarjeta idéntica y el estado vacío registraron cero llamadas al proveedor simulado. El contexto adicional y la generación forzada registraron una llamada por iteración. Los tiempos son locales y no miden la latencia ni los tokens de Luna.
+
+U5 mantiene pendiente la medición con Luna real. U0–U8 conservan sus criterios de aceptación y la matriz de 100 escenarios sigue pendiente de validación integral con servicios aislados. No se instaló ni activó el Bridge y no se modificaron entornos compartidos.

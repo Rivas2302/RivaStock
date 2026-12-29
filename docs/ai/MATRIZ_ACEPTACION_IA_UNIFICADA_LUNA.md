@@ -38,8 +38,8 @@ Actualización posterior: se leyó el informe Windows de Astra con 126 pruebas d
 | 26 | Preferencia vencida | M4 | Pendiente |
 | 27 | Respuesta humana no enviada | M3 | Pendiente |
 | | **Catálogo y variantes** | | |
-| 28 | Producto P9 | C1 | Pendiente |
-| 29 | Auricular S20 | C1 | Pendiente |
+| 28 | Producto P9 | C13 | Pendiente |
+| 29 | Auricular S20 | C13 | Pendiente |
 | 30 | Joystick PS3 | C2 | Pendiente |
 | 31 | Perfume 9PM | C2 | Pendiente |
 | 32 | Modelo con error ortográfico | C7 | Pendiente |
@@ -226,3 +226,7 @@ La ejecución del recopilador sobre el árbol `c6d8c3644d33743f750a75b614b55fc36
 
 - C11 · `tools/rivastock-ai-bridge/test/catalog-sdk-output.test.ts`, `tools/rivastock-ai-bridge/test/luna-reported-evidence.test.ts`, `src/lib/omnichannel/omniCodexIntelligence.migration.test.mjs` y `src/lib/omnichannel/conversationMemory.migration.test.mjs` aportan evidencia parcial de foto contextual, variante y mínimo mayorista. La evidencia de cinco respuestas reales proviene del candidato probado por Astra. La selección de imagen se prueba con PostgreSQL local y transporte sustituido. Los 100 estados integrales permanecen pendientes.
 - C12 · `tools/rivastock-ai-bridge/test/catalog-sdk-output.test.ts` y `tools/rivastock-ai-bridge/test/semantic-eval.test.ts` verifican opciones anotadas por ID, reglas mayoristas y disponibilidad con datos sintéticos. La rúbrica separa afirmaciones de pedidos sin verificar. Estos controles no demuestran entrega de fotos ni aceptación integral.
+
+## 2026-12-29 · Ruta de precio con contexto unificado
+
+- C13 · `tools/rivastock-ai-bridge/test/catalog-sdk-output.test.ts`, `tools/rivastock-ai-bridge/test/semantic-worker.test.mjs` y `scripts/test-ai-price-context.mjs` verifican el atajo de precio y su exclusión cuando hay contexto adicional. El último recorrido usa las funciones SQL de contexto y catálogo en PostgreSQL WASM con dependencias de búsqueda y transporte de prueba. La evidencia es parcial y no sustituye la aceptación integral.
