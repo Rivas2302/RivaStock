@@ -5,12 +5,21 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { guardedFetch, localOrigin, parseStatus } from './validate-ai-isolated.mjs';
+import { guardedFetch, localOrigin, parseStatus, preflight } from './validate-ai-isolated.mjs';
 import { runIsolatedScenarios } from './ai-isolated-scenarios.mjs';
 import { copyIsolatedMigrations, isolatedMigration } from './ai-isolated-safety.mjs';
 
 const root=fileURLToPath(new URL('..',import.meta.url));
 const lifecycle='20261104002800_platform_account_lifecycle.sql';
+
+test('preflight accepts only a local Docker endpoint and returns it',()=>{
+  const docker=endpoint=>(_exe,args)=>args[0]==='context'?endpoint:'ok';
+  assert.deepEqual(preflight(docker('unix:///var/run/docker.sock')),
+    {ready:true,endpoint:'unix:///var/run/docker.sock'});
+  assert.deepEqual(preflight(docker('npipe:////./pipe/dockerDesktopLinuxEngine')),
+    {ready:true,endpoint:'npipe:////./pipe/dockerDesktopLinuxEngine'});
+  assert.deepEqual(preflight(docker('tcp://remote.example:2375')),{ready:false,reason:'nonlocal_docker'});
+});
 
 test('isolated clients reject non-loopback, credentials and redirected requests',()=>{
   const origin='http://127.0.0.1:54321';

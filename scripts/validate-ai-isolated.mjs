@@ -99,17 +99,18 @@ port = ${p[6]}
 enabled = false
 `;
 }
-function preflight() {
+export function preflight(runCommand=command) {
   const missing=[];
-  try{command('docker',['--version'],{timeout:15000});}catch{missing.push('docker');}
+  try{runCommand('docker',['--version'],{timeout:15000});}catch{missing.push('docker');}
   try {
     if(!existsSync(cliEntry)||supabase(['--version'],safeEnv(),15000).trim()!==cliVersion) missing.push('npm_supabase');
   } catch {missing.push('npm_supabase');}
   if(missing.length) return {ready:false,reason:'missing_tools',missing};
+  let endpoint;
   try {
-    const endpoint=command('docker',['context','inspect','--format','{{.Endpoints.docker.Host}}']).trim();
+    endpoint=runCommand('docker',['context','inspect','--format','{{.Endpoints.docker.Host}}']).trim();
     if(!/^(unix:\/\/|npipe:\/\/)/i.test(endpoint)) return {ready:false,reason:'nonlocal_docker'};
-    command('docker',['info','--format','{{.ServerVersion}}'],{timeout:30000});
+    runCommand('docker',['info','--format','{{.ServerVersion}}'],{timeout:30000});
   } catch {return {ready:false,reason:'docker_unavailable'};}
     return {ready:true,endpoint};
 }
@@ -246,13 +247,16 @@ export async function validateIsolated({run=false,luna=false,browser=false,outpu
   let workerLuna={status:'not_requested'};
   let browserFlow={status:'not_requested'};
   if(run&&readiness.ready) {
+    diagnosticPhase='workspace';
     if(command('git',['-C',root,'status','--porcelain']).trim()) throw new Error('working_tree_not_clean');
     const dir=await mkdtemp(join(tmpdir(),'riva-ai-isolated-'));
     const id='riva-ai-'+randomUUID().replace(/-/g,'').slice(0,16), nonce=randomUUID();
     let attempted=false, stopped=false, network=null;
     const cliEnv=isolatedCliEnv(dir,readiness.endpoint);
     try {
+      diagnosticPhase='ports';
       const p=await ports(7);
+      diagnosticPhase='migration_copy';
       await mkdir(join(dir,'supabase'),{recursive:true});
       await mkdir(join(dir,'home'),{recursive:true});
       await copyIsolatedMigrations(join(root,'supabase/migrations'),join(dir,'supabase/migrations'));
@@ -268,8 +272,10 @@ INSERT INTO public.riva_ai_isolated_guard VALUES ('${nonce}');\n`,{mode:0o600});
         'riva-ai-'+nonce]).trim();
       ownedNetwork(network,nonce);
       attempted=true;
+      diagnosticPhase='supabase_start';
       supabase(['--workdir',dir,'start','--network-id',network,'--yes'],cliEnv,20*60_000);
       verifyContainers(network,nonce);
+      diagnosticPhase='local_scenarios';
       const lunaHome=luna?await prepareLunaHome(dir):null;
       const local=await runLocal(dir,p[0],nonce,{luna,browser,cliEnv,lunaHome});
       const checks=local.checks;
@@ -331,7 +337,11 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   } catch(error) {
     process.stderr.write('Validación bloqueada: '+(/^[a-z_]+(?::[a-z]+)?$/.test(error.message)?error.message:'validation_failed')+'\n');
     const code=['ENOENT','EACCES','EPERM','ENOSPC','EINVAL'].includes(error.code)?error.code:'other';
+    const type=['TypeError','RangeError','Error','SyntaxError'].includes(error.name)?error.name:'other';
+    const frames=[...(error.stack??'').matchAll(/(?:validate-ai-isolated|ai-isolated-safety|collect-ai-acceptance-evidence)\.mjs:\d+:\d+/g)]
+      .slice(0,3).map(m=>m[0]);
     process.stderr.write('Diagnostic: '+diagnosticPhase+':'+code+'\n');
+    process.stderr.write('Location: '+type+' '+frames.join(' ')+'\n');
     process.exitCode=2;
   }
 }
