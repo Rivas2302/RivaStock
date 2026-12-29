@@ -30,11 +30,23 @@ test('a provider response starts all cases and requires complete evidence', asyn
     calls.push(args);
     if (calls.length === 1) return { exitCode:1, report:{ mode:'real_provider', model_evaluated:1, execution_failed:false } };
     return { exitCode:0, report:{ mode:'real_provider', planned:24, evaluated:24, model_evaluated:23,
-      model_pass_rate:1, critical_failures:[], execution_failed:false } };
+      deterministic_evaluated:1, model_pass_rate:1, pass_rate:1, critical_failures:[], empty_answers:[],
+      results:Array.from({length:24},(_,i)=>({id:i ? `case-${i}` : 'contradictory-policy',
+        path:i ? 'provider' : 'deterministic_guard', answer:'Respuesta de prueba'})), execution_failed:false } };
   });
   assert.deepEqual(calls[1], ['--limit','24','--progress']);
   assert.equal(summary.status, 'completed');
   assert.equal(summary.integral_acceptance, false);
+});
+
+test('an empty response blocks acceptance even when the pass rate exceeds the threshold', async () => {
+  let calls = 0;
+  const summary = await run(async () => ++calls === 1
+    ? { exitCode:0, report:{ mode:'real_provider', model_evaluated:1 } }
+    : { exitCode:0, report:{ mode:'real_provider', planned:24, evaluated:24, model_evaluated:23,
+      model_pass_rate:22/23, pass_rate:23/24, critical_failures:[], empty_answers:['more-options'],
+      results:Array.from({length:24},(_,i)=>({answer:i ? 'Respuesta de prueba' : null})), execution_failed:false } });
+  assert.equal(summary.status,'failed');
 });
 
 test('a partial report cannot be marked completed even with exit zero', async () => {

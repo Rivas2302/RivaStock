@@ -35,7 +35,14 @@ export async function runValidation({ invokeRunner = invoke, outputDirectory }) 
   }
   const report = full?.report;
   const passed = full?.exitCode === 0 && report?.mode === 'real_provider' && report.planned === 24
-    && report.evaluated === 24 && report.model_evaluated > 0 && report.model_pass_rate >= 0.95
+    && report.evaluated === 24 && report.model_evaluated === 23 && report.deterministic_evaluated === 1
+    && report.model_pass_rate >= 0.95 && report.pass_rate >= 0.95
+    && Array.isArray(report.empty_answers) && report.empty_answers.length === 0
+    && Array.isArray(report.results) && report.results.length === 24
+    && new Set(report.results.map(r => r.id)).size === 24
+    && report.results.every(r => typeof r.answer === 'string' && r.answer.trim() &&
+      (r.path === 'provider' || (r.path === 'deterministic_guard' && r.id === 'contradictory-policy')))
+    && report.results.filter(r => r.path === 'provider').length === 23
     && !report.execution_failed && Array.isArray(report.critical_failures) && report.critical_failures.length === 0;
   const summary = { status:!full ? 'blocked' : passed ? 'completed' : 'failed',
     preflight_reason:sample.report.reason ?? (sample.report.execution_failed ? 'execution_failed' : null),
@@ -43,6 +50,7 @@ export async function runValidation({ invokeRunner = invoke, outputDirectory }) 
     planned:report?.planned ?? 24, model_evaluated:report?.model_evaluated ?? 0,
     deterministic_evaluated:report?.deterministic_evaluated ?? 0,
     model_pass_rate:report?.model_pass_rate ?? null, critical_failures:report?.critical_failures ?? [],
+    empty_answers:report?.empty_answers ?? null,
     provider_latency_ms:report?.provider_latency_ms ?? null, token_usage:report?.token_usage ?? null,
     integral_acceptance:false };
   await save('summary.json', summary);

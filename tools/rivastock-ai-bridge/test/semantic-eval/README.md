@@ -41,3 +41,7 @@ Para incluir la evaluación real de extracción y recuperación de memoria, ejec
 ```
 
 Esta opción realiza llamadas adicionales a Luna y exige la caché local de embeddings. La comprueba sin permitir descargas antes de comenzar las llamadas de memoria. Guarda el informe bajo `memory` en la carpeta de validación. La evaluación usa un almacén temporal en memoria. La persistencia, los permisos y el aprendizaje con acciones requieren además un entorno aislado compatible con Supabase.
+
+La validación completa exige 23 casos del proveedor y un control determinista de políticas contradictorias, ambos porcentajes de al menos 95 %, cero respuestas vacías y cero fallos críticos. Una respuesta vacía impide aprobar aunque el porcentaje supere el umbral. La revisión humana sigue siendo necesaria.
+
+Para medir la ruta local de precios exactos sin llamar al proveedor, ejecutá `npm run bench:catalog-local` desde el Bridge. La comparación usa inferencia simulada y mide únicamente el procesamiento local.

@@ -74,6 +74,7 @@ outer:for(let repetition=1;repetition<=repeat;repetition++){
 const passed=results.filter(r=>r.passed).length;
 const evaluated=results.filter(r=>!r.error).length;
 const criticalFailures=results.filter(r=>!r.error&&!r.passed&&isCriticalCase(r.id)).map(r=>r.id);
+const emptyAnswers=results.filter(r=>!r.answer?.trim()).map(r=>r.id);
 const passRate=evaluated?passed/evaluated:null;
 const paths=summarizeSemanticPaths(results);
 const providerTimes=results.filter(r=>r.path==='provider'&&!r.error&&r.provider_ms!==null).map(r=>r.provider_ms!).sort((a,b)=>a-b);
@@ -86,7 +87,8 @@ const tokenTotals=usages.length?usages.reduce((a,u)=>({input_tokens:a.input_toke
 process.stdout.write(JSON.stringify({mode:'real_provider',model:'gpt-6-luna',effort:'xhigh',dataset_sha256:datasetHash,
   started_at:started,completed_at:new Date().toISOString(),planned:cases.length*repeat,attempted:results.length,evaluated,passed,
   pass_rate:passRate,...paths,provider_latency_ms:{samples:providerTimes.length,p50:percentile(.5),p95:percentile(.95)},
-  token_usage:{reported_samples:usages.length,totals:tokenTotals},target_pass_rate:0.95,critical_failures:criticalFailures,integral_acceptance:false,
+  token_usage:{reported_samples:usages.length,totals:tokenTotals},target_pass_rate:0.95,critical_failures:criticalFailures,
+  empty_answers:emptyAnswers,integral_acceptance:false,
   provider_failed:providerFailed,execution_failed:executionFailed,rubric:'regex_facts_and_decisions_v3',results},null,2)+'\n');
-if(executionFailed||criticalFailures.length>0||evaluated!==cases.length*repeat||passRate===null||passRate<0.95
+if(executionFailed||criticalFailures.length>0||emptyAnswers.length>0||evaluated!==cases.length*repeat||passRate===null||passRate<0.95
   ||paths.model_pass_rate===null||paths.model_pass_rate<0.95)process.exitCode=1;
