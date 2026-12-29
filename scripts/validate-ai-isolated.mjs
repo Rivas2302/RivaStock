@@ -152,7 +152,7 @@ function sourceTree() {
 function ownedNetwork(id,nonce) {
   if(!/^[a-f0-9]{64}$/.test(id)) throw new Error('invalid_network_id');
   const info=JSON.parse(command('docker',['network','inspect',id,'--format','{{json .}}']));
-  if(info.Id!==id||info.Internal!==true||info.Labels?.['riva.ai.isolated']!==nonce
+  if(info.Id!==id||info.Internal!==false||info.Labels?.['riva.ai.isolated']!==nonce
     ||info.Options?.['com.docker.network.bridge.host_binding_ipv4']!=='127.0.0.1') {
     throw new Error('network_ownership_failed');
   }
@@ -162,17 +162,49 @@ function verifyContainers(id,nonce) {
   const info=ownedNetwork(id,nonce);
   const containers=Object.keys(info.Containers??{});
   if(!containers.length) throw new Error('isolated_containers_missing');
+  const addresses=[];
   for(const container of containers) {
     if(!/^[a-f0-9]{64}$/.test(container)) throw new Error('invalid_container_id');
     const settings=JSON.parse(command('docker',['inspect',container,'--format','{{json .NetworkSettings}}']));
     const networks=Object.values(settings.Networks??{});
     if(networks.length!==1||networks[0].NetworkID!==id) throw new Error('unexpected_container_network');
+    const address=networks[0].IPAddress;
+    if(!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(address??'')) throw new Error('invalid_container_address');
+    addresses.push(address);
     for(const bindings of Object.values(settings.Ports??{})) {
       for(const binding of bindings??[]) {
         if(!['127.0.0.1','::1'].includes(binding.HostIp)) throw new Error('nonlocal_port_binding');
       }
     }
   }
+  return {containers,addresses};
+}
+// Docker does not publish ports for an exclusively internal bridge. Apply an
+// outbound deny policy inside each disposable container's own network namespace.
+// The helper has NET_ADMIN only in that namespace and never mounts the Docker socket.
+function restrictContainers(id,nonce,guardImage) {
+  const {containers,addresses}=verifyContainers(id,nonce);
+  const allow=addresses.map(address=>`iptables -w -A RIVA_AI_EGRESS -d ${address}/32 -j ACCEPT`).join('\n');
+  const script=`set -eu
+iptables -w -N RIVA_AI_EGRESS
+iptables -w -A RIVA_AI_EGRESS -o lo -j ACCEPT
+iptables -w -A RIVA_AI_EGRESS -m conntrack --ctstate ESTABLISHED --ctdir REPLY -j ACCEPT
+${allow}
+iptables -w -A RIVA_AI_EGRESS -j REJECT
+iptables -w -I OUTPUT 1 -j RIVA_AI_EGRESS
+iptables -w -C OUTPUT -j RIVA_AI_EGRESS
+ip6tables -w -N RIVA_AI_EGRESS
+ip6tables -w -A RIVA_AI_EGRESS -o lo -j ACCEPT
+ip6tables -w -A RIVA_AI_EGRESS -m conntrack --ctstate ESTABLISHED --ctdir REPLY -j ACCEPT
+ip6tables -w -A RIVA_AI_EGRESS -j REJECT
+ip6tables -w -I OUTPUT 1 -j RIVA_AI_EGRESS
+ip6tables -w -C OUTPUT -j RIVA_AI_EGRESS`;
+  for(const container of containers) {
+    command('docker',['run','--rm','--network','container:'+container,'--cap-drop','ALL','--cap-add','NET_ADMIN',
+      guardImage,'sh','-ec',script],{timeout:60000});
+  }
+  const after=verifyContainers(id,nonce);
+  if(after.containers.sort().join(',')!==containers.sort().join(',')) throw new Error('container_set_changed');
 }
 function isolatedCliEnv(dir,endpoint) {
   return {...safeEnv(),HOME:join(dir,'home'),USERPROFILE:join(dir,'home'),
@@ -283,7 +315,7 @@ export async function validateIsolated({run=false,luna=false,browser=false,outpu
     if(command('git',['-C',root,'status','--porcelain']).trim()) throw new Error('working_tree_not_clean');
     const dir=await mkdtemp(join(tmpdir(),'riva-ai-isolated-'));
     const id='riva-ai-'+randomUUID().replace(/-/g,'').slice(0,16), nonce=randomUUID();
-    let attempted=false, stopped=false, network=null;
+    let attempted=false, stopped=false, network=null,guardImage=null;
     const cliEnv=isolatedCliEnv(dir,readiness.endpoint);
     try {
       diagnosticPhase='ports';
@@ -299,14 +331,20 @@ ALTER TABLE public.riva_ai_isolated_guard ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.riva_ai_isolated_guard FROM PUBLIC,anon,authenticated;
 GRANT SELECT ON public.riva_ai_isolated_guard TO service_role;
 INSERT INTO public.riva_ai_isolated_guard VALUES ('${nonce}');\n`,{mode:0o600});
-      network=command('docker',['network','create','--driver','bridge','--internal','--label',
+      const buildDir=join(dir,'firewall');
+      await mkdir(buildDir);
+      await writeFile(join(buildDir,'Dockerfile'),'FROM alpine:3.21\nRUN apk add --no-cache iptables\n');
+      const imageTag='riva-ai-firewall:'+nonce;
+      command('docker',['build','--tag',imageTag,buildDir],{timeout:600000});
+      guardImage=imageTag;
+      network=command('docker',['network','create','--driver','bridge','--label',
         'riva.ai.isolated='+nonce,'--opt','com.docker.network.bridge.host_binding_ipv4=127.0.0.1',
         'riva-ai-'+nonce]).trim();
       ownedNetwork(network,nonce);
       attempted=true;
       diagnosticPhase='supabase_start';
       supabase(['--workdir',dir,'start','--network-id',network,'--yes'],cliEnv,20*60_000);
-      verifyContainers(network,nonce);
+      restrictContainers(network,nonce,guardImage);
       diagnosticPhase='local_scenarios';
       const lunaHome=luna?await prepareLunaHome(dir):null;
       const local=await runLocal(dir,p[0],nonce,{luna,browser,cliEnv,lunaHome});
@@ -331,6 +369,10 @@ INSERT INTO public.riva_ai_isolated_guard VALUES ('${nonce}');\n`,{mode:0o600});
       if(network&&stopped) {
         try {ownedNetwork(network,nonce);command('docker',['network','rm',network]);}
         catch {environment.cleanup='network_cleanup_failed';environment.network_id=network;stopped=false;}
+      }
+      if(guardImage&&stopped) {
+        try {command('docker',['image','rm',guardImage]);}
+        catch {environment.cleanup='firewall_image_cleanup_failed';}
       }
       if(stopped) await rm(dir,{recursive:true,force:true});
     }
