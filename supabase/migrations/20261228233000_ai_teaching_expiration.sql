@@ -23,6 +23,9 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM ai_teaching_expirations e JOIN omni_agent_training_turns t
     ON (t.owner_uid,t.id)=(e.owner_uid,e.version_id)
     WHERE e.owner_uid=p_owner AND e.expires_at<=now() AND t.status='approved') THEN RETURN 0; END IF;
+  -- Reads by a suspended business must not attempt a write. Effective rules
+  -- already exclude expired versions, and the service job can persist cleanup.
+  IF auth.role()='authenticated' AND public.business_status(p_owner)='suspended' THEN RETURN 0; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended(p_owner::text,771));
   UPDATE omni_agent_training_turns t SET status='superseded',updated_at=now()
     FROM ai_teaching_expirations e WHERE e.owner_uid=p_owner AND t.owner_uid=e.owner_uid
@@ -53,7 +56,8 @@ BEGIN
   IF own IS NULL THEN RAISE EXCEPTION 'Sin permiso'; END IF;
   PERFORM ai_teaching_expire(own);
   rows:=omni_training_manage_before_expiration(p_action,p_text,p_id);
-  SELECT coalesce(jsonb_agg(x||jsonb_build_object('expires_at',e.expires_at) ORDER BY n),'[]')
+  SELECT coalesce(jsonb_agg(x||jsonb_build_object('expires_at',e.expires_at,
+      'status',CASE WHEN e.expires_at<=now() AND x->>'status'='approved' THEN 'superseded' ELSE x->>'status' END) ORDER BY n),'[]')
     INTO result FROM jsonb_array_elements(rows) WITH ORDINALITY a(x,n)
     LEFT JOIN ai_teaching_expirations e ON e.owner_uid=own AND e.version_id=(x->>'id')::uuid;
   RETURN result;

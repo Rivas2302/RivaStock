@@ -21,11 +21,19 @@ test('approved teaching expiration removes effective rules and invalidates pendi
       CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
       CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY);
       CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('test.uid',true),'')::uuid $$;
+      CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('test.role',true),'') $$;
+      CREATE FUNCTION business_status(uuid) RETURNS text LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('test.business_status',true),''),'active') $$;
       CREATE FUNCTION omni_owner_for(text) RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT auth.uid() $$;
       CREATE FUNCTION prevent_suspended_business_writes() RETURNS trigger LANGUAGE plpgsql AS
-        $$ BEGIN IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW; END $$;
+        $$ BEGIN
+          IF auth.role()='authenticated' AND business_status(coalesce(NEW.owner_uid,OLD.owner_uid))='suspended'
+            THEN RAISE EXCEPTION 'Cuenta suspendida'; END IF;
+          IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW;
+        END $$;
       CREATE TABLE omni_agent_training_turns(owner_uid uuid,id uuid,proposal text,status text,replaces_id uuid,
         created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now(),PRIMARY KEY(owner_uid,id));
+      CREATE TRIGGER suspension_write_guard BEFORE INSERT OR UPDATE OR DELETE ON omni_agent_training_turns
+        FOR EACH ROW EXECUTE FUNCTION prevent_suspended_business_writes();
       CREATE TABLE ai_teaching_versions(owner_uid uuid,teaching_id uuid,id uuid,content text,created_at timestamptz,
         PRIMARY KEY(owner_uid,id),UNIQUE(owner_uid,teaching_id,id));
       CREATE TABLE ai_teaching_assignments(owner_uid uuid,teaching_id uuid,version_id uuid,destination text,
@@ -86,6 +94,13 @@ test('approved teaching expiration removes effective rules and invalidates pendi
     assert.deepEqual(await q("SELECT ai_teaching_rules($1,'atencion') x", [other]), ['Regla privada']);
     await assert.rejects(q('SELECT omni_suggestion_context_v2($1,$2,NULL,\'{}\') x', [other, worker]), /Worker inválido/);
     await db.query("UPDATE ai_teaching_expirations SET expires_at=now()-interval '1 second' WHERE owner_uid=$1", [other]);
+    await db.exec("SET test.role='authenticated'; SET test.business_status='suspended';");
+    const listed = await q("SELECT omni_training_manage('list',NULL,NULL) x");
+    assert.equal(listed[0].status, 'superseded');
+    assert.deepEqual(await q("SELECT ai_teaching_rules($1,'atencion') x", [other]), []);
+    assert.equal(await q('SELECT status x FROM omni_agent_training_turns WHERE owner_uid=$1 AND id=$2', [other, otherVersion]), 'approved');
+    await assert.rejects(db.query("UPDATE omni_agent_training_turns SET status='proposed' WHERE owner_uid=$1", [other]), /suspendida/);
+    await db.exec("SET test.role='service_role';");
     assert.equal(await q('SELECT ai_teaching_expire_due() x'), 1);
     assert.equal(await q('SELECT status x FROM omni_agent_training_turns WHERE owner_uid=$1 AND id=$2', [other, otherVersion]), 'superseded');
     assert.equal(await q('SELECT ai_teaching_expire_due() x'), 0);

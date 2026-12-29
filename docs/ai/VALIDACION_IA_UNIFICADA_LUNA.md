@@ -303,3 +303,7 @@ Las pruebas dirigidas de políticas y precios aprobaron 39 casos y el typecheck 
 La batería ampliada de regresiones del generador aprobó 137 pruebas locales. La CI de esta revisión queda pendiente. El ensayo no acredita Luna, Supabase alojado ni Zernio.
 
 El evaluador semántico distingue respuestas del proveedor y controles deterministas. Solo las primeras entran en el porcentaje del modelo. Si ninguna llega al proveedor, la evaluación termina con error. Se probó esta separación sin llamar a Luna.
+
+## 2026-12-29 · Lectura de enseñanzas durante una suspensión
+
+La prueba PostgreSQL WASM comprueba que consultar enseñanzas vencidas desde una cuenta suspendida no intenta escribir. La lista muestra la enseñanza como reemplazada y las reglas efectivas ya la excluyen. El trabajador de servicio puede persistir la limpieza. El disparador de prueba sigue rechazando escrituras autenticadas durante la suspensión.
