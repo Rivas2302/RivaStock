@@ -27,6 +27,7 @@ export default defineConfig({
     url:'http://127.0.0.1:4174',
     reuseExistingServer:false,
     timeout:120_000,
-    env:{VITE_SUPABASE_URL:'https://rivastock-test.invalid',VITE_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test_fixture'},
+    env:{VITE_SUPABASE_URL:'https://rivastock-test.invalid',VITE_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test_fixture',
+      RIVASTOCK_E2E:'1',DISABLE_HMR:'true'},
   },
 });

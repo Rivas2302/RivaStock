@@ -175,3 +175,9 @@ Una propuesta puede aprobarse con fecha y hora opcionales. La interfaz convierte
 La limpieza supersede la enseñanza y reutiliza las invalidaciones existentes para sugerencias y envíos pendientes. Se comprueba el vencimiento antes de reclamar un envío y antes de marcar una sugerencia como lista. La tarea de pg_cron es opcional y las operaciones relevantes también realizan la limpieza al acceder. Los mensajes ya entregados no se pueden retirar.
 
 La prueba PostgreSQL WASM y las pruebas de interfaz dirigidas pasaron. La ejecución en Supabase aislado con pg_cron y la validación de navegador de esta revisión siguen pendientes.
+
+## 2026-12-29 · Entregas de resultado desconocido
+
+La conciliación de imágenes de catálogo exige que la respuesta del proveedor incluya la URL de la imagen correspondiente. Si el catálogo cambió o el proveedor no devuelve evidencia comparable, la entrega permanece incierta para revisión. Se añadieron pruebas del despacho y de la selección de candidatos sin enviar mensajes reales.
+
+El workflow 42 detectó un fallo de carga inicial del navegador en Windows. Se configuró la precarga de las entradas de prueba de Vite y se deshabilitó HMR para esos recorridos. La nueva ejecución de CI debe confirmar el ajuste.

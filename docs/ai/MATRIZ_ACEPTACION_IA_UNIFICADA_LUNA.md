@@ -99,7 +99,7 @@ Actualización posterior: se leyó el informe Windows de Astra con 126 pruebas d
 | 82 | Mensaje nuevo durante generación | Q2 | Pendiente |
 | 83 | Toma humana | Q2 | Pendiente |
 | 84 | Pausa global | Q2 | Pendiente |
-| 85 | Entrega desconocida | Sin prueba específica | Pendiente |
+| 85 | Entrega desconocida | Q4 | Pendiente |
 | 86 | Proveedor sin cuota | Q2 | Pendiente |
 | | **Medios y marketing** | | |
 | 87 | Dictado denegado | D1 | Pendiente |
@@ -193,3 +193,5 @@ Z2 incluye también la revocación y recuperación del permiso de Ventas en `scr
 - A3 · `tools/rivastock-ai-bridge/test/tool-budget.test.ts` comprueba los límites de herramientas por turno. Es evidencia parcial de ejecución acotada.
 
 - T6 · `scripts/test-ai-teaching-expiration.mjs`, `src/components/omnichannel/AgentTrainingChat.test.tsx` y `e2e/ai-teaching.spec.ts` aportan evidencia parcial para 8. La limpieza de PostgreSQL WASM y la interfaz se prueban por separado. Falta el recorrido completo con servicios reales.
+
+- Q4 · `src/lib/omnichannel/deliveryEvidence.test.ts` cubre resultados inciertos, respuestas del proveedor y conciliación con evidencia de texto o imagen. Usa un proveedor de prueba. El escenario 85 sigue pendiente de validación con Zernio y Supabase aislado.

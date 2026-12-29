@@ -78,6 +78,7 @@ export default defineConfig(() => {
     // The WASM encoder resolves its .wasm next to the module; pre-bundling breaks that path in dev.
     optimizeDeps: {
       exclude: ['@jsquash/webp'],
+      ...(process.env.RIVASTOCK_E2E === '1' ? { entries: ['index.html', 'e2e/fixtures/*.html'] } : {}),
     },
     server: {
       hmr: process.env.DISABLE_HMR !== 'true',

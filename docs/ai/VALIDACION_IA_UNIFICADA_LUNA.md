@@ -281,3 +281,9 @@ Las pruebas de presupuesto comprueban límite total, concurrencia, liberación i
 `node --test scripts/test-ai-teaching-expiration.mjs` aprobó con PostgreSQL WASM. Comprueba permisos por propietario, fecha futura, aprobación repetida, exclusión inmediata de reglas, rechazo de resultados tardíos, cancelación de envíos pendientes y limpieza repetible. El fixture usa funciones auxiliares mínimas y disparadores reales de invalidación. No sustituye una migración completa en Supabase.
 
 La prueba de componente verifica la conversión horaria y la llamada RPC. Las 18 pruebas financieras aisladas también aprobaron. `npm run lint` aprobó. Se añadió un recorrido Playwright con API interceptada para aprobar con vencimiento. Queda pendiente su CI y verificar pg_cron en una instancia aislada.
+
+## 2026-12-29 · Evidencia de entrega
+
+Las 11 pruebas dirigidas de `src/lib/omnichannel/deliveryEvidence.test.ts` aprobaron junto con lint. Incluyen errores de red, 409, 429, 503, rechazo, confirmación incompleta y conciliación ambigua. La imagen de catálogo requiere coincidencia de URL. Las pruebas no contactan al proveedor.
+
+El workflow 42 aprobó el navegador Linux y ambos trabajadores. En Windows falló la carga inicial de un recorrido de enseñanza. La configuración posterior precarga los fixtures y deshabilita HMR para la batería. Queda pendiente repetir CI.
