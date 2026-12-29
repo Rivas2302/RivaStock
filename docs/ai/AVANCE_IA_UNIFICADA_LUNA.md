@@ -187,3 +187,9 @@ El workflow 42 detectó un fallo de carga inicial del navegador en Windows. Se c
 La búsqueda exacta conserva prioridad. Cuando no encuentra resultados, puede corregir una sola palabra alfabética si existe una única corrección compatible en el catálogo del negocio. Los códigos de modelo se mantienen exactos. La búsqueda alternativa se omite en catálogos de más de 5.000 productos elegibles.
 
 La respuesta avisa si faltan fotos o si el comercio no permite compartirlas. La prueba SQL local cubre correcciones ambiguas, códigos, políticas y permisos de imágenes. Falta validar el recorrido completo con servicios reales.
+
+## 2026-12-29 · Políticas y sesiones
+
+Bridge 2.4.24 solicita confirmación del comercio cuando dos fuentes describen plazos explícitos distintos para la misma política y unidad. La detección se limita a formulaciones sin condiciones adicionales. Las contradicciones semánticas más complejas requieren evaluación con el modelo real.
+
+Se agregaron pruebas de cambio de cuenta y cierre de sesión mientras hay consultas de perfil pendientes. La respuesta anterior no restablece el perfil. El [workflow 43](https://github.com/Rivas2302/RivaStock/actions/runs/52517326773) aprobó los seis trabajos de Windows y Linux tras ajustar la carga de fixtures.

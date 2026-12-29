@@ -291,3 +291,7 @@ El workflow 42 aprobó el navegador Linux y ambos trabajadores. En Windows fall�
 ## 2026-12-29 · Búsqueda y fotos
 
 La prueba de conversación con PostgreSQL WASM y las 18 pruebas financieras aisladas aprobaron. Se verificaron la corrección de una palabra, la ambigüedad, los modelos alfanuméricos y las fotos faltantes o privadas. La búsqueda alternativa omite catálogos que superan 5.000 productos elegibles. La validación con Luna y un canal real sigue pendiente.
+
+## 2026-12-29 · Conflictos y cambio de cuenta
+
+Las pruebas dirigidas de políticas y precios aprobaron 39 casos y el typecheck del Bridge. La respuesta de conflicto se produce antes de llamar al modelo cuando se detectan plazos explícitos incompatibles. La prueba de sesión aprobó cuatro casos y el lint de la aplicación. El proveedor de autenticación se sustituyó en estas pruebas.

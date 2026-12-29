@@ -60,7 +60,7 @@ Actualización posterior: se leyó el informe Windows de Astra con 126 pruebas d
 | 46 | Falso positivo de búsqueda | K2 | Pendiente |
 | 47 | Búsqueda lenta | K3 | Pendiente |
 | 48 | Fuente desactualizada | T4 | Pendiente |
-| 49 | Políticas contradictorias | Sin prueba específica | Pendiente |
+| 49 | Políticas contradictorias | K5 | Pendiente |
 | 50 | Confianza insuficiente | K2 | Pendiente |
 | 51 | Guía bajo demanda | K2 | Pendiente |
 | 52 | Omisión de contexto opcional | K1 | Pendiente |
@@ -71,7 +71,7 @@ Actualización posterior: se leyó el informe Windows de Astra con 126 pruebas d
 | 56 | Documento privado | P1 | Pendiente |
 | 57 | Revocación durante turno | P1 | Pendiente |
 | 58 | Archivo con instrucciones indebidas | P2 | Pendiente |
-| 59 | Sesión cambiada | Sin prueba específica | Pendiente |
+| 59 | Sesión cambiada | P4 | Pendiente |
 | 60 | Rol de solo lectura | P1 | Pendiente |
 | 61 | Borrar memoria y derivados | M4 | Pendiente |
 | 62 | Herramienta con tenant ajeno | P3 | Pendiente |
@@ -197,3 +197,6 @@ Z2 incluye también la revocación y recuperación del permiso de Ventas en `scr
 - Q4 · `src/lib/omnichannel/deliveryEvidence.test.ts` cubre resultados inciertos, respuestas del proveedor y conciliación con evidencia de texto o imagen. Usa un proveedor de prueba. El escenario 85 sigue pendiente de validación con Zernio y Supabase aislado.
 
 - C7 · `src/lib/omnichannel/conversationMemory.migration.test.mjs` verifica correcciones ortográficas inequívocas y avisos cuando faltan fotos o el comercio no permite compartirlas. La prueba usa PostgreSQL WASM. Los escenarios 32 y 38 siguen pendientes de aceptación integral.
+
+- K5 · `tools/rivastock-ai-bridge/test/policy-conflict.test.ts` verifica la respuesta conservadora ante plazos explícitos incompatibles. La detección cubre una forma acotada de contradicción.
+- P4 · `src/AuthContext.background-refresh.test.tsx` verifica cambios de cuenta y cierre de sesión con respuestas de perfil tardías. Usa autenticación de prueba.

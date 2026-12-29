@@ -1,4 +1,5 @@
 import { buildAgentPrompt, codexModelId, generateCatalogBotAnswer } from './generate.ts';
+import { conflictingPolicyNotice } from './policyConflict.ts';
 import { groundedQuickReply } from './quickReply.ts';
 import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type CatalogBotSource, type CatalogBotSkill } from './types.ts';
 import type { CodexModelId } from '../types.ts';
@@ -321,6 +322,8 @@ export async function answerTurn(input: {
   taskState?: unknown; forceGeneration?: boolean;
   runInference?: <T>(work: () => Promise<T>) => Promise<T>;
 }): Promise<string | null> {
+  const policyNotice = conflictingPolicyNotice(input.retrievalQuestion, input.sources);
+  if (policyNotice) return policyNotice;
   const model = agentTextModel(input.model);
   const codexId = codexModelId(model);
   const identityBacked = input.catalogPriceIdentity === true || input.products.some(product => isCatalogId(product.id));

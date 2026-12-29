@@ -70,9 +70,10 @@ import RequirePermission from './components/RequirePermission';
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { configurable: true, value: true });
 
 function AuthState({ children }: { children?: ReactNode }) {
-  const { authUser, user, loading, authError, refreshAuthProfile } = useAuth();
+  const { authUser, user, ownerUid, loading, authError, refreshAuthProfile } = useAuth();
   return createElement('div', null,
     createElement('output', { 'data-testid': 'auth-state' }, `${loading ? 'loading' : 'ready'}:${authUser?.forcePass ? 'needs-password' : 'ok'}:${authError ?? 'no-error'}`),
+    createElement('output', { 'data-testid': 'actor' }, `${authUser?.uid ?? '-'}:${ownerUid ?? '-'}`),
     user && !authUser?.forcePass ? createElement('output', { 'data-testid': 'mounted-route' }, 'product-form-mounted') : null,
     user && !authUser?.forcePass ? createElement(RequirePermission, {
       module: 'stock',
@@ -132,5 +133,37 @@ describe('AuthContext background revalidation', () => {
     expect(host.querySelector('[data-testid="auth-state"]')?.textContent).toBe('ready:needs-password:no-error');
     expect(host.querySelector('[data-testid="mounted-route"]')).toBeNull();
     expect(host.querySelector('[data-testid="permission-route"]')).toBeNull();
+  });
+
+  it('drops a late profile response after switching accounts twice', async () => {
+    await act(async () => { root.render(createElement(AuthProvider, null, createElement(AuthState))); });
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="actor"]')?.textContent).toBe('owner-qa-1:owner-qa-1'));
+    const callback = mocks.onAuthStateChange.mock.calls[0][0] as (event: string, session: typeof mocks.session | null) => void;
+    const session = (id: string) => ({ ...mocks.session, user: { ...mocks.session.user, id } });
+    let finishOld!: (value: unknown) => void;
+    const old = new Promise(resolve => { finishOld = resolve; });
+    mocks.getOwnerProfile.mockReturnValueOnce(old)
+      .mockResolvedValueOnce({ data: [{ id: 'owner-qa-3', business_name: 'Third' }], error: null });
+    await act(async () => { callback('SIGNED_IN', session('owner-qa-2')); });
+    await vi.waitFor(() => expect(mocks.getOwnerProfile).toHaveBeenCalledTimes(2));
+    expect(host.querySelector('[data-testid="actor"]')?.textContent).toBe('owner-qa-2:-');
+    await act(async () => { callback('SIGNED_IN', session('owner-qa-3')); });
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="actor"]')?.textContent).toBe('owner-qa-3:owner-qa-3'));
+    await act(async () => { finishOld({ data: [{ id: 'owner-qa-2', business_name: 'Second' }], error: null }); });
+    expect(host.querySelector('[data-testid="actor"]')?.textContent).toBe('owner-qa-3:owner-qa-3');
+  });
+
+  it('does not restore a profile after sign-out while a refresh is pending', async () => {
+    await act(async () => { root.render(createElement(AuthProvider, null, createElement(AuthState))); });
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="actor"]')?.textContent).toBe('owner-qa-1:owner-qa-1'));
+    const callback = mocks.onAuthStateChange.mock.calls[0][0] as (event: string, session: typeof mocks.session | null) => void;
+    let finish!: (value: unknown) => void;
+    mocks.getOwnerProfile.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    await act(async () => { (host.querySelector('button') as HTMLButtonElement).click(); });
+    await vi.waitFor(() => expect(mocks.getOwnerProfile).toHaveBeenCalledTimes(2));
+    await act(async () => { callback('SIGNED_OUT', null); });
+    await act(async () => { finish({ data: [{ id: mocks.ownerId, business_name: 'Old' }], error: null }); });
+    expect(host.querySelector('[data-testid="actor"]')?.textContent).toBe('-:-');
+    expect(host.querySelector('[data-testid="mounted-route"]')).toBeNull();
   });
 });
