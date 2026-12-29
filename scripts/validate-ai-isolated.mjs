@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { chmod, copyFile, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, lstat, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { constants, existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
@@ -211,6 +211,29 @@ ip6tables -w -C OUTPUT -j RIVA_AI_EGRESS`;
   const after=verifyContainers(id,nonce);
   if(after.containers.sort().join(',')!==containers.sort().join(',')) throw new Error('container_set_changed');
 }
+// psql preserves PostgreSQL's quoting rules for the full historical SQL.
+// Run only inside the verified disposable database container, after egress is blocked.
+async function applyIsolatedMigrations(network,nonce,project,directory) {
+  const {containers}=verifyContainers(network,nonce);
+  const database=containers.filter(id=>command('docker',['inspect',id,'--format','{{.Name}}']).trim()===`/supabase_db_${project}`);
+  if(database.length!==1) throw new Error('isolated_database_missing');
+  const files=(await readdir(directory)).sort();
+  const chunks=['\\set ON_ERROR_STOP on\n\\set VERBOSITY verbose\n'];
+  for(const file of files) {
+    if(!/^\d+_[a-zA-Z0-9_]+\.sql$/.test(file)) throw new Error('unexpected_migration');
+    chunks.push(`\\echo RIVA_AI_MIGRATION_${file}\n`,await readFile(join(directory,file),'utf8'),'\n');
+  }
+  const result=spawnSync('docker',['exec','-i',database[0],'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{
+    input:chunks.join(''),encoding:'utf8',env:safeEnv(),windowsHide:true,timeout:600000,maxBuffer:32*1024*1024});
+  if(result.error||result.status!==0) {
+    const error=new Error('isolated_migration_failed');
+    const markers=[...(result.stdout??'').matchAll(/RIVA_AI_MIGRATION_(\d+_[a-zA-Z0-9_]+\.sql)/g)];
+    const state=(result.stderr??'').match(/ERROR:\s+([A-Z0-9]{5}):/)?.[1];
+    error.diagnostic={operation:'psql_migrations',...(markers.length?{last_migration:markers.at(-1)[1]}:{}),
+      ...(state?{sqlstate:state}:{})};
+    throw error;
+  }
+}
 function isolatedCliEnv(dir,endpoint) {
   return {...safeEnv(),HOME:join(dir,'home'),USERPROFILE:join(dir,'home'),
     APPDATA:join(dir,'home'),LOCALAPPDATA:join(dir,'home'),DOCKER_CONFIG:join(dir,'home','docker'),
@@ -328,9 +351,10 @@ export async function validateIsolated({run=false,luna=false,browser=false,outpu
       diagnosticPhase='migration_copy';
       await mkdir(join(dir,'supabase'),{recursive:true});
       await mkdir(join(dir,'home'),{recursive:true});
-      await copyIsolatedMigrations(join(root,'supabase/migrations'),join(dir,'supabase/migrations'));
+      await mkdir(join(dir,'supabase/migrations'),{recursive:true});
+      await copyIsolatedMigrations(join(root,'supabase/migrations'),join(dir,'isolated-migrations'));
       await writeFile(join(dir,'supabase/config.toml'),config(id,p),{mode:0o600});
-      await writeFile(join(dir,'supabase/migrations/20990101000000_riva_ai_isolated_guard.sql'),
+      await writeFile(join(dir,'isolated-migrations/20990101000000_riva_ai_isolated_guard.sql'),
         `CREATE TABLE public.riva_ai_isolated_guard(nonce text PRIMARY KEY);
 ALTER TABLE public.riva_ai_isolated_guard ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.riva_ai_isolated_guard FROM PUBLIC,anon,authenticated;
@@ -350,6 +374,8 @@ INSERT INTO public.riva_ai_isolated_guard VALUES ('${nonce}');\n`,{mode:0o600});
       diagnosticPhase='supabase_start';
       supabase(['--workdir',dir,'start','--network-id',network,'--yes'],cliEnv,20*60_000);
       restrictContainers(network,nonce,guardImage);
+      diagnosticPhase='migration_apply';
+      await applyIsolatedMigrations(network,nonce,id,join(dir,'isolated-migrations'));
       diagnosticPhase='local_scenarios';
       const lunaHome=luna?await prepareLunaHome(dir):null;
       const local=await runLocal(dir,p[0],nonce,{luna,browser,cliEnv,lunaHome});

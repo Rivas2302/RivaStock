@@ -33,6 +33,7 @@ export function isolatedMigration(name, sql) {
     sql = sql.slice(0, start) + '-- Isolated validation: external purge scheduling and Vault setup disabled.\n' + sql.slice(end);
   }
   const statements = sql.replace(/^\s*--.*$/gm, '');
+  if(/^\s*\\/m.test(statements)) throw new Error('psql_command_blocked');
   if (/\b(?:net\s*\.\s*http\w*|http(?:_(?:request|header|set_curlopt|post|get|put|delete|patch|head))?|dblink\w*|postgres_fdw)\s*\(/i.test(statements)
     || /\b(?:create\s+(?:server|extension\s+(?:if\s+not\s+exists\s+)?http\b)|copy\s+[\s\S]*?\bprogram\b)/i.test(statements)
     || /\bvault\s*\.\s*create_secret\s*\(/i.test(statements)

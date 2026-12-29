@@ -295,3 +295,5 @@ Se fijó Supabase CLI 2.114.0 como dependencia de desarrollo de npm. El ejecutor
 El ejecutor crea una red Docker interna propia y verifica sus contenedores y puertos antes de crear datos ficticios. Los clientes y el navegador bloquean destinos externos y redirecciones. No se configura ningún canal de envío. Se añadió una ejecución de SQL aislado en CI y un procedimiento Windows en `scripts/windows/validate-ai-integral.ps1`.
 
 Las ocho pruebas locales de aislamiento, el typecheck y el control de secretos aprobaron. El preflight local no pudo iniciar Supabase por falta de Docker. Los 100 escenarios siguen pendientes de aceptación integral. La ejecución real de Windows, Luna y los recorridos funcionales restantes requiere el entorno descrito en [VALIDACION_INTEGRAL_AISLADA.md](VALIDACION_INTEGRAL_AISLADA.md).
+
+La CI detectó incompatibilidades al inicializar el historial desde cero. Se ajustó el valor predeterminado de la copia de la migración 0006 y se preparó la aplicación del SQL con psql dentro del contenedor aislado, después de bloquear su salida. El SQL versionado se conserva intacto. La aceptación integral continúa pendiente.
