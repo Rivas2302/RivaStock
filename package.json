@@ -50,7 +50,7 @@
     "@zxing/browser": "^0.2.0",
     "@zxing/library": "^0.22.0",
     "clsx": "^2.1.1",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.2",
     "fflate": "0.8.3",
     "jsbarcode": "^3.12.3",
     "jspdf": "^4.2.1",
@@ -90,5 +90,8 @@
     "typescript": "~5.8.2",
     "vite": "^6.2.0",
     "vitest": "^4.1.11"
+  },
+  "overrides": {
+    "parse5": "8.1.1"
   }
 }
