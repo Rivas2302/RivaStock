@@ -93,6 +93,7 @@ export async function runOmnichannelLoop(options: {
       const task = await call<Task>(mediaReady ? 'claim_v2' : 'claim');
       if (!task) { await wait(1500 + Math.floor(Math.random() * 500)); continue; }
       const timing = new TurnTiming();
+      const timingDetails: { turn_id: string; model?: string; effort?: string; context_bytes?: number } = { turn_id: task.id };
       try {
         let question=clean(task.question);
         if (mediaReady && task.media?.length) {
@@ -108,6 +109,8 @@ export async function runOmnichannelLoop(options: {
         const memory = await timing.measure('memory', () => call<ConversationMemoryState>('memory_v2_read', { id: task.id })).catch(() => null);
         const selectedModel = agentTextModel(task.model);
         const codexId = codexModelId(selectedModel);
+        timingDetails.model = selectedModel;
+        if (codexId) timingDetails.effort = 'xhigh';
         const retrievalQuestion = contextualQuestion(question, history);
         const embeddingWork = embed(retrievalQuestion);
         const embedding = await timing.measure('embedding', () => codexId ? boundedEmbedding(embeddingWork) : embeddingWork);
@@ -116,11 +119,19 @@ export async function runOmnichannelLoop(options: {
         if (!context || options.isStopping()) continue;
         const sources = context.sources.map(s => ({ title: clean(s.title), section_path: clean(s.section_path), content: clean(s.content) }));
         const products = context.products.map(p => ({ ...p, name: clean(p.name), category: clean(p.category), description: clean(p.description) }));
+        timingDetails.context_bytes = Buffer.byteLength(JSON.stringify({ sources, products, history,
+          rules: context.rules, skills: context.skills, task_state: context.task_state, memory: memory?.summary }), 'utf8');
         const answer = await timing.measure('generation', () => answerTurn({
           question, retrievalQuestion, sources, products, history, model:selectedModel,
           memorySummary:memory?.summary, rules:context.rules, skills:context.skills, taskState:context.task_state, preferences:context.preferences,
           catalogPriceIdentity:context.catalog_price_identity === true,
-          generateCodex:options.generateCodex, runInference:infer,
+          generateCodex:options.generateCodex, runInference:work => {
+            const queuedAt = performance.now();
+            return infer(() => {
+              timing.record('inference_queue', performance.now() - queuedAt);
+              return timing.measure('provider', work);
+            });
+          },
         }));
         if (answer) {
           const completed = await timing.measure('complete', () => call<{ ok: boolean }>('complete', { id: task.id, answer }));
@@ -133,7 +144,7 @@ export async function runOmnichannelLoop(options: {
         options.log('Bandeja IA: falló la generación de la sugerencia.');
         await call('fail', { id: task.id }).catch(() => undefined);
       } finally {
-        options.log('Bandeja IA tiempos: ' + JSON.stringify(timing.report()));
+        options.log('Bandeja IA tiempos: ' + JSON.stringify({ ...timingDetails, ...timing.report() }));
       }
     } catch {
       options.log('Bandeja IA temporalmente no disponible.');

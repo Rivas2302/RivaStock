@@ -229,3 +229,11 @@ Las 34 pruebas dirigidas de precios pasaron en el Bridge 2.4.18. La suite local 
 Los jobs de navegador del [workflow 30](https://github.com/Rivas2302/RivaStock/actions/runs/52508863318), commit `ebd7d4f`, aprobaron 34 pruebas cada uno en Windows y Linux. Usaron Chromium, emulación de dispositivos y API interceptada con datos sintéticos. No verifican un iPhone físico ni servicios externos.
 
 La prueba `src/lib/omnichannel/conversationMemory.migration.test.mjs` ejecutó la migración de protección de preguntas heredadas en PostgreSQL WASM. Comprueba que una respuesta antigua deja de aparecer en el buscador unificado y sigue disponible en el modo anterior. Pasó localmente. Falta repetir CI con esta migración.
+
+## 2026-12-29 · Medición de cola y bloqueo de Luna
+
+Los seis jobs del [workflow 30](https://github.com/Rivas2302/RivaStock/actions/runs/52508863318) finalizaron con éxito en `ebd7d4f`. El workflow 31 valida la protección de preguntas heredadas.
+
+El Bridge 2.4.19 pasó typecheck y 36 pruebas dirigidas de precios y tiempos. La prueba de flujo comprueba que los registros incluyen cola, proveedor, modelo y tamaño, sin texto del catálogo. Los archivos `benchmark-cola-local-20261229.json` y `benchmark-contexto-local-20261229.json` contienen mediciones sintéticas locales. La carga de 25 conversaciones usa un proveedor simulado de 8 ms y no mide red, Supabase ni Luna.
+
+Un nuevo intento directo con `gpt-6-luna` y esfuerzo `xhigh`, usando un directorio temporal, falló antes de la inferencia. El aislamiento del entorno impidió crear un socket NETLINK_ROUTE. No se recibió respuesta ni se calculó una tasa semántica. No se deshabilitó el aislamiento.

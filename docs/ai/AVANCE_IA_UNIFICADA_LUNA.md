@@ -111,3 +111,9 @@ El Bridge 2.4.18 solicita referencias de producto en líneas independientes. El 
 ## 2026-12-29 · Preguntas frecuentes antiguas
 
 El workflow 30 aprobó los recorridos de navegador en Windows y Linux. Se detectó además que la búsqueda unificada podía recibir una respuesta de preguntas frecuentes heredada sin revisión. La migración `20261228230000_ai_unified_catalog_legacy_faq_guard.sql` evita ese uso y deja la consulta a los selectores de enseñanzas y documentos autorizados. El modo anterior conserva sus preguntas frecuentes.
+
+## 2026-12-29 · Tiempos de inferencia
+
+El Bridge 2.4.19 registra el identificador del turno, modelo, esfuerzo, tamaño del contexto y tiempos separados de cola y proveedor. Los registros no incluyen el texto del turno ni del catálogo. Se conservaron mediciones locales de cola y selección de contexto.
+
+La ejecución directa de Luna en este entorno tampoco produjo respuesta. Con un directorio temporal escribible, el proceso informó que el aislamiento del sistema impide crear el socket NETLINK_ROUTE necesario para inicializar la sesión. Se mantuvo el aislamiento. Quedan pendientes la evaluación semántica real, Supabase aislado y la aceptación integral.

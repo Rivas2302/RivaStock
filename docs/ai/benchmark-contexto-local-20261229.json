@@ -1,0 +1,45 @@
+{
+  "scope": "Selección local sintética, sin modelo ni red",
+  "results": [
+    {
+      "concurrency": 1,
+      "samples": 20,
+      "wall_ms": 0.71,
+      "median_ms": 0.015,
+      "p95_ms": 0.04,
+      "cpu_ms": 1.127,
+      "rss_mib": 64,
+      "errors": 0
+    },
+    {
+      "concurrency": 5,
+      "samples": 100,
+      "wall_ms": 1.26,
+      "median_ms": 0.01,
+      "p95_ms": 0.023,
+      "cpu_ms": 1.674,
+      "rss_mib": 64,
+      "errors": 0
+    },
+    {
+      "concurrency": 10,
+      "samples": 200,
+      "wall_ms": 2.62,
+      "median_ms": 0.01,
+      "p95_ms": 0.018,
+      "cpu_ms": 4.872,
+      "rss_mib": 67,
+      "errors": 0
+    },
+    {
+      "concurrency": 25,
+      "samples": 500,
+      "wall_ms": 5.83,
+      "median_ms": 0.009,
+      "p95_ms": 0.012,
+      "cpu_ms": 8.466,
+      "rss_mib": 70,
+      "errors": 0
+    }
+  ]
+}
