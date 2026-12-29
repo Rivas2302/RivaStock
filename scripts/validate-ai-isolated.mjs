@@ -14,6 +14,7 @@ import { auditIsolatedMigrations, copyIsolatedMigrations } from './ai-isolated-s
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const cliEntry=join(root,'node_modules','supabase','dist','supabase.js');
 const cliVersion='2.114.0';
+let diagnosticPhase='initialization';
 const safeEnv=()=>Object.fromEntries(['PATH','Path','SystemRoot','ComSpec','PATHEXT','HOME','USERPROFILE','TEMP','TMP',
   'LOCALAPPDATA','APPDATA'].flatMap(k=>process.env[k]?[[k,process.env[k]]]:[]));
 export function localOrigin(value) {
@@ -232,8 +233,11 @@ async function runLocal(workdir,port,nonce,{luna,browser,cliEnv,lunaHome}) {
   return {checks,workerLuna,browserFlow};
 }
 export async function validateIsolated({run=false,luna=false,browser=false,outputDirectory}={}) {
+  diagnosticPhase='matrix';
   const matrix=parseMatrix(await readFile(join(root,'docs/ai/MATRIZ_ACEPTACION_IA_UNIFICADA_LUNA.md'),'utf8'));
+  diagnosticPhase='migration_audit';
   const migrationCount=await auditIsolatedMigrations(join(root,'supabase/migrations'));
+  diagnosticPhase='preflight';
   const tree=sourceTree(), readiness=preflight();
   const results=new Map();
   let environment={status:readiness.ready?'not_started':'blocked',ready:readiness.ready,
@@ -308,6 +312,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   }
   try {
     const out=await validateIsolated({run:args.includes('--run'),luna:args.includes('--luna'),browser:args.includes('--browser')});
+    diagnosticPhase='report';
     const dir=join(homedir(),'.rivastock-ai-bridge','validation','integral');
     if(!outsideRepo(dir)) throw new Error('output_must_be_outside_repository');
     await mkdir(dir,{recursive:true,mode:0o700});
@@ -325,6 +330,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
     if(args.includes('--luna')&&out.provider.status!=='attention_24_passed') process.exitCode=1;
   } catch(error) {
     process.stderr.write('Validación bloqueada: '+(/^[a-z_]+(?::[a-z]+)?$/.test(error.message)?error.message:'validation_failed')+'\n');
+    const code=['ENOENT','EACCES','EPERM','ENOSPC','EINVAL'].includes(error.code)?error.code:'other';
+    process.stderr.write('Diagnostic: '+diagnosticPhase+':'+code+'\n');
     process.exitCode=2;
   }
 }

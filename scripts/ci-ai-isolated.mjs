@@ -36,8 +36,9 @@ try {
   // Never print raw subprocess output, connection strings or credentials.
   const safeCodes=new Set(['runner_exit','runner_no_report','invalid_report_path','invalid_report','isolated_checks_failed']);
   const runnerReason=result.stderr?.match(/Validación bloqueada: ([a-z_]+(?::[a-z]+)?)/)?.[1];
+  const diagnostic=result.stderr?.match(/Diagnostic: ([a-z_]+:(?:ENOENT|EACCES|EPERM|ENOSPC|EINVAL|other))/)?.[1];
   process.stderr.write(JSON.stringify({stage:safeCodes.has(error.message)?error.message:'report_read_failed',
-    exit:result.status,spawn_error:result.error?.code??null,runner_reason:runnerReason??null})+'\n');
+    exit:result.status,spawn_error:result.error?.code??null,runner_reason:runnerReason??null,diagnostic:diagnostic??null})+'\n');
   process.stderr.write('Isolated SQL CI blocked or failed. No integral acceptance was granted.\n');
   process.exitCode=1;
 }
