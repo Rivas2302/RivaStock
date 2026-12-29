@@ -15,6 +15,7 @@ test('suite classification and TAP counts do not invent results', () => {
   assert.equal(suiteKind('src/lib/example.test.mjs'), 'vitest');
   assert.equal(suiteKind('scripts/test-ai-example.mjs'), 'node');
   assert.equal(suiteKind('tools/rivastock-ai-bridge/test/example.test.ts'), 'node-ts');
+  assert.equal(suiteKind('tools/rivastock-ai-bridge/test/semantic-worker.test.mjs'), 'node-ts');
   assert.equal(suiteKind('e2e/ai-example.spec.ts'), 'not_run');
   assert.equal(suiteKind('tools/rivastock-ai-bridge/test/benchmark-queue.ts'), 'benchmark');
   assert.equal(parseTapCounts('no report'), null);

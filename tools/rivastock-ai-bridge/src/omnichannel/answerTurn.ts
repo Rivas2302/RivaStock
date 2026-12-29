@@ -58,7 +58,73 @@ function catalogDisplayName(product: CatalogBotProduct): string {
     ? name : `${name} · ${product.variant.attribute.trim()}: ${product.variant.value.trim()}`;
 }
 
-function resolveCatalogPriceReferences(output: string, products: CatalogBotProduct[], showAvailability = false): string | null {
+const smallCardinals = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve',
+  'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciseis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte'];
+const quantityWord = '(?:\\d+|cero|uno|una|un|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|veinti\\w+|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|doscientos|trescientos|cuatrocientos|quinientos|seiscientos|setecientos|ochocientos|novecientos|mil)';
+const availabilityCount = new RegExp('\\b' + quantityWord + ' (?:unidad(?:es)? )?disponibles?\\b|\\b(?:hay|tenemos|tengo|contamos con|disponemos de) (?:solo |solamente )?' + quantityWord + ' (?:del|de estos|en stock)\\b');
+const trailingCount = new RegExp('\\b(?:hay|tenemos|tengo|tiene|quedan?|es|son) (?:solo |solamente )?' + quantityWord + '$');
+const unitQuantity = new RegExp('\\b' + quantityWord + ' unidad(?:es)?\\b');
+const stockCount = new RegExp('\\b(?:stock|existencias|cantidad) (?:es |son |de |actual es )(?!(?:un|una)\\b)' + quantityWord + '\\b');
+
+function unitCount(value: string): number | null {
+  const count = /^[1-9]\d{0,5}$/.test(value) ? Number(value) : smallCardinals.indexOf(value);
+  return count > 0 ? count : null;
+}
+
+// Only authorize a standalone wholesale minimum from an applicable, current rule.
+// Neither conversation history nor a model-generated quantity can supply this value.
+function approvedWholesaleMinimum(text: string, rules: string[], question: string): boolean {
+  const answer = normalizePriceEvidence(text).match(/^(?:el )?minimo mayorista(?: de (.+?) es| es)? (?:de )?(\w+) unidades$/);
+  if (!answer) return false;
+  const requested = unitCount(answer[2]);
+  if (requested === null) return false;
+  const context = ' ' + normalizePriceEvidence(question) + ' ';
+  if (!/\b(?:mayorista|mayoristas|por mayor)\b/.test(context)) return false;
+  if (answer[1] && !context.includes(' ' + answer[1] + ' ')) return false;
+  const limits = new Set<number>();
+  for (const rule of rules) {
+    const line = normalizePriceEvidence(rule);
+    if (!/\bmayorista\b/.test(line) || !/\bminimo\b/.test(line)) continue;
+    const match = line.match(/^(?:la venta mayorista(?: de (.+?))? requiere un minimo|(?:el )?minimo mayorista(?: de (.+?))? es) de (\w+) unidades$/);
+    if (!match) return false;
+    const scope = match[1] ?? match[2];
+    if (scope && !context.includes(' ' + scope + ' ')) continue;
+    if (scope && answer[1] && scope !== answer[1]) return false;
+    const count = unitCount(match[3]);
+    if (count === null) return false;
+    limits.add(count);
+  }
+  return limits.size === 1 && limits.has(requested);
+}
+
+function unsafeStockQuantity(text: string, products: CatalogBotProduct[], rules: string[], question: string): boolean {
+  const normalized = normalizePriceEvidence(text);
+  // Availability can disclose a count without using the word "stock".
+  if (availabilityCount.test(normalized)) return true;
+  if (/\b(?:stock|quedan?|disponib\w*|existencias)\b/.test(normalizePriceEvidence(question) + ' ' + normalized)
+    && trailingCount.test(normalized)) return true;
+  if (!/\b(?:stock|quedan?|unidades?|existencias?|cantidades?)\b/i.test(text)) return false;
+  if (/\bminimo mayorista\b/.test(normalized) && /\bunidades\b/.test(normalized)) {
+    return !approvedWholesaleMinimum(text, rules, question);
+  }
+  if (unitQuantity.test(normalized) || stockCount.test(normalized)) return true;
+
+  // Mask only whole model codes present in the public catalogue, never bare numbers.
+  const codes = new Set<string>();
+  for (const product of products) {
+    if (!isCatalogId(product.id)) continue;
+    for (const word of normalizePriceEvidence(product.name).split(' ')) {
+      if (/^[a-z]+\d+[a-z0-9]*$/.test(word)) codes.add(word);
+    }
+  }
+  const words = normalized.split(' ');
+  return words.some((word, index) =>
+    (/\d/.test(word) && !codes.has(word)) ||
+    (smallCardinals.includes(word) && (words[index + 1] === 'unidades' || words[index - 1] === 'quedan')));
+}
+
+function resolveCatalogPriceReferences(output: string, products: CatalogBotProduct[], showAvailability = false,
+  rules: string[] = [], question = ''): string | null {
   const trimmed = output.trim();
   const json = trimmed.startsWith('```')
     ? trimmed.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()
@@ -103,7 +169,7 @@ function resolveCatalogPriceReferences(output: string, products: CatalogBotProdu
       [{ ...product, name: label }], '', true)) return null;
   }
   if (/\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/i.test(withoutReferences)) return null;
-  if (/\b(?:stock|quedan?|unidades?|existencias?|cantidades?)\b/i.test(withoutReferences) && /\d/.test(withoutReferences)) return null;
+  if (unsafeStockQuantity(withoutReferences, products, rules, question)) return null;
   const remainingClaims = priceClaims(withoutReferences);
   if (!remainingClaims || remainingClaims.length > 0) return null;
   const rendered = message.replace(referencePattern, (_token, id: string) => {
@@ -346,6 +412,7 @@ export async function answerTurn(input: {
     answer = await run(() => generateCatalogBotAnswer({...input,model}));
   }
   if (!answer) return null;
-  if (identityBacked) return resolveCatalogPriceReferences(quick ? JSON.stringify({ message: answer }) : answer, input.products, Boolean(quick && !notice));
+  if (identityBacked) return resolveCatalogPriceReferences(quick ? JSON.stringify({ message: answer }) : answer, input.products,
+    Boolean(quick && !notice), input.rules, input.question);
   return hasSupportedPrices(answer,input.products,input.retrievalQuestion,identityBacked) ? answer : null;
 }

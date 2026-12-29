@@ -1,0 +1,12 @@
+{
+  "source_revision": "ea58db76c774881f0c09b6a4715203d52c3cd7c4",
+  "platform": "linux",
+  "status": "blocked",
+  "reason": "bridge_home_missing",
+  "planned": 24,
+  "model_evaluated": 0,
+  "provider_latency_ms": null,
+  "token_usage": null,
+  "dns": { "api.openai.com": "EAI_AGAIN", "chatgpt.com": "EAI_AGAIN" },
+  "integral_acceptance": false
+}

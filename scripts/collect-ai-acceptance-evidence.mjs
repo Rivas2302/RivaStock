@@ -23,7 +23,7 @@ export function parseMatrix(markdown) {
 
 export function suiteKind(path) {
   if (path === 'tools/rivastock-ai-bridge/test/benchmark-queue.ts') return 'benchmark';
-  if (/^tools\/rivastock-ai-bridge\/test\/.+\.test\.ts$/.test(path)) return 'node-ts';
+  if (/^tools\/rivastock-ai-bridge\/test\/.+\.test\.(?:ts|mjs)$/.test(path)) return 'node-ts';
   if (/^scripts\/.+\.mjs$/.test(path)) return 'node';
   if (/^src\/.+\.test\.(?:tsx?|mjs)$/.test(path)) return 'vitest';
   return 'not_run';

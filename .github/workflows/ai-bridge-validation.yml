@@ -115,6 +115,20 @@ jobs:
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: tools/rivastock-ai-bridge
         run: npm test
+      - name: Verify Windows Luna validation preflight without a session
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.install.outcome == 'success' }}
+        shell: pwsh
+        env:
+          AI_BRIDGE_CODEX_HOME: ${{ runner.temp }}/rivastock-no-session
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'rivastock-validation-test'
+          & .\tools\rivastock-ai-bridge\windows\validate-luna.ps1 -OutputDirectory $output
+          if ($LASTEXITCODE -ne 2) { throw 'Expected blocked preflight exit code 2' }
+          $summaries = @(Get-ChildItem -Path $output -Recurse -Filter 'summary.json')
+          if ($summaries.Count -ne 1) { throw 'Expected one validation summary' }
+          $summary = Get-Content -Raw $summaries[0].FullName | ConvertFrom-Json
+          if ($summary.status -ne 'blocked' -or $summary.model_evaluated -ne 0) { throw 'Invalid preflight result' }
+          exit 0
       - if: ${{ !cancelled() && runner.os == 'Windows' && steps.install.outcome == 'success' }}
         run: node --test scripts/test-ai-bridge-legacy-updater.mjs
 

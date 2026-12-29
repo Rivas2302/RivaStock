@@ -1,7 +1,7 @@
 {
   "name": "rivastock-ai-bridge",
   "private": true,
-  "version": "2.4.25",
+  "version": "2.4.26",
   "type": "module",
   "files": [
     ".env.example",
@@ -20,7 +20,7 @@
     "postinstall": "node windows/patch-codex-sdk.mjs",
     "eval:memory": "tsx test/memory-eval/eval.ts",
     "eval:semantic": "node --import tsx test/semantic-eval/run.ts",
-    "test:generator-regressions": "node --import tsx --test test/price-claims.test.ts test/price-flow.test.ts test/policy-conflict.test.ts test/compaction.test.ts test/context-budget.test.ts test/skills-context.test.ts test/tool-budget.test.ts test/teaching-simulation.test.ts test/omni-training.test.ts test/unified-contracts.test.ts test/semantic-eval.test.ts",
+    "test:generator-regressions": "node --import tsx --test test/price-claims.test.ts test/price-flow.test.ts test/policy-conflict.test.ts test/compaction.test.ts test/context-budget.test.ts test/skills-context.test.ts test/tool-budget.test.ts test/teaching-simulation.test.ts test/omni-training.test.ts test/unified-contracts.test.ts test/semantic-eval.test.ts test/semantic-output.test.ts test/stock-disclosure.test.ts test/semantic-worker.test.mjs test/semantic-validation.test.mjs",
     "eval:chat-history": "tsx test/memory-eval/chat-history-eval.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts test/*.test.mjs"

@@ -1,13 +1,13 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CodexLocalProvider } from '../../src/providers.ts';
-import { configureModelCache, embedQuery, embedTexts, PASSAGE_PREFIX } from '../../src/knowledge/embed.ts';
+import { configureModelCache, embedQuery, embedTexts, PASSAGE_PREFIX, prepareModelCache } from '../../src/knowledge/embed.ts';
+import { DEFAULT_CODEX_SECURITY, type AIProviderOptions } from '../../src/types.ts';
 import { containsSensitiveMemoryData, normalizeMemoryText } from '../../src/memory/filters.ts';
 import { extractMemoryOperations, type MemoryOperation } from '../../src/memory/extract.ts';
-import type { AIProviderOptions } from '../../src/types.ts';
 import type { MemoryItem } from '../../src/memory/retrieve.ts';
 
 type ExpectedAction = 'add' | 'update' | 'archive' | 'none' | 'blocked';
@@ -64,7 +64,8 @@ if (effort !== 'low' && effort !== 'medium') {
 }
 const model = argument('--model', MODEL);
 if (model !== MODEL) throw new Error(`La evaluación C5.5 requiere ${MODEL}.`);
-const providerOptions: AIProviderOptions = { model_id: MODEL, reasoning_effort: effort };
+const providerOptions: AIProviderOptions = { model_id: MODEL, reasoning_effort: effort,
+  safe_text_only: true, codex_security: DEFAULT_CODEX_SECURITY };
 const dataset = JSON.parse(await readFile(join(EVALUATION_DIR, 'cases.json'), 'utf8')) as EvalDataset;
 if (dataset.cases.length < 30 || new Set(dataset.cases.map((item) => item.id)).size !== dataset.cases.length) {
   throw new Error('El conjunto C5.5 debe contener al menos 30 casos únicos.');
@@ -80,6 +81,13 @@ const codexHome = process.env.AI_BRIDGE_CODEX_HOME?.trim() || join(userHome, '.r
 const modelsDirectory = process.env.AI_BRIDGE_MODELS_DIR?.trim() || join(userHome, '.rivastock-ai-bridge', 'models');
 if (!existsSync(codexHome)) throw new Error('No existe CODEX_HOME local para ejecutar la evaluación real con Codex.');
 configureModelCache(modelsDirectory);
+if (process.argv.includes('--offline-models')) {
+  await prepareModelCache();
+  const { env } = await import('@huggingface/transformers');
+  env.allowRemoteModels = false;
+  // Verify the local embedding model before starting any provider calls.
+  await embedQuery('verificación local de memoria');
+}
 const provider = new CodexLocalProvider(process.env.CODEX_CLI_PATH?.trim() || '', codexHome, join(tmpdir(), 'rivastock-memory-eval'));
 const startedAt = new Date().toISOString();
 const memories = new Map<string, StoredMemory>();
@@ -312,7 +320,8 @@ const output = {
   caseResults,
 };
 const runStamp = finishedAt.replace(/[-:.]/g, '').replace('T', 'T').replace('Z', 'Z');
-const outputPath = join(EVALUATION_DIR, 'results', `${runStamp}-${effort}.json`);
+const outputDir = argument('--output-directory', join(EVALUATION_DIR, 'results'));
+const outputPath = join(resolve(outputDir), `${runStamp}-${effort}.json`);
 await mkdir(dirname(outputPath), { recursive: true });
 await writeFile(outputPath, `${JSON.stringify(output, null, 2)}\n`, 'utf8');
 console.log(JSON.stringify({ metrics, passed, outputPath }, null, 2));

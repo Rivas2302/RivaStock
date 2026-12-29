@@ -19,3 +19,25 @@ Se puede elegir `--case ID`, limitar la muestra con `--limit` y repetirla con `-
 Los casos no cubren instalación, permisos de base de datos, ejecución de herramientas, medios ni envíos. Para esos recorridos sigue siendo necesaria la matriz integral del plan.
 
 El informe separa respuestas del modelo y respuestas de controles deterministas. Estas últimas no suman al porcentaje del modelo. Si ningún caso llegó al proveedor, la ejecución no acredita calidad del modelo y termina con error.
+
+## Validación reproducible en Windows
+
+En una copia aislada de la rama de trabajo, con Node 24, las dependencias instaladas y la sesión autorizada del Bridge disponible, ejecutá desde la raíz del repositorio
+
+```powershell
+& .\tools\rivastock-ai-bridge\windows\validate-luna.ps1
+```
+
+También podés elegir una carpeta privada fuera del repositorio con `-OutputDirectory`. El script usa la sesión existente. No inicia el trabajador de bandeja, no envía mensajes y no modifica Supabase. Primero ejecuta `price-rosa` y, si el proveedor responde, ejecuta los 24 casos con Luna en esfuerzo muy alto. Un error de calidad del primer caso no impide medir los restantes. Si falta la sesión o falla el proveedor inicial, guarda el bloqueo y termina con código 2.
+
+Cada ejecución crea una carpeta nueva con `preflight.json`, `semantic-24.json` cuando se pudo iniciar la batería y `summary.json`. Por defecto se guarda bajo `%USERPROFILE%\.rivastock-ai-bridge\validation`. El informe conserva respuestas sintéticas para revisar naturalidad, pertinencia y continuidad. Revisá especialmente `photo-context`, `delivery-context`, `more-options` y `ordinal-blue`. La rúbrica automática mide hechos y decisiones, no certifica naturalidad ni aprendizaje persistente.
+
+Se registran tiempos por caso, tiempos de proveedor, p50 y p95 con tamaño de muestra, y tokens informados por el SDK cuando están disponibles. Los tokens de caché y razonamiento se informan por separado. Si el SDK no los entrega, quedan ausentes. El código de salida 0 exige completar los 24 casos, al menos 95 % de aciertos del modelo y ningún fallo crítico. Un resultado positivo requiere revisión humana de los textos y no completa los 100 escenarios integrales.
+
+Para incluir la evaluación real de extracción y recuperación de memoria, ejecutá
+
+```powershell
+& .\tools\rivastock-ai-bridge\windows\validate-luna.ps1 -IncludeMemory
+```
+
+Esta opción realiza llamadas adicionales a Luna y exige la caché local de embeddings. La comprueba sin permitir descargas antes de comenzar las llamadas de memoria. Guarda el informe bajo `memory` en la carpeta de validación. La evaluación usa un almacén temporal en memoria. La persistencia, los permisos y el aprendizaje con acciones requieren además un entorno aislado compatible con Supabase.

@@ -207,3 +207,11 @@ Z2 incluye también la revocación y recuperación del permiso de Ventas en `scr
 `npm run test:ai-acceptance-evidence -- --output <archivo>` ejecuta las suites referenciadas en la matriz y registra sus resultados, huellas y relación con los 100 escenarios. Se puede limitar la ejecución con `--only T1,T2`. El informe `aceptacion-evidencia-componentes-20261229.json` identifica el árbol base `26ba6b013a059c0cd7e71f34923cfaece591c105`.
 
 En esa ejecución aprobaron 37 suites con 242 pruebas, se midió la cola sintética y quedaron cinco rutas de navegador o configuración para la CI específica. La relación entre una suite y un escenario aporta evidencia parcial. La aceptación integral de los 100 escenarios sigue pendiente.
+
+## 2026-12-29 · Regresiones de disponibilidad y mínimos
+
+- C8 · `tools/rivastock-ai-bridge/test/semantic-output.test.ts` aporta 44 controles de salida con respuestas escritas para la prueba. Cubre parcialmente catálogo, contexto y políticas en 28–42 y 43–52.
+- C9 · `tools/rivastock-ai-bridge/test/stock-disclosure.test.ts` comprueba que cantidades internas no se publiquen en frases de disponibilidad, incluso sin la palabra stock.
+- Q5 · `tools/rivastock-ai-bridge/test/semantic-worker.test.mjs` verifica seis recorridos del trabajador con transporte e inferencia sustituidos. Aporta evidencia parcial para disponibilidad y mínimos mayoristas.
+
+La validación del proveedor real quedó bloqueada antes de generar una respuesta. Los 100 escenarios conservan su estado integral pendiente.

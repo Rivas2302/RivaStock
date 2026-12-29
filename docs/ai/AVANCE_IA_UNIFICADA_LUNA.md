@@ -213,3 +213,9 @@ Se ejecutó el recopilador de referencias de los 100 escenarios. Aprobaron 37 su
 ## 2026-12-29 · Suite general reproducible
 
 Se corrigió la dependencia de variables locales de Supabase al iniciar Vitest. La suite completa sin variables externas aprobó 1.608 pruebas Vitest y 24 pruebas Node. Una prueba adicional verifica la configuración sintética. Los seis trabajos del workflow 48 aprobaron. La aceptación integral sigue pendiente de Luna, Supabase aislado y los canales reales.
+
+## 2026-12-29 · Integración del parche de Astra
+
+Se leyó íntegramente `VALIDACION_LUNA_ea58db7.md` y se aplicó su parche sobre la punta `ea58db7`. Los archivos originales coincidieron con sus SHA-256. Se integraron las 44 pruebas y se verificaron los seis recorridos del trabajador con transporte e inferencia de prueba.
+
+La revisión adicional encontró frases como «Hay cinco disponibles del S20» que exponían cantidades sin mencionar stock. Se añadieron controles y regresiones para esas variantes. Bridge 2.4.26. La prueba real se bloqueó por ausencia del directorio autorizado del Bridge y resolución DNS fallida del proveedor. El procedimiento Windows está en `tools/rivastock-ai-bridge/windows/validate-luna.ps1`.

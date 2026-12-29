@@ -325,3 +325,13 @@ La suite general sin variables locales fallaba al crear el cliente de Supabase. 
 El [workflow 48](https://github.com/Rivas2302/RivaStock/actions/runs/52521101565) aprobó los seis trabajos de Windows y Linux para la revisión de contadores del proveedor. Los recorridos de navegador usan servicios interceptados.
 
 La CI incluye una ejecución acotada del recopilador con referencias de Bridge, interfaz, memoria, cola y PostgreSQL. La ejecución local de esa selección aprobó. La batería completa del recopilador se ejecuta por separado.
+
+## 2026-12-29 · Parche de Astra y validación de Luna
+
+El parche recibido aplicó sin conflictos sobre `ea58db7`. Antes de los ajustes adicionales, `answerTurn.ts` y `semantic-output.test.ts` coincidieron con los SHA-256 del informe de Astra. Las 44 pruebas originales y los seis casos de `worker-probe` aprobaron. Se incorporaron los recorridos como pruebas permanentes y se añadieron regresiones para cantidades expresadas sin la palabra stock.
+
+El typecheck del Bridge y 204 regresiones dirigidas aprobaron. La suite local admitida aprobó 442 pruebas y omitió una. Se excluyeron `mcp.test.ts` y `mcp-codex.integration.test.ts` tras bloquearse la ejecución completa en este entorno. La CI en Windows y Linux verifica la suite completa por separado.
+
+El preflight real terminó con código 2, `bridge_home_missing`, cero respuestas del modelo y 24 casos planificados. No existe el directorio autorizado del Bridge en esta máquina Linux. La resolución DNS de `api.openai.com` y `chatgpt.com` devolvió `EAI_AGAIN`. No se midieron inteligencia, latencia real ni tokens reales. Ver `semantic-eval-luna-20261229-preflight.json`.
+
+Para ejecutar desde Windows, usar `tools/rivastock-ai-bridge/windows/validate-luna.ps1` en una copia aislada con la sesión del Bridge autorizada. La guía del evaluador explica los informes privados y la revisión humana. La opción `-IncludeMemory` ejecuta además la evaluación de memoria con embeddings locales, sin descargar modelos. Requiere la caché local preparada. La persistencia y los 100 escenarios integrales siguen pendientes del entorno aislado autorizado.
