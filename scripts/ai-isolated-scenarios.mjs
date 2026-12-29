@@ -1,0 +1,309 @@
+import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
+
+// Every check below uses authenticated RPCs against the disposable instance.
+// Worker completions are explicit synthetic fixtures, never model evidence.
+export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, worker }) {
+  const checks = new Map();
+  const rpc = async (client, name, args = {}) => {
+    const {data,error}=await client.rpc(name,args);
+    if(error) throw new Error('rpc_failed:' + name);
+    return data;
+  };
+  const rejects = async (client,name,args) => {
+    const {error}=await client.rpc(name,args);
+    assert.ok(error,'Expected authorization or validation failure');
+  };
+  const record = async (ids, scope, work) => {
+    for(const id of ids) {
+      if(checks.has(id)) throw new Error('duplicate_scenario');
+      checks.set(id,{number:id,scope,status:'running'});
+    }
+    try {
+      await work();
+      for(const id of ids) checks.set(id,{number:id,scope,status:'passed_isolated_flow'});
+    } catch(error) {
+      const reason=/^rpc_failed:[a-z_]+$/.test(error.message)?error.message
+        : error.code==='ERR_ASSERTION'?'assertion_failed':'fixture_or_rpc_failed';
+      for(const id of ids) checks.set(id,{number:id,scope,status:'failed',reason});
+    }
+  };
+  const training=(client,action,text=null,id=null)=>rpc(client,'omni_training_manage',
+    {p_action:action,p_text:text,p_id:id});
+  const workerTraining=(action,id=null,text=null)=>rpc(service,'omni_training_worker',
+    {p_action:action,p_owner:ownerA,p_worker:worker,p_id:id,p_text:text});
+  const find=(rows,id)=>rows.find(row=>row.id===id);
+  let approved;
+  await record([1,2,3,4,5], 'teaching_sql_with_synthetic_worker', async()=>{
+    const before=await training(a,'list');
+    const draft=await rpc(a,'ai_training_draft_manage',{p_text:'Borrador de prueba',p_revision:0});
+    assert.equal(draft.text,'Borrador de prueba');
+    assert.equal((await training(a,'list')).length,before.length);
+    const queued=await training(a,'submit','El mínimo mayorista de perfumes es de cinco unidades.');
+    const id=queued.find(x=>x.status==='queued')?.id;
+    assert.ok(id);
+    assert.equal((await workerTraining('claim'))?.id,id);
+    const original='El mínimo mayorista de perfumes es de 5 unidades.';
+    await workerTraining('complete',id,JSON.stringify({reply:'Propuesta para revisar.',proposal:original}));
+    const edited='El mínimo mayorista de perfumes es de cinco unidades.';
+    await rpc(a,'ai_training_proposal_edit',{p_id:id,p_expected:original,p_proposal:edited});
+    assert.equal(find(await training(a,'list'),id)?.status,'proposed');
+    const rejected=await training(a,'submit','Proponer una regla de prueba para retirar.');
+    const rejectId=rejected.find(x=>x.status==='queued')?.id;
+    assert.ok(rejectId);
+    await training(a,'reject',null,rejectId);
+    assert.equal(find(await training(a,'list'),rejectId)?.status,'rejected');
+    assert.equal(find(await training(a,'approve',null,id),id)?.status,'approved');
+    approved=id;
+  });
+  await record([10], 'draft_revision_conflict', async()=>{
+    const current=await rpc(a,'ai_training_draft_manage');
+    const args={p_text:'Edición concurrente',p_revision:current.revision};
+    await rpc(a,'ai_training_draft_manage',args);
+    await rejects(a,'ai_training_draft_manage',args);
+  });
+  await record([53], 'tenant_catalog_rls', async()=>{
+    for(const owner of [ownerA,ownerB]) {
+      const result=await service.from('products').insert({user_id:owner,name:'S20 aislado',sale_price:21900,stock:2});
+      assert.ok(!result.error);
+    }
+    const own=await a.from('products').select('user_id').eq('name','S20 aislado');
+    const foreign=await a.from('products').select('id').eq('user_id',ownerB);
+    assert.ok(!own.error&&!foreign.error);
+    assert.ok(own.data.length>0 && own.data.every(p=>p.user_id===ownerA));
+    assert.equal(foreign.data.length,0);
+  });
+  await record([54,61,64], 'tenant_and_customer_preference_sql', async()=>{
+    // Fixtures are created only by the guarded disposable service client.
+    const customerA=await service.from('customers').insert({user_id:ownerA,name:'Cliente aislado',name_lower:'cliente aislado'}).select('id').single();
+    const customerB=await service.from('customers').insert({user_id:ownerB,name:'Cliente aislado',name_lower:'cliente aislado'}).select('id').single();
+    assert.ok(!customerA.error&&!customerB.error);
+    const pref=(client,action,id=null,key=null,value=null)=>rpc(client,'ai_customer_preferences_manage',
+      {p_action:action,p_customer:id,p_key:key,p_value:value});
+    await pref(a,'enable');
+    await pref(b,'enable');
+    await rejects(a,'ai_customer_preferences_manage',{p_action:'set',p_key:'color',p_value:'azul'});
+    const saved=await pref(a,'set',customerA.data.id,'color','azul');
+    assert.equal(saved.preferences.find(p=>p.key==='color')?.value,'azul');
+    await rejects(b,'ai_customer_preferences_manage',{p_action:'set',p_customer:customerA.data.id,p_key:'color',p_value:'rojo'});
+    assert.equal((await pref(b,'list',customerB.data.id)).preferences.length,0);
+    const forgotten=await pref(a,'forget',customerA.data.id,'color');
+    assert.equal(forgotten.preferences[0]?.blocked,true);
+    assert.equal(forgotten.preferences[0]?.value,null);
+    await rejects(a,'ai_customer_preferences_manage',{p_action:'set',p_customer:customerB.data.id,p_key:'color',p_value:'rojo'});
+  });
+  await record([65,67,68,7], 'teaching_assignment_sql', async()=>{
+    assert.ok(approved);
+    const assign=(action,destination,expected=null)=>rpc(a,'ai_teaching_assignment_manage',
+      {p_action:action,p_version:approved,p_destination:destination,p_expected:expected});
+    await assign('grant','ventas');
+    await assign('grant','marketing');
+    for(const destination of ['atencion','ventas','marketing']){
+      const rules=await rpc(service,'ai_teaching_rules',{p_owner:ownerA,p_destination:destination});
+      assert.ok(rules.some(r=>r.includes('cinco unidades')));
+    }
+    await assign('revoke','ventas',approved);
+    assert.deepEqual(await rpc(service,'ai_teaching_rules',{p_owner:ownerA,p_destination:'ventas'}),[]);
+    assert.equal(find(await training(a,'archive',null,approved),approved)?.status,'superseded');
+    assert.deepEqual(await rpc(service,'ai_teaching_rules',{p_owner:ownerA,p_destination:'atencion'}),[]);
+  });
+  await record([62,63,75,76], 'agent_permissions_and_pause_sql', async()=>{
+    const profile=(client,action,id=null,data=null,revision=null)=>rpc(client,'ai_agent_profile_manage',
+      {p_action:action,p_id:id,p_data:data,p_revision:revision});
+    const config={name:'Agente aislado',goal:'Recomendar productos',destination:'ventas',
+      model:'gpt-6-luna',effort:'xhigh',tools:[]};
+    const created=await profile(a,'create',null,config);
+    let caller=created.profiles.find(p=>p.name===config.name);
+    assert.ok(caller);
+    const second=await profile(a,'create',null,{...config,name:'Destino aislado',destination:'stock'});
+    let target=second.profiles.find(p=>p.name==='Destino aislado');
+    assert.ok(target);
+    target=(await profile(a,'activate',target.id,null,target.revision)).profiles.find(p=>p.id===target.id);
+    assert.equal(target.status,'active');
+    await rejects(b,'ai_agent_profile_manage',{p_action:'pause',p_id:target.id,p_revision:target.revision});
+    await rpc(a,'ai_agent_delegation_manage',{p_profile:caller.id,p_revision:caller.revision,p_targets:[target.id]});
+    caller=(await profile(a,'list')).profiles.find(p=>p.id===caller.id);
+    await rpc(a,'ai_agent_delegation_manage',{p_profile:caller.id,p_revision:caller.revision,p_targets:[]});
+    caller=(await profile(a,'list')).profiles.find(p=>p.id===caller.id);
+    target=(await profile(a,'pause',target.id,null,target.revision)).profiles.find(p=>p.id===target.id);
+    assert.equal(target.status,'paused');
+    await rejects(a,'ai_agent_delegation_manage',{p_profile:caller.id,p_revision:caller.revision,p_targets:[target.id]});
+  });
+  let document;
+  await record([11,48,55,56,57], 'source_grants_with_synthetic_published_version', async()=>{
+    const insert=async(table,row)=>{
+      const {data,error}=await service.from(table).insert(row).select('id').single();
+      if(error) throw new Error('fixture_failed');
+      return data.id;
+    };
+    const id=await insert('knowledge_documents',{user_id:ownerA,kind:'editor',format:'editor',title:'Guía aislada'});
+    const body='Para garantías, solicitar el comprobante de compra.';
+    const version=await insert('knowledge_document_versions',{user_id:ownerA,document_id:id,version_number:1,
+      source:'editor',content_markdown:body,extraction_status:'done',content_hash:createHash('sha256').update(body).digest('hex')});
+    const published=await service.from('knowledge_documents').update({status:'published',current_version_id:version,
+      published_version_id:version}).eq('id',id);
+    assert.ok(!published.error);
+    // The publication trigger queues indexing. This fixture represents an already indexed version;
+    // it does not certify ingestion or embedding generation.
+    const indexed=await service.from('knowledge_documents').update({index_status:'ready',indexed_version_id:version}).eq('id',id);
+    assert.ok(!indexed.error);
+    document={id,version};
+    const grant=(client,action,destination)=>rpc(client,'ai_document_source_manage',
+      {p_action:action,p_document:id,p_version:version,p_destination:destination});
+    await rejects(b,'ai_document_source_manage',{p_action:'grant',p_document:id,p_version:version,p_destination:'atencion'});
+    assert.deepEqual(await grant(a,'list',null),[]);
+    assert.equal((await grant(a,'grant','atencion'))[0]?.version_id,version);
+    assert.equal((await grant(a,'revoke','atencion')).length,0);
+    await grant(a,'grant','atencion');
+  });
+  await record([51], 'skill_review_gate_and_selector_with_synthetic_binding', async()=>{
+    assert.ok(document);
+    const {id,version}=document;
+    const payload={operation:'save',document_id:id,version_id:version,destination:'atencion',
+      description:'Guía de garantías',conditions:['garantía']};
+    await rejects(a,'ai_skill_manage',{p_action:'save',p_document:id,p_version:version,p_destination:'atencion',
+      p_description:payload.description,p_conditions:payload.conditions});
+    const proposal=await rpc(a,'ai_change_manage',{p_action:'create',p_kind:'skill',p_payload:payload,
+      p_questions:['¿Cómo funciona la garantía?']});
+    assert.equal(proposal.status,'testing');
+    await rejects(a,'ai_change_manage',{p_action:'apply',p_id:proposal.id});
+    await rpc(a,'ai_change_manage',{p_action:'cancel',p_id:proposal.id});
+    // Test the actual selector with a fixture binding. Review completion requires a real model run.
+    const binding=await service.from('ai_skill_bindings').insert({owner_uid:ownerA,document_id:id,version_id:version,
+      destination:'atencion',description:payload.description,conditions:payload.conditions});
+    assert.ok(!binding.error);
+    const select=(owner,question)=>rpc(service,'ai_skill_select',{p_owner:owner,p_destination:'atencion',p_question:question});
+    assert.equal((await select(ownerA,'¿Cómo funciona la garantía?'))[0]?.version_id,version);
+    assert.deepEqual(await select(ownerA,'¿Cuánto cuesta el teclado?'),[]);
+    assert.deepEqual(await select(ownerB,'¿Cómo funciona la garantía?'),[]);
+    await rpc(a,'ai_document_source_manage',{p_action:'revoke',p_document:id,p_version:version,p_destination:'atencion'});
+    assert.deepEqual(await select(ownerA,'¿Cómo funciona la garantía?'),[]);
+  });
+  let memoryFixture;
+  await record([21,22,23,24,27], 'conversation_compaction_sql_with_synthetic_messages', async()=>{
+    const insert=async(table,row)=>{
+      const {data,error}=await service.from(table).insert(row).select('id').single();
+      if(error) throw new Error('fixture_failed');
+      return data.id;
+    };
+    const device=await insert('ai_bridge_devices',{user_id:ownerB,name:'Worker aislado'});
+    const profile='riva-memory-'+randomUUID();
+    const p=await service.from('omni_profiles').insert({owner_uid:ownerB,profile_id:profile});
+    assert.ok(!p.error);
+    const connection=await insert('omni_connections',{owner_uid:ownerB,profile_id:profile,
+      account_id:randomUUID(),channel:'whatsapp',status:'disconnected'});
+    const chat=await insert('omni_conversations',{owner_uid:ownerB,connection_id:connection,
+      external_id:randomUUID(),control:'suggest',version:1});
+    const settings=await service.from('omni_settings').upsert({owner_uid:ownerB,suggestions_enabled:true,auto_reply_enabled:false});
+    assert.ok(!settings.error);
+    const start=Date.now()-3600000;
+    const messages=Array.from({length:100},(_,i)=>({owner_uid:ownerB,conversation_id:chat,external_id:randomUUID(),
+      direction:i%2?'outgoing':'incoming',status:i%2?'sent':'received',body:'Mensaje de prueba '+i,
+      occurred_at:new Date(start+i*1000).toISOString(),updated_at:new Date(start+i*1000).toISOString()}));
+    const inserted=await service.from('omni_messages').insert(messages).select('id,external_id');
+    assert.ok(!inserted.error&&inserted.data.length===100);
+    const suggestion=await insert('omni_suggestions',{owner_uid:ownerB,conversation_id:chat,version:1});
+    const compact=(action,token=null,summary=null)=>rpc(service,'ai_conversation_compact',
+      {p_action:action,p_owner:ownerB,p_worker:device,p_suggestion:suggestion,p_token:token,p_summary:summary});
+    const snapshot=await compact('read');
+    assert.equal(snapshot.batch.length,32);
+    assert.ok(snapshot.token);
+    assert.equal((await compact('write',snapshot.token,'Resumen sintético')).stored,true);
+    assert.equal((await compact('read')).summary,'Resumen sintético');
+    assert.equal((await compact('write',snapshot.token,'Resumen obsoleto')).stored,false);
+    const first=inserted.data.find(x=>x.external_id===messages[0].external_id);
+    const edit=await service.from('omni_messages').update({body:'Mensaje editado'}).eq('id',first.id);
+    assert.ok(!edit.error);
+    assert.equal((await compact('read')).summary,'');
+    const rebuilt=await compact('read');
+    assert.equal((await compact('write',rebuilt.token,'Resumen reconstruido')).stored,true);
+    const late=await service.from('omni_messages').insert({owner_uid:ownerB,conversation_id:chat,external_id:randomUUID(),
+      direction:'incoming',status:'received',body:'Mensaje tardío',occurred_at:new Date(start-1000).toISOString(),
+      updated_at:new Date(start).toISOString()});
+    assert.ok(!late.error);
+    assert.equal((await compact('read')).summary,'');
+    const human=await service.from('omni_conversations').update({control:'human'}).eq('id',chat);
+    assert.ok(!human.error);
+    assert.equal(await compact('read'),null);
+    memoryFixture={device,connection};
+  });
+  await record([78,79,80,82,83,84], 'suggestion_queue_sql_with_synthetic_workers', async()=>{
+    assert.ok(memoryFixture);
+    const {device,connection}=memoryFixture;
+    const insert=async(table,row)=>{
+      const {data,error}=await service.from(table).insert(row).select('id').single();
+      if(error) throw new Error('fixture_failed');
+      return data.id;
+    };
+    const chat=await insert('omni_conversations',{owner_uid:ownerB,connection_id:connection,
+      external_id:randomUUID(),control:'suggest',version:1});
+    const now=new Date().toISOString();
+    await insert('omni_messages',{owner_uid:ownerB,conversation_id:chat,external_id:randomUUID(),
+      direction:'incoming',status:'received',body:'Hola',occurred_at:now,updated_at:now});
+    const suggestion=await insert('omni_suggestions',{owner_uid:ownerB,conversation_id:chat,version:1,available_at:now});
+    const queue=(action,id=null)=>rpc(service,'omni_suggestion_worker',
+      {p_action:action,p_owner:ownerB,p_worker:device,p_id:id,p_payload:{}});
+    assert.equal((await queue('claim')).id,suggestion);
+    assert.equal(await queue('claim'),null);
+    const expired=await service.from('omni_suggestions').update({lease_until:'2000-01-01T00:00:00Z'}).eq('id',suggestion);
+    assert.ok(!expired.error);
+    assert.equal((await queue('claim')).id,suggestion);
+    const changed=await service.from('omni_conversations').update({version:2}).eq('id',chat);
+    assert.ok(!changed.error);
+    assert.equal(await queue('complete',suggestion),null);
+    const human=await service.from('omni_conversations').update({control:'human'}).eq('id',chat);
+    assert.ok(!human.error);
+    const paused=await service.from('omni_settings').update({suggestions_enabled:false}).eq('owner_uid',ownerB);
+    assert.ok(!paused.error);
+    assert.equal(await queue('claim'),null);
+  });
+  await record([95,98], 'automation_configuration_sql', async()=>{
+    const manage=(action,id=null,data=null,revision=null)=>rpc(a,'ai_internal_automation_manage',
+      {p_action:action,p_id:id,p_data:data,p_revision:revision});
+    const data={name:'Informe aislado',kind:'weekly_sales',timezone:'America/Argentina/Buenos_Aires',weekday:1,hour:9,threshold:3};
+    const created=await manage('create',null,data);
+    const item=created.items.find(x=>x.name===data.name);
+    assert.ok(item && !item.active);
+    assert.equal(item.timezone,data.timezone);
+    await manage('preview',item.id);
+    const paused=await manage('pause',item.id,null,item.revision);
+    assert.equal(paused.items.find(x=>x.id===item.id)?.active,false);
+    await rejects(b,'ai_internal_automation_manage',{p_action:'preview',p_id:item.id});
+  });
+  await record([96,97,99,100], 'automation_tick_with_synthetic_activation', async()=>{
+    const create=async(kind)=>rpc(a,'ai_internal_automation_manage',{p_action:'create',p_data:{
+      name:'Prueba '+kind,kind,timezone:'America/Argentina/Buenos_Aires',weekday:1,hour:9,threshold:3}});
+    const weekly=(await create('weekly_sales')).items.find(x=>x.name==='Prueba weekly_sales');
+    const stock=(await create('low_stock')).items.find(x=>x.name==='Prueba low_stock');
+    assert.ok(weekly&&stock);
+    const ids=[weekly.id,stock.id];
+    const update=async(values)=>{
+      const {error}=await service.from('ai_internal_automations').update(values).in('id',ids);
+      assert.ok(!error);
+    };
+    const tick=()=>rpc(service,'ai_internal_automation_tick',{p_now:'2030-01-08T12:00:00Z'});
+    const runs=async(id)=>{
+      const {data,error}=await service.from('ai_internal_automation_runs').select('event_key').eq('automation_id',id);
+      assert.ok(!error);return data.map(x=>x.event_key);
+    };
+    try {
+      // Bypass scheduler availability only for the tick fixture. Activation through
+      // the public API and actual cron execution remain separate acceptance work.
+      await update({active:true});
+      await update({activated_at:'2030-01-01T00:00:00Z'});
+      await tick();
+      assert.equal((await runs(weekly.id)).length,1);
+      assert.ok((await runs(stock.id)).length>0);
+      const previous=await runs(stock.id);
+      await tick();
+      assert.equal((await runs(weekly.id)).length,1);
+      assert.deepEqual((await runs(stock.id)).sort(),previous.sort());
+      const list=await rpc(a,'ai_internal_automation_manage',{p_action:'list'});
+      const current=list.items.find(x=>x.id===weekly.id);
+      await rpc(a,'ai_internal_automation_manage',{p_action:'pause',p_id:weekly.id,p_revision:current.revision});
+      await rpc(service,'ai_internal_automation_tick',{p_now:'2030-01-15T12:00:00Z'});
+      assert.equal((await runs(weekly.id)).length,1);
+    } finally {await update({active:false});}
+  });
+  return [...checks.values()];
+}

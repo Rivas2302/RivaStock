@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+import { setTimeout as wait } from 'node:timers/promises';
+import { join } from 'node:path';
+
+async function freePort() {
+  return new Promise((resolve,reject)=>{
+    const server=createServer();
+    server.once('error',reject);
+    server.listen(0,'127.0.0.1',()=>{const port=server.address().port;server.close(()=>resolve(port));});
+  });
+}
+// Uses the real login page and teaching component against the disposable
+// Supabase instance. No external requests, screenshots or session files.
+export async function runIsolatedBrowser({root,origin,anon,email,password,client,env}) {
+  let server,browser;
+  try {
+    const {chromium}=await import('@playwright/test');
+    const port=await freePort(), web='http://127.0.0.1:'+port;
+    server=spawn(process.execPath,[join(root,'node_modules/vite/bin/vite.js'),'--config',
+      join(root,'scripts/vite-ai-isolated.config.mjs'),'--host','127.0.0.1','--port',String(port)],{
+      cwd:root,env:{...env,VITE_SUPABASE_URL:origin,VITE_SUPABASE_PUBLISHABLE_KEY:anon},stdio:'ignore',windowsHide:true});
+    let ready=false;
+    for(let i=0;i<120;i++){
+      if(server.exitCode!==null) break;
+      try {const r=await fetch(web+'/login',{redirect:'error',signal:AbortSignal.timeout(1000)});if(r.ok){ready=true;break;}}catch{}
+      await wait(500);
+    }
+    if(!ready) return {status:'blocked',reason:'vite_start_failed'};
+    try {browser=await chromium.launch({headless:true});}catch{return {status:'blocked',reason:'chromium_unavailable'};}
+    const context=await browser.newContext({serviceWorkers:'block'});
+    await context.route('**/*',route=>{
+      const url=new URL(route.request().url());
+      if(url.origin===web||url.origin===origin) return route.continue();
+      return route.abort();
+    });
+    const page=await context.newPage();
+    await page.goto(web+'/login');
+    await page.getByLabel('Email',{exact:true}).fill(email);
+    await page.getByLabel('Contraseña',{exact:true}).fill(password);
+    await page.getByRole('button',{name:'Ingresar',exact:true}).click();
+    await page.waitForFunction(()=>!!localStorage.getItem('rivastock-auth'),null,{timeout:30000});
+    await page.goto(web+'/e2e/fixtures/ai-teaching.html');
+    const field=page.getByLabel('Mensaje de entrenamiento');
+    await field.waitFor({state:'visible',timeout:30000});
+    const marker='Borrador desde navegador aislado';
+    await field.fill(marker);
+    let saved=false;
+    for(let i=0;i<60;i++){
+      const result=await client.rpc('ai_training_draft_manage',{p_source:null});
+      if(!result.error&&result.data?.text===marker){saved=true;break;}
+      await wait(500);
+    }
+    assert.ok(saved,'draft_not_persisted');
+    await page.reload();
+    await page.waitForFunction(text=>document.querySelector('[aria-label="Mensaje de entrenamiento"]')?.value===text,
+      marker,{timeout:30000});
+    for(const width of [320,390,768,1440]){
+      await page.setViewportSize({width,height:900});
+      const noOverflow=await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1);
+      assert.ok(noOverflow,'horizontal_overflow');
+    }
+    await context.close();
+    return {status:'passed_isolated_flow',scope:'login_and_persistent_teaching_draft_browser'};
+  } catch {return {status:'failed',scope:'login_and_persistent_teaching_draft_browser'};}
+  finally {
+    if(browser) await browser.close().catch(()=>{});
+    if(server&&!server.killed) server.kill();
+  }
+}

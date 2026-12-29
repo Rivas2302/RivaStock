@@ -76,8 +76,8 @@ function unitCount(value: string): number | null {
 function approvedWholesaleMinimum(text: string, rules: string[], question: string): boolean {
   const line = normalizePriceEvidence(text);
   const units = line.match(/^(?:(?:el )?minimo mayorista(?: de (.+?) es| es)?|por mayor (?:el )?minimo es) (?:de )?(\w+) unidades$/)
-    ?? line.match(/^para comprar ([a-z]+(?: [a-z]+){0,4}) por mayor el minimo es de (\w+) unidades(?: con (\w+) no llegas al minimo)?$/);
-  const named = units ? null : line.match(/^(?:por mayor )?(?:el )?minimo(?: mayorista)? (?:es )?(?:de )?(\w+) ([a-z]+(?: [a-z]+){0,4}?)(?: con (\w+) no llegas al minimo)?$/);
+    ?? line.match(/^para comprar ([a-z]+(?: [a-z]+){0,4}) por mayor el minimo es de (\w+) unidades(?: con (\w+) no llegas(?: al minimo)?)?$/);
+  const named = units ? null : line.match(/^(?:por mayor )?(?:el )?minimo(?: mayorista)? (?:es )?(?:de )?(\w+) ([a-z]+(?: [a-z]+){0,4}?)(?: con (\w+) no llegas(?: al minimo)?)?$/);
   if (!units && !named) return false;
   const category = named?.[2] ?? units?.[1];
   const requested = unitCount(named?.[1] ?? units?.[2] ?? '');

@@ -199,6 +199,23 @@ test('named minimum rejects stale or unsupported counts, unrelated quantities an
   assert.equal(await wholesale(neutral,[]),neutral);
 });
 
+test('a shortened wholesale explanation still checks the scoped rule and customer quantity', async () => {
+  const units='Para comprar perfumes por mayor, el mínimo es de cinco unidades. Con dos no llegás.';
+  const named='Por mayor, el mínimo es de 5 perfumes. Con 2 no llegás.';
+  for(const answer of [units,named]){
+    assert.equal(await wholesale(answer),answer);
+    for(const rules of [[],[minFive.replace('cinco','seis')],[minFive.replace('perfumes','relojes')],
+      [minFive,'El mínimo mayorista es de seis unidades.']]){
+      assert.equal(await wholesale(answer,rules),null);
+    }
+    assert.equal(await wholesale(answer,[minFive],askWholesale.replace('dos','tres')),null);
+    assert.equal(await wholesale(answer,[minFive],askWholesale.replace('perfumes','relojes')),null);
+    for(const suffix of [' Quedan 4.', ' Tenemos cuatro disponibles.', ' al mínimo y quedan dos.']){
+      assert.equal(await wholesale(answer+suffix),null);
+    }
+  }
+});
+
 test('the por mayor wording never licenses extra inventory information', async () => {
   for (const extra of [' Quedan 7.', ' Hay cuatro disponibles.', ' En stock tenemos cinco unidades.']) {
     assert.equal(await wholesale(answerFive + extra), null);

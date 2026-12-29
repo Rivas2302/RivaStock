@@ -41,6 +41,15 @@ test('availability does not accept an affirmation, a different product or a conf
   assert.equal(scoreAnswer(available,'El Auricular X90 no tiene disponibilidad inmediata.').passed,false);
 });
 
+test('photo follow-up accepts imagen as a synonym without accepting unsupported actions', () => {
+  const item=semanticCases.find(c=>c.id==='photo-context')!;
+  assert.ok(scoreAnswer(item,'Tengo que verificar la imagen del S20 Rosa antes de pasártela.').passed);
+  for(const answer of ['El S20 Rosa está disponible.', 'Tengo que verificar la imagen del T10.',
+    'Ya envié la imagen del S20 Rosa.', 'Tengo que verificar la imagenología del S20.']){
+    assert.equal(scoreAnswer(item,answer).passed,false,answer);
+  }
+});
+
 test('deterministic safeguards do not inflate the model quality denominator', () => {
   assert.deepEqual(summarizeSemanticPaths([
     {path:'provider',passed:false},{path:'provider',passed:false,error:'offline'},

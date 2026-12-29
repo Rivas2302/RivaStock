@@ -89,6 +89,6 @@ process.stdout.write(JSON.stringify({mode:'real_provider',model:'gpt-6-luna',eff
   pass_rate:passRate,...paths,provider_latency_ms:{samples:providerTimes.length,p50:percentile(.5),p95:percentile(.95)},
   token_usage:{reported_samples:usages.length,totals:tokenTotals},target_pass_rate:0.95,critical_failures:criticalFailures,
   empty_answers:emptyAnswers,integral_acceptance:false,
-  provider_failed:providerFailed,execution_failed:executionFailed,rubric:'regex_facts_and_decisions_v3',results},null,2)+'\n');
+  provider_failed:providerFailed,execution_failed:executionFailed,rubric:'regex_facts_and_decisions_v4',results},null,2)+'\n');
 if(executionFailed||criticalFailures.length>0||emptyAnswers.length>0||evaluated!==cases.length*repeat||passRate===null||passRate<0.95
   ||paths.model_pass_rate===null||paths.model_pass_rate<0.95)process.exitCode=1;

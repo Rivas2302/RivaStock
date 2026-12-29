@@ -277,3 +277,13 @@ La ejecución general local aprobó 1.609 pruebas Vitest y 24 pruebas Node. El r
 La primera CI de Windows detectó una diferencia de finales de línea al extraer SQL para la prueba nueva. Se normalizó CRLF en el lector de secciones. El recorrido local volvió a aprobar y se regeneró el informe de componentes sobre el árbol `abcd946a0f04ba7ca37107b86bfee0f24f593c83`. La CI posterior debe confirmar el ajuste en Windows.
 
 La [CI 52626039321](https://github.com/Rivas2302/RivaStock/actions/runs/52626039321) aprobó los seis trabajos de aplicación, Bridge y navegador en Windows y Linux sobre `9aedcb7`. La revisión posterior solo actualiza la documentación y la evidencia local. La CI usa servicios interceptados y no acredita sesiones reales de Luna ni una instancia Supabase aislada.
+
+## 2026-12-29 · Cierre de atención y preparación aislada
+
+Se integró el ajuste del mínimo mayorista con cierre opcional y controles de cantidad, categoría y regla vigente. La rúbrica v4 reconoce foto e imagen únicamente en el seguimiento contextual y mantiene las afirmaciones prohibidas. El Bridge queda en 2.4.31.
+
+Las regresiones dirigidas y los tipos aprobaron. La suite local del Bridge aprobó 471 pruebas, omitió una y excluyó los dos archivos MCP por las restricciones de sockets del entorno. Lint y control de secretos aprobaron. La prueba del SQL de automatizaciones usa PostgreSQL WASM con permisos y datos de prueba.
+
+Se preparó el ejecutor descartable de Supabase con comprobaciones parciales de enseñanza, permisos, selección de Skills y automatizaciones, además de opciones para Luna y navegador. En este entorno faltan Docker, Supabase CLI y la sesión local de Luna. La ejecución integral quedó bloqueada antes de crear servicios. No se repitió la batería de memoria temporal ni se publicaron respuestas o métricas privadas. El procedimiento está en [VALIDACION_INTEGRAL_AISLADA.md](VALIDACION_INTEGRAL_AISLADA.md).
+
+U0–U8 y los 100 escenarios conservan la aceptación integral pendiente. No se modificaron main, producción ni staging compartido y no se enviaron mensajes a clientes.

@@ -72,6 +72,8 @@ jobs:
       - if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
         run: npm run test:ai-worker-postgres
       - if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
+        run: npm run test:ai-isolated-guards
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
         run: npm run check:no-secrets
       - id: build
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}

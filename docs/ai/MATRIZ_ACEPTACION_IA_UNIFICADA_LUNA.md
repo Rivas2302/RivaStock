@@ -230,3 +230,7 @@ La ejecución del recopilador sobre el árbol `c6d8c3644d33743f750a75b614b55fc36
 ## 2026-12-29 · Ruta de precio con contexto unificado
 
 - C13 · `tools/rivastock-ai-bridge/test/catalog-sdk-output.test.ts`, `tools/rivastock-ai-bridge/test/semantic-worker.test.mjs` y `scripts/test-ai-price-context.mjs` verifican el atajo de precio y su exclusión cuando hay contexto adicional. El último recorrido usa las funciones SQL de contexto y catálogo en PostgreSQL WASM con dependencias de búsqueda y transporte de prueba. La evidencia es parcial y no sustituye la aceptación integral.
+
+## 2026-12-29 · Preparación de aceptación aislada
+
+`scripts/validate-ai-isolated.mjs` enumera los 100 escenarios y conserva su aceptación pendiente. `scripts/ai-isolated-scenarios.mjs` prepara comprobaciones SQL parciales para enseñanza, permisos, selección de Skills y automatizaciones. Las comprobaciones requieren una instancia descartable y todavía no se ejecutaron en este entorno. `scripts/test-ai-automation-postgres.mjs` ejecuta el SQL del programador con dependencias sintéticas en PostgreSQL WASM. El procedimiento y las brechas figuran en [VALIDACION_INTEGRAL_AISLADA.md](VALIDACION_INTEGRAL_AISLADA.md).
