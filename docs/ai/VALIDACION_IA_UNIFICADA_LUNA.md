@@ -287,3 +287,7 @@ La prueba de componente verifica la conversión horaria y la llamada RPC. Las 18
 Las 11 pruebas dirigidas de `src/lib/omnichannel/deliveryEvidence.test.ts` aprobaron junto con lint. Incluyen errores de red, 409, 429, 503, rechazo, confirmación incompleta y conciliación ambigua. La imagen de catálogo requiere coincidencia de URL. Las pruebas no contactan al proveedor.
 
 El workflow 42 aprobó el navegador Linux y ambos trabajadores. En Windows falló la carga inicial de un recorrido de enseñanza. La configuración posterior precarga los fixtures y deshabilita HMR para la batería. Queda pendiente repetir CI.
+
+## 2026-12-29 · Búsqueda y fotos
+
+La prueba de conversación con PostgreSQL WASM y las 18 pruebas financieras aisladas aprobaron. Se verificaron la corrección de una palabra, la ambigüedad, los modelos alfanuméricos y las fotos faltantes o privadas. La búsqueda alternativa omite catálogos que superan 5.000 productos elegibles. La validación con Luna y un canal real sigue pendiente.

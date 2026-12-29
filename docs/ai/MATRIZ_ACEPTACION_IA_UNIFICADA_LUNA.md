@@ -42,13 +42,13 @@ Actualización posterior: se leyó el informe Windows de Astra con 126 pruebas d
 | 29 | Auricular S20 | C1 | Pendiente |
 | 30 | Joystick PS3 | C2 | Pendiente |
 | 31 | Perfume 9PM | C2 | Pendiente |
-| 32 | Modelo con error ortográfico | Sin prueba específica | Pendiente |
+| 32 | Modelo con error ortográfico | C7 | Pendiente |
 | 33 | Color sin stock | C2 | Pendiente |
 | 34 | Presupuesto inclusivo | C1 | Pendiente |
 | 35 | Orden por precio | C3 | Pendiente |
 | 36 | Más opciones sin repetición | C1 | Pendiente |
 | 37 | Opciones agotadas | C1 | Pendiente |
-| 38 | Foto faltante | Sin prueba específica | Pendiente |
+| 38 | Foto faltante | C7 | Pendiente |
 | 39 | Precio oculto | C4 | Pendiente |
 | 40 | Precio cambiado antes de confirmar | A1 | Pendiente |
 | 41 | Variante agotada | A1 | Pendiente |
@@ -195,3 +195,5 @@ Z2 incluye también la revocación y recuperación del permiso de Ventas en `scr
 - T6 · `scripts/test-ai-teaching-expiration.mjs`, `src/components/omnichannel/AgentTrainingChat.test.tsx` y `e2e/ai-teaching.spec.ts` aportan evidencia parcial para 8. La limpieza de PostgreSQL WASM y la interfaz se prueban por separado. Falta el recorrido completo con servicios reales.
 
 - Q4 · `src/lib/omnichannel/deliveryEvidence.test.ts` cubre resultados inciertos, respuestas del proveedor y conciliación con evidencia de texto o imagen. Usa un proveedor de prueba. El escenario 85 sigue pendiente de validación con Zernio y Supabase aislado.
+
+- C7 · `src/lib/omnichannel/conversationMemory.migration.test.mjs` verifica correcciones ortográficas inequívocas y avisos cuando faltan fotos o el comercio no permite compartirlas. La prueba usa PostgreSQL WASM. Los escenarios 32 y 38 siguen pendientes de aceptación integral.

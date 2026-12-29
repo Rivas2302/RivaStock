@@ -181,3 +181,9 @@ La prueba PostgreSQL WASM y las pruebas de interfaz dirigidas pasaron. La ejecuc
 La conciliación de imágenes de catálogo exige que la respuesta del proveedor incluya la URL de la imagen correspondiente. Si el catálogo cambió o el proveedor no devuelve evidencia comparable, la entrega permanece incierta para revisión. Se añadieron pruebas del despacho y de la selección de candidatos sin enviar mensajes reales.
 
 El workflow 42 detectó un fallo de carga inicial del navegador en Windows. Se configuró la precarga de las entradas de prueba de Vite y se deshabilitó HMR para esos recorridos. La nueva ejecución de CI debe confirmar el ajuste.
+
+## 2026-12-29 · Errores de escritura y fotos de catálogo
+
+La búsqueda exacta conserva prioridad. Cuando no encuentra resultados, puede corregir una sola palabra alfabética si existe una única corrección compatible en el catálogo del negocio. Los códigos de modelo se mantienen exactos. La búsqueda alternativa se omite en catálogos de más de 5.000 productos elegibles.
+
+La respuesta avisa si faltan fotos o si el comercio no permite compartirlas. La prueba SQL local cubre correcciones ambiguas, códigos, políticas y permisos de imágenes. Falta validar el recorrido completo con servicios reales.

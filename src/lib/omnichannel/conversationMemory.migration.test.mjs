@@ -202,5 +202,31 @@ const next=(await q('select ai_omni_stock_page($1,$2,$3) r',[owner,'¿Tenés má
 assert(next.products.some(p=>p.id===selected[1]));
 assert(!next.products.some(p=>p.id===selected[0]));
 
+await db.exec(await readFile(new URL('../../../supabase/migrations/20261228234000_ai_catalog_typo_fallback.sql',import.meta.url),'utf8'));
+const typoSearch=async question=>(await q('select ai_omni_stock_page($1,$2,NULL) r',[owner,question]))[0].r;
+assert.equal((await q("select ai_catalog_one_typo('auriculra','auricular') v"))[0].v,true);
+assert.equal((await q("select ai_catalog_one_typo('s20','s21') v"))[0].v,false);
+const corrected=await typoSearch('Busco auriculr');
+assert.deepEqual(corrected.search_correction,{from:'auriculr',to:'auricular'});
+assert(corrected.products.every(p=>p.name.startsWith('Auricular')));
+assert.equal(await typoSearch('Busco S2O'),null);
+assert.equal(await typoSearch('¿Qué garantía tiene el auriculr?'),null);
+await q("insert into products(id,user_id,name,category,stock,catalog_only,sale_price) values(gen_random_uuid(),$1,'Parlante','Audio',1,false,100), (gen_random_uuid(),$1,'Parlente','Audio',1,false,100)",[owner]);
+assert.equal(await typoSearch('Busco parlunte'),null,'ambiguous corrections must not pick a product');
+assert.equal((await typoSearch('Busco joystick PS3')).search_correction,undefined,'exact search stays unchanged');
+const noPhoto=await typoSearch('Mostrame foto de auricular prueba');
+assert.match(noPhoto.answer,/Algunas opciones no tienen foto/);
+const onlyMissing=(await q('select ai_catalog_photo_notice($1,$2,$3::jsonb) r',[owner,'Foto',
+  JSON.stringify({answer:'Disponible',products:[{id:'x',imageUrl:null}]})]))[0].r;
+assert.match(onlyMissing.answer,/No tengo fotos disponibles/);
+await q('update omni_settings set agent_share_images=false where owner_uid=$1',[owner]);
+const privatePhoto=await typoSearch('Mostrame foto de joystick PS3');
+assert.match(privatePhoto.answer,/No puedo compartir fotos/);
+assert(privatePhoto.products.every(p=>p.imageUrl===null));
+await q('update omni_settings set agent_share_images=true where owner_uid=$1',[owner]);
+const availablePhoto=await typoSearch('Mostrame foto de joystick PS3 negro');
+assert(availablePhoto.products.some(p=>p.imageUrl));
+assert(!availablePhoto.answer.includes('No tengo fotos disponibles'));
+
 } finally { await db.close(); }
 }, 60_000);
