@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { chmod, copyFile, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { constants, existsSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -42,6 +42,8 @@ export function parseStatus(text) {
 export function supabaseDiagnostic(output,args,timedOut=false) {
   const migrations=[...output.matchAll(/\b\d{4,20}_[a-zA-Z0-9_]+\.sql\b/g)];
   const state=output.match(/SQLSTATE\s+([A-Z0-9]{5})\b/)?.[1];
+  const syntaxToken=output.match(/syntax error at or near ["']([^"'\r\n]{1,80})["']/i)?.[1];
+  const statement=output.match(/At statement:\s*(\d+)/i)?.[1];
   const category=[[/address already in use|port is already allocated/i,'port_conflict'],
     [/health.?check|unhealthy/i,'health_check'],[/failed to pull|pull access denied|manifest unknown/i,'image_pull'],
     [/migration|SQLSTATE/i,'migration'],[/invalid.*config|failed to parse/i,'configuration'],
@@ -59,6 +61,8 @@ export function supabaseDiagnostic(output,args,timedOut=false) {
     .map(line=>(line.toLowerCase().match(/[a-z]+/g)??[]).slice(0,24).map(word=>words.has(word)?word:'?').join(' '));
   return {operation:args.includes('start')?'start':args.includes('stop')?'stop':args.includes('status')?'status':'version',
     ...(category?{category}:{}),...(migrations.length?{last_migration:migrations.at(-1)[0]}:{}),
+    ...(syntaxToken?{syntax_token_sha256:createHash('sha256').update(syntaxToken).digest('hex').slice(0,16)}:{}),
+    ...(statement?{statement:Number(statement)}:{}),
     ...(state?{sqlstate:state}:{}),...(hints.length?{hints}:{}),...(timedOut?{timeout:true}:{})};
 }
 function command(exe,args,{timeout=120000,env=safeEnv(),label=exe}={}) {
