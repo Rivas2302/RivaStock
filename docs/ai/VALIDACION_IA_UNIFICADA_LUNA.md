@@ -346,3 +346,5 @@ El recopilador completo posterior al parche aprobó 40 suites con 305 pruebas, m
 - La ejecución completa local del Bridge se bloqueó en pruebas MCP que requieren sockets. Excluyéndolas, aprobaron 447 pruebas y una quedó omitida. La CI de Windows y Linux debe verificar la suite completa.
 - El preflight real terminó con código 2 y `bridge_home_missing`. Se evaluaron cero respuestas nuevas. No hay mediciones nuevas de latencia, tokens ni calidad. Ver `semantic-eval-luna-34e6abc-preflight.json`.
 - El resultado de 23 de 23 del informe de Astra corresponde al reprocesamiento de respuestas anteriores con transporte simulado. La generación nueva, la revisión humana de foto, entrega, color y presupuesto y la validación de memoria persistente requieren el entorno autorizado. Los 100 escenarios siguen pendientes de aceptación integral.
+
+El [workflow 52573379395](https://github.com/Rivas2302/RivaStock/actions/runs/52573379395) aprobó los seis trabajos de aplicación, Bridge y navegador en Windows y Linux para `e6626a9`. Las pruebas de navegador usan servicios interceptados. Esta CI no ejecutó Luna real ni Supabase aislado.

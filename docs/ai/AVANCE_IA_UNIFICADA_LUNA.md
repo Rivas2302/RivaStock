@@ -231,3 +231,5 @@ Astra informó 6 de 23 respuestas aceptadas originalmente y 23 de 23 tras reproc
 Las cinco pruebas nuevas se incorporaron a la batería de regresión. El typecheck y el lint local aprobaron. El preflight posterior al parche terminó con `bridge_home_missing`, sin llamadas al proveedor. Ver `semantic-eval-luna-34e6abc-preflight.json`. La validación Windows se ejecuta en una copia aislada con `tools/rivastock-ai-bridge/windows/validate-luna.ps1 -IncludeMemory`. El script guarda los informes privados fuera del repositorio de forma predeterminada.
 
 No se instaló el Bridge ni se modificó ningún entorno remoto de ejecución. Los 100 escenarios integrales siguen pendientes.
+
+La CI de `e6626a9` aprobó los seis trabajos de aplicación, Bridge y navegador en Windows y Linux. Ver [workflow 52573379395](https://github.com/Rivas2302/RivaStock/actions/runs/52573379395). La aceptación integral y la generación nueva con Luna siguen pendientes.
