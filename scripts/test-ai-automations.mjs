@@ -16,7 +16,8 @@ test('internal automation produces idempotent weekly and threshold reports witho
       CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY);
       CREATE FUNCTION omni_owner_for(action text) RETURNS uuid LANGUAGE sql STABLE AS
         $$ SELECT nullif(current_setting('test.uid',true),'')::uuid $$;
-      CREATE FUNCTION business_module_enabled(uuid,text) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT true $$;
+      CREATE FUNCTION business_module_enabled(uuid,text) RETURNS boolean LANGUAGE sql STABLE AS
+        $$ SELECT coalesce(current_setting('test.denied_module',true),'')<>$2 $$;
       CREATE FUNCTION business_require_active(uuid) RETURNS void LANGUAGE plpgsql STABLE AS
         $$ BEGIN IF current_setting('test.suspended',true)='true' THEN RAISE EXCEPTION 'Suspendido'; END IF; RETURN; END $$;
       CREATE FUNCTION ai_tool_read_impl(uuid,text,jsonb) RETURNS jsonb LANGUAGE sql STABLE AS
@@ -27,6 +28,7 @@ test('internal automation produces idempotent weekly and threshold reports witho
     `);
     await db.exec(await readFile(new URL('../supabase/migrations/20261228215000_ai_internal_automations.sql',import.meta.url),'utf8'));
     await db.exec(await readFile(new URL('../supabase/migrations/20261228231000_ai_automation_weekly_recovery.sql',import.meta.url),'utf8'));
+    await db.exec(await readFile(new URL('../supabase/migrations/20261228232000_ai_automation_sales_permission.sql',import.meta.url),'utf8'));
     await db.exec(`SET ROLE authenticated; SET test.uid='${own}';`);
     const manage=async(action,id=null,data=null,revision=null)=>(await q(
       'SELECT ai_internal_automation_manage($1,$2,$3::jsonb,$4) AS data',
@@ -79,5 +81,13 @@ test('internal automation produces idempotent weekly and threshold reports witho
     assert.equal(await tick('2026-11-01T05:30:00Z'),0);
     assert.equal(await tick('2026-11-01T06:30:00Z'),1);
     assert.equal(await tick('2026-11-01T06:45:00Z'),0);
+    await db.exec("SET test.denied_module='sales'");
+    assert.equal(await tick('2026-11-08T06:30:00Z'),0);
+    assert.ok((await q('SELECT last_error FROM ai_internal_automations WHERE id=$1',[first.id]))[0].last_error);
+    await db.exec('SET ROLE authenticated');
+    await assert.rejects(manage('preview',first.id),/Sin acceso a Ventas/);
+    await db.exec('RESET ROLE');
+    await db.exec('RESET test.denied_module');
+    assert.equal(await tick('2026-11-08T06:46:00Z'),1);
   } finally {await db.close();}
 });

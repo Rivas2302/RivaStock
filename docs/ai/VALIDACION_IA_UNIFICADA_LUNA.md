@@ -263,3 +263,7 @@ La prueba de compactación verifica que correos, teléfonos, precios y credencia
 ## 2026-12-29 · Recuperación de automatizaciones
 
 El [workflow 36](https://github.com/Rivas2302/RivaStock/actions/runs/52512979236) aprobó aplicación, Bridge y navegador en Windows y Linux. El nuevo SQL de recuperación pasó `node --test scripts/test-ai-automations.mjs` con PostgreSQL WASM y reloj explícito. Incluye una semana omitida, dos transiciones de horario y la prohibición de recuperar una ocurrencia anterior a la activación. La prueba financiera aislada aprobó sus 18 casos. La ejecución con pg_cron en un servicio aislado sigue pendiente.
+
+## 2026-12-29 · Revocación de Ventas
+
+La prueba SQL de automatizaciones cubre la denegación de una vista previa y de un informe programado después de revocar Ventas. Tras restaurar el permiso, se genera un solo informe. La prueba financiera aislada aprobó 18 casos.

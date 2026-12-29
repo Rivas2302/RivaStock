@@ -153,3 +153,7 @@ El [workflow 36](https://github.com/Rivas2302/RivaStock/actions/runs/52512979236
 La migración `20261228231000_ai_automation_weekly_recovery.sql` permite recuperar el último informe semanal vencido cuando el programador vuelve a funcionar. Usa la fecha local de la ejecución prevista y no genera informes anteriores a la activación. Una reactivación no vuelve a ejecutar el período ya registrado. La recuperación no acumula semanas anteriores. Las reglas siguen sujetas a permisos y a la disponibilidad del programador.
 
 Las pruebas SQL locales cubren recuperación al día siguiente, duplicados, activación futura y cambios de hora de Nueva York. También pasó la prueba financiera aislada tras actualizar su lista de migraciones excluidas. La nueva migración no se aplicó a ningún servicio remoto.
+
+## 2026-12-29 · Permisos de informes
+
+La migración posterior `20261228232000_ai_automation_sales_permission.sql` vuelve a verificar el módulo Ventas al previsualizar o ejecutar un informe. Si se retira el permiso, el trabajador registra el error y reintenta según su política. Se verificó con PostgreSQL WASM que no se crea el informe sin permiso y que se recupera al restablecerlo.
