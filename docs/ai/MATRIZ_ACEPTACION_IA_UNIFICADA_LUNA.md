@@ -215,3 +215,5 @@ En esa ejecución aprobaron 37 suites con 242 pruebas, se midió la cola sintét
 - Q5 · `tools/rivastock-ai-bridge/test/semantic-worker.test.mjs` verifica seis recorridos del trabajador con transporte e inferencia sustituidos. Aporta evidencia parcial para disponibilidad y mínimos mayoristas.
 
 La validación del proveedor real quedó bloqueada antes de generar una respuesta. Los 100 escenarios conservan su estado integral pendiente.
+
+La ejecución del recopilador sobre el árbol `c6d8c3644d33743f750a75b614b55fc3637c27f1` registró 40 suites y 305 pruebas aprobadas, una medición de cola y cinco rutas reservadas a Playwright. El informe está en `aceptacion-evidencia-astra-20261229.json`. Los escenarios integrales permanecen pendientes.

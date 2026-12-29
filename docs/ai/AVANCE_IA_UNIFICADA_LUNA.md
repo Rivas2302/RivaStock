@@ -219,3 +219,5 @@ Se corrigió la dependencia de variables locales de Supabase al iniciar Vitest. 
 Se leyó íntegramente `VALIDACION_LUNA_ea58db7.md` y se aplicó su parche sobre la punta `ea58db7`. Los archivos originales coincidieron con sus SHA-256. Se integraron las 44 pruebas y se verificaron los seis recorridos del trabajador con transporte e inferencia de prueba.
 
 La revisión adicional encontró frases como «Hay cinco disponibles del S20» que exponían cantidades sin mencionar stock. Se añadieron controles y regresiones para esas variantes. Bridge 2.4.26. La prueba real se bloqueó por ausencia del directorio autorizado del Bridge y resolución DNS fallida del proveedor. El procedimiento Windows está en `tools/rivastock-ai-bridge/windows/validate-luna.ps1`.
+
+La evidencia de componentes posterior al parche registra 40 suites y 305 pruebas aprobadas sobre el árbol `c6d8c3644d33743f750a75b614b55fc3637c27f1`. Se midió la cola sintética. Los recorridos de navegador tienen su propia ejecución en CI. La aceptación integral sigue pendiente.
