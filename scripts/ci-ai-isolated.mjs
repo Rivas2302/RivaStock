@@ -10,7 +10,8 @@ const result=spawnSync(process.execPath,['--import','tsx','scripts/validate-ai-i
   encoding:'utf8',windowsHide:true,timeout:45*60_000,maxBuffer:4*1024*1024
 });
 try {
-  if(![1,2].includes(result.status)) throw new Error('runner_blocked_or_failed');
+  if(![1,2].includes(result.status)) throw new Error('runner_exit');
+  if(!result.stdout?.trim()) throw new Error('runner_no_report');
   const summary=JSON.parse(result.stdout);
   const dir=resolve(homedir(),'.rivastock-ai-bridge','validation','integral');
   const file=resolve(summary.report);
@@ -31,7 +32,12 @@ try {
   }
   process.stdout.write(JSON.stringify({scope:'partial_sql_only',passed:passed.length,integral_acceptance:false})+'\n');
   await rm(file);
-} catch {
+} catch(error) {
+  // Never print raw subprocess output, connection strings or credentials.
+  const safeCodes=new Set(['runner_exit','runner_no_report','invalid_report_path','invalid_report','isolated_checks_failed']);
+  const runnerReason=result.stderr?.match(/Validación bloqueada: ([a-z_]+(?::[a-z]+)?)/)?.[1];
+  process.stderr.write(JSON.stringify({stage:safeCodes.has(error.message)?error.message:'report_read_failed',
+    exit:result.status,spawn_error:result.error?.code??null,runner_reason:runnerReason??null})+'\n');
   process.stderr.write('Isolated SQL CI blocked or failed. No integral acceptance was granted.\n');
   process.exitCode=1;
 }
