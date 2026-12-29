@@ -13,6 +13,8 @@ test('unified SQL context reaches the worker fast path only for redundant price 
   const q=async(sql,args=[]) => (await db.query(sql,args)).rows;
   const read=name=>readFile(new URL('../supabase/migrations/'+name,import.meta.url),'utf8');
   function section(sql,begin,end) {
+    // Git can check out SQL with CRLF on Windows.
+    sql=sql.replace(/\r\n/g,'\n');
     const from=sql.indexOf(begin), to=sql.indexOf(end,from);
     assert.ok(from>=0 && to>from,'Missing SQL section');
     return sql.slice(from,to+end.length);
