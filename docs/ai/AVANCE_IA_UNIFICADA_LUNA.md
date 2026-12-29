@@ -121,3 +121,11 @@ La ejecución directa de Luna en este entorno tampoco produjo respuesta. Con un 
 ## 2026-12-29 · Enseñanza en navegador
 
 Se amplió la batería de navegador con recorridos del chat de enseñanza en escritorio y móvil. Se corrigió el fixture financiero para omitir la migración de IA que depende de tablas ausentes en esa base aislada. Las 18 pruebas financieras pasaron localmente. La ejecución de navegador de los nuevos casos requiere CI.
+
+## 2026-12-29 · Confirmación de acciones
+
+El [workflow 33](https://github.com/Rivas2302/RivaStock/actions/runs/52510866492) terminó con sus seis trabajos aprobados en Windows y Linux. Chromium aprobó 40 pruebas por sistema con servicios interceptados.
+
+Se corrigió la tarjeta de propuestas para retirar los controles al vencer sin recargar la página. Si falla tanto la confirmación como la recarga, se conserva el error original. Se añadieron pruebas de componente y recorridos de navegador en escritorio y móvil para confirmar, cancelar, deshacer, permisos, suspensión y vencimiento. La ejecución de los nuevos recorridos queda pendiente en GitHub. Las operaciones de servidor se verifican por separado con las pruebas SQL locales.
+
+La próxima verificación consiste en revisar el resultado de esos recorridos en Windows y Linux y corregir cualquier fallo antes de registrarlos como aprobados.

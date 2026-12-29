@@ -243,3 +243,7 @@ Un nuevo intento directo con `gpt-6-luna` y esfuerzo `xhigh`, usando un director
 Los workflows 31 y 32 fallaron en la suite financiera al intentar aplicar una migración cuyo esquema de IA se omite en esa prueba aislada. Se añadió la nueva migración a las exclusiones explícitas de ese fixture. La protección sigue ejecutándose en la prueba PostgreSQL de conversación. Las 18 pruebas financieras dirigidas pasaron localmente.
 
 Se agregaron recorridos de navegador para editar y aprobar una enseñanza, descartar y corregir propuestas, y recuperar un borrador sin crear una regla al consultar. Usan el componente real con RPC interceptada y datos de prueba. La nueva ejecución en CI queda pendiente.
+
+## 2026-12-29 · Confirmación de acciones en interfaz
+
+El [workflow 33](https://github.com/Rivas2302/RivaStock/actions/runs/52510866492) aprobó aplicación, Bridge y navegador en Windows y Linux. Chromium aprobó 40 pruebas por sistema. La revisión posterior añade dos pruebas de componente para vencimiento y error doble, y doce recorridos Playwright de confirmación en escritorio y móvil. Los recorridos usan la tarjeta real y respuestas de API interceptadas. La ejecución de esta revisión en GitHub sigue pendiente.

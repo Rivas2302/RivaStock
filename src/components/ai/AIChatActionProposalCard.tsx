@@ -84,8 +84,17 @@ export default function AIChatActionProposalCard({
   const [request, setRequest] = useState<AIChatActionRequest | null>(initialRequest ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [clock, refreshClock] = useState(0);
 
   useEffect(() => { if (initialRequest) setRequest(initialRequest); }, [initialRequest]);
+
+  useEffect(() => {
+    if (request?.status !== 'pending' || !request.expires_at) return;
+    const expiresAt = Date.parse(request.expires_at);
+    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) return;
+    const timer = window.setTimeout(() => refreshClock(value => value + 1), Math.min(60_000, expiresAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [request?.status, request?.expires_at, clock]);
 
   useEffect(() => {
     if (initialRequest || !requestId) return;
@@ -117,7 +126,8 @@ export default function AIChatActionProposalCard({
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo confirmar la propuesta.');
-      await reload();
+      // A failed refresh must not hide the original confirmation error.
+      try { await reload(); } catch { /* Keep the last verified proposal visible. */ }
     } finally { setBusy(false); }
   };
 

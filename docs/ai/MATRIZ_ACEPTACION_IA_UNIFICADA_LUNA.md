@@ -173,3 +173,7 @@ El primer intento de navegador del workflow 28 aprobó las 20 pruebas de Skills 
 El workflow 29 identificó una superposición del aviso de instalación sobre la interfaz de IA en iPhone. Se corrigió y añadió una regresión de navegador. El Bridge 2.4.18 materializa nombre y precio mediante una sola referencia de producto. Las pruebas dirigidas y de flujo aportan evidencia parcial para 29, 33 y 39 a 42. Ningún escenario se considera aceptado integralmente.
 
 La batería de navegador del workflow 30 aprobó 34 pruebas en Windows y 34 en Linux con datos de prueba. La protección de preguntas heredadas se verificó con PostgreSQL WASM. Estas evidencias son parciales y no modifican los 100 estados integrales.
+
+## 2026-12-29 · Confirmación de acciones en navegador
+
+- B2 · `e2e/ai-action-review.spec.ts` cubre confirmación, cancelación, reversión, permisos, suspensión, error de recarga y vencimiento en la interfaz real con API interceptada. `src/components/ai/AIChatActionProposalCard.test.tsx` cubre localmente el vencimiento y el error doble. La ejecución de B2 en CI sigue pendiente. Esta evidencia parcial no cambia los 100 estados integrales.
