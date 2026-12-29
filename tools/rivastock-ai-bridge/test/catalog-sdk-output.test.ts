@@ -99,7 +99,8 @@ test('no photo cue for a changed product, explicit delivery, unrelated history o
     assert.doesNotMatch(promptFor(q), photoCue);
   }
   for (const text of ['¿Te paso una foto o coordinamos el envío?', 'No tengo una foto del S20.',
-    '¿En qué localidad y dirección sería el envío?', '¿Querés una foto del S20 Rosa o Azul?']) {
+    '¿En qué localidad y dirección sería el envío?', '¿Querés una foto del S20 Rosa o Azul?',
+    '¿Querés una foto del S20 Rosa? ¿Querés comprarlo?']) {
     assert.doesNotMatch(promptFor('Mandame el S20', [photoOffer, {...photoOffer, text}]), photoCue);
   }
   assert.doesNotMatch(promptFor('Mandame el S20', []), photoCue);

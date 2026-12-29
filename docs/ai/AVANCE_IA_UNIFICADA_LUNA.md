@@ -243,3 +243,5 @@ Se amplió el recorrido de foto. El Bridge usa la oferta inmediatamente anterior
 Las cinco respuestas reales informadas por Astra se guardaron con su procedencia en `semantic-eval-luna-63d8533-windows-dirigido.json`. La prueba local reprocesa esos textos con el validador actual. La revisión final agrega cambios posteriores a la prueba Windows y requiere una generación nueva. No se ejecutó Luna en este entorno ni se aplicó la migración a un servicio remoto.
 
 Para una validación posterior autorizada, comprobar primero la migración y el Bridge juntos en un entorno descartable. Las verificaciones de imagen usan PostgreSQL local y transporte sustituido. Los 100 escenarios integrales siguen pendientes.
+
+La validación de huellas semánticas normaliza finales de línea de Windows y Linux. Se reforzó la detección de ofertas para evitar adjuntar fotos cuando el turno anterior contiene varias preguntas.

@@ -358,3 +358,5 @@ El archivo `semantic-eval-luna-63d8533-windows-dirigido.json` contiene las cinco
 Las pruebas PostgreSQL WASM cubren búsqueda de la variante ofrecida, selección de un ID, aislamiento por negocio, precio cambiado, ausencia de foto y permiso desactivado. El transporte externo se sustituye. Falta verificar entrega de imágenes y generación nueva con Luna y servicios aislados. El preflight local terminó con código 2 y `bridge_home_missing`, sin respuestas nuevas. Para Windows se mantiene `tools/rivastock-ai-bridge/windows/validate-luna.ps1 -IncludeMemory` desde una copia aislada autorizada.
 
 La aceptación integral permanece pendiente. No se modificaron servicios remotos.
+
+La primera CI de esta revisión detectó que Git convirtió LF a CRLF en Windows y cambió la huella del conjunto semántico. El cálculo ahora normaliza CRLF a LF y conserva el resto del contenido. La regresión verifica ambos formatos y detecta cambios reales. También se rechazan ofertas con varias preguntas antes de interpretar una aceptación de foto.

@@ -71,7 +71,8 @@ function acceptsPhotoOffer(question: string, newestFirst: { role: string; text: 
   const reply = words(question);
   const last = newestFirst[0];
   const offer = last?.role === 'cliente' && words(last.text) === reply ? newestFirst[1] : last;
-  if (offer?.role !== 'comercio' || offer.text.length >= 700 || !offer.text.trim().endsWith('?')) return false;
+  if (offer?.role !== 'comercio' || offer.text.length >= 700 || !offer.text.trim().endsWith('?')
+    || (offer.text.match(/\?/g)?.length ?? 0) !== 1) return false;
   const previous = words(offer.text);
   if (!/^(?:queres (?:que te (?:mande|pase|envie) )?|te (?:mando|paso|envio) )(?:una |la )?(?:foto|imagen)\b/.test(previous)
     || /\b(?:no|o|envio a|entrega|domicilio|direccion|retiro|precio|comprar|reservar)\b/.test(previous)) return false;

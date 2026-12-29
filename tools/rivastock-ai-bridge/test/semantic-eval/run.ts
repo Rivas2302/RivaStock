@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { semanticDatasetHash } from './datasetHash.ts';
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -33,7 +33,7 @@ if(!existsSync(home)){
   process.stderr.write('No existe CODEX_HOME local. No se ejecutó ningún caso real.\n');process.exit(2);
 }
 const provider=new CodexLocalProvider(process.env.CODEX_CLI_PATH?.trim()||'',home,join(tmpdir(),'rivastock-semantic-eval'));
-const datasetHash=createHash('sha256').update(await readFile(new URL('./cases.ts',import.meta.url))).digest('hex');
+const datasetHash=semanticDatasetHash(await readFile(new URL('./cases.ts',import.meta.url)));
 const started=new Date().toISOString();
 const results:Array<{id:string;repetition:number;path:'provider'|'deterministic_guard';passed:boolean;missing:string[];forbidden:string[];answer:string|null;latency_ms:number;provider_ms:number|null;usage:ProviderUsage|null;error?:string}>=[];
 let providerFailed=false;

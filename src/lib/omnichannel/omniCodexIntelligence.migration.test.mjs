@@ -129,6 +129,9 @@ it('routes Codex turns through the model and only attaches requested product pho
     await message('outgoing','¿En qué dirección sería el envío?',10);
     await message('incoming','Mandame el S20',11);
     assert.equal(await target(),null);
+    await message('outgoing','¿Querés una foto del S20 Rosa? ¿Querés comprarlo?',11.2);
+    await message('incoming','Sí',11.4);
+    assert.equal(await target(),null);
 
     // Identical product names still require the offered variant value.
     await q("update products set name='Auricular S20',custom_fields=jsonb_build_object('__rivastockVariantValue','Rosa') where id=$1",[product]);

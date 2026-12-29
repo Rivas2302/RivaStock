@@ -19,6 +19,7 @@ BEGIN
     ORDER BY m.occurred_at DESC,m.id DESC LIMIT 1;
   IF NOT FOUND OR prior.direction<>'outgoing' OR prior.status NOT IN ('sent','delivered','read')
     OR prior.occurred_at<now()-interval '24 hours' OR length(coalesce(prior.body,''))>=700
+    OR length(coalesce(prior.body,''))-length(replace(coalesce(prior.body,''),'?',''))<>1
     OR right(rtrim(coalesce(prior.body,'')),1)<>'?' THEN RETURN NULL; END IF;
   q:=omni_agent_normalize(latest.body); offer:=omni_agent_normalize(prior.body);
   IF offer !~ '^(queres (que te (mande|pase|envie) )?|te (mando|paso|envio) )(una |la )?(foto|imagen)\M'
