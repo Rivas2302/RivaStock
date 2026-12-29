@@ -323,3 +323,5 @@ El lint y las dos pruebas del recopilador aprobaron localmente. Se aisló el ent
 La suite general sin variables locales fallaba al crear el cliente de Supabase. La configuración de Vitest ahora usa una URL y clave sintéticas. Una prueba comprueba esos valores incluso si el entorno contiene valores inválidos. La ejecución completa sin variables externas aprobó 293 archivos y 1.608 pruebas Vitest, más 24 pruebas Node. La nueva prueba de configuración también aprobó por separado.
 
 El [workflow 48](https://github.com/Rivas2302/RivaStock/actions/runs/52521101565) aprobó los seis trabajos de Windows y Linux para la revisión de contadores del proveedor. Los recorridos de navegador usan servicios interceptados.
+
+La CI incluye una ejecución acotada del recopilador con referencias de Bridge, interfaz, memoria, cola y PostgreSQL. La ejecución local de esa selección aprobó. La batería completa del recopilador se ejecuta por separado.

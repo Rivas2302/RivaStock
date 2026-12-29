@@ -66,6 +66,9 @@ jobs:
           VITE_SUPABASE_URL: https://example.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test_public_key
         run: npm test
+      - name: Verify acceptance evidence collector
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
+        run: npm run test:ai-acceptance-evidence -- --only T1,T2,M3,Q1,I1 --output acceptance-evidence-ci.json
       - if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
         run: npm run test:ai-worker-postgres
       - if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
