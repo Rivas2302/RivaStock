@@ -1,0 +1,29 @@
+{
+  "mode": "real_provider",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "dataset_sha256": "7b9aacf6827025819b8c9078d5563d8a6df9f35eb38e1b733a09ebda11c3851d",
+  "started_at": "2026-12-29T10:52:03.482Z",
+  "completed_at": "2026-12-29T10:52:06.146Z",
+  "planned": 1,
+  "attempted": 1,
+  "evaluated": 0,
+  "passed": 0,
+  "pass_rate": null,
+  "target_pass_rate": 0.95,
+  "critical_failures": [],
+  "integral_acceptance": false,
+  "provider_failed": true,
+  "rubric": "regex_facts_and_decisions_v1",
+  "results": [
+    {
+      "id": "price-rosa",
+      "repetition": 1,
+      "answer": null,
+      "passed": false,
+      "missing": [],
+      "forbidden": [],
+      "error": "Codex no pudo generar texto. Revisá la versión, autenticación y conectividad local."
+    }
+  ]
+}

@@ -19,6 +19,8 @@
     "start": "node --env-file=.env --import tsx src/index.ts",
     "postinstall": "node windows/patch-codex-sdk.mjs",
     "eval:memory": "tsx test/memory-eval/eval.ts",
+    "eval:semantic": "node --import tsx test/semantic-eval/run.ts",
+    "test:generator-regressions": "node --import tsx --test test/price-claims.test.ts test/price-flow.test.ts test/teaching-simulation.test.ts test/omni-training.test.ts test/unified-contracts.test.ts test/semantic-eval.test.ts",
     "eval:chat-history": "tsx test/memory-eval/chat-history-eval.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts test/*.test.mjs"

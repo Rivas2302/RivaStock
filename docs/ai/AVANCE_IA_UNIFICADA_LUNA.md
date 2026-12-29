@@ -81,3 +81,11 @@ El Bridge 2.4.17 negocia el protocolo de revisión por destino. Un Bridge anteri
 Se amplió el flujo de GitHub Actions para ejecutar validaciones del repositorio y del Bridge en Windows y Linux al subir a esta rama. Su resultado remoto debe registrarse por separado. Los cambios requieren actualizar coordinadamente esquema, `omni-worker` y Bridge 2.4.17 en un futuro entorno autorizado. No se realizó ese despliegue.
 
 Quedan pendientes la revisión previa de cambios de código del generador y las pruebas completas con Luna real, agentes y servicios aislados. La aceptación integral continúa pendiente.
+
+## 2026-12-29 · Evaluación semántica y Windows
+
+El [workflow 26](https://github.com/Rivas2302/RivaStock/actions/runs/52503949006) del commit `16a67a5` terminó correctamente en GitHub. Pasaron aplicación en Linux y Bridge en Windows y Linux. En Windows, el Bridge aprobó 370 pruebas, omitió una y aprobó la prueba adicional del actualizador. No se verificó una instalación interactiva en una PC Windows.
+
+Se incorporó `eval:semantic` con 24 casos sintéticos, hechos y decisiones esperados, criterios críticos y límite de repeticiones. La ejecución real es optativa y no conecta herramientas ni canales. La muestra real de un caso solicitó Luna con esfuerzo muy alto. El proveedor falló antes de obtener una respuesta. El resultado está en `docs/ai/semantic-eval-luna-20261229.json`. Un diagnóstico adicional del SDK no permitió clasificar el fallo. No se obtuvo una tasa de calidad válida.
+
+La siguiente validación de GitHub incluye la aplicación completa en Windows y Linux y una batería explícita de regresiones del generador. Los cambios de código del generador siguen sujetos a revisión de código y pruebas antes de cualquier promoción. La revisión automática de propuestas de código desde la aplicación continúa pendiente.

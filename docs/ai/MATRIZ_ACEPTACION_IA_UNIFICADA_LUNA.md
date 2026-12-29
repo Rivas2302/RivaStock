@@ -158,3 +158,7 @@ Los 100 estados integrales permanecen pendientes. La evidencia local no acredita
 
 - K4 · `scripts/test-ai-change-preflight.mjs`, `src/components/knowledge/DocumentSkillAccess.test.tsx` y `tools/rivastock-ai-bridge/test/teaching-simulation.test.ts`. Verifica parcialmente la selección y revisión de Skills por destino y el rechazo de cambios sin permiso. Usa datos sintéticos y un sustituto de la distancia vectorial y de la inferencia.
 - K4 aporta evidencia de componentes para 44, 45, 48, 51, 63, 67 y 68. Ningún escenario se considera aceptado integralmente por estas pruebas. Los 100 siguen pendientes.
+
+## 2026-12-29 · Evaluación semántica disponible
+
+Se incorporó un conjunto de 24 casos en `tools/rivastock-ai-bridge/test/semantic-eval/cases.ts` para referencias, precios, políticas y decisiones de atención. La rúbrica heurística usa datos sintéticos y requiere revisión de respuestas. El intento real de un caso falló en el proveedor y no produjo respuesta. Ver `docs/ai/semantic-eval-luna-20261229.json`. Ningún escenario integral cambia de estado.

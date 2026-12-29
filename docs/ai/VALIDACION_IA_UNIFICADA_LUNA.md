@@ -199,3 +199,11 @@ La prueba SQL `scripts/test-ai-change-preflight.mjs` ejecuta la migración nueva
 La suite general local pasó 292 archivos y 1.592 pruebas Vitest, además de 21 pruebas Node. El Bridge 2.4.17 pasó typecheck y 362 pruebas, con una omitida por plataforma, excluyendo los dos archivos MCP de sockets. Pasaron lint, compilación, revisión de secretos y presupuesto de 33 rutas. Los valores de Supabase usados para compilar fueron ficticios. Se añadió ejecución de CI en la rama de trabajo para Windows y Linux. Su resultado requiere verificación en GitHub.
 
 La prueba de selector usa un sustituto para la distancia vectorial. Quedan pendientes la calidad semántica real, la ejecución de agentes con herramientas, Luna real y los 100 escenarios integrales. No se modificaron main, staging compartido ni producción.
+
+## 2026-12-29 · CI y evaluación de Luna
+
+El [workflow 26](https://github.com/Rivas2302/RivaStock/actions/runs/52503949006) sobre `16a67a5aac9e557ebf56bd976cc2405904a73272` terminó con éxito. La aplicación pasó en Linux. El Bridge pasó typecheck y pruebas en Windows y Linux. Windows registró 370 pruebas aprobadas y una omitida, más la prueba del actualizador heredado.
+
+Se agregaron 24 casos semánticos y una rúbrica heurística por hechos y decisiones. La prueba unitaria de la rúbrica y la batería de 120 regresiones del generador pasaron. La ejecución real acotada a un caso con `gpt-6-luna` y `xhigh` devolvió un error de generación. El SDK directo también falló sin una categoría identificable. El resultado se conserva en `semantic-eval-luna-20261229.json`. La prueba no acredita calidad semántica ni aceptación integral.
+
+La nueva ejecución de CI agrega la aplicación Windows. La validación de instalación y actualización en una PC, Supabase descartable, herramientas reales y los 100 escenarios integrales continúa pendiente.

@@ -30,7 +30,11 @@ permissions:
 
 jobs:
   app:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       # The repository contains historical gitlinks without .gitmodules.
       # Fetch only the requested commit without initializing submodules.
@@ -96,6 +100,9 @@ jobs:
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: tools/rivastock-ai-bridge
         run: npm run typecheck
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: tools/rivastock-ai-bridge
+        run: npm run test:generator-regressions
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: tools/rivastock-ai-bridge
         run: npm test
