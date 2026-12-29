@@ -65,6 +65,7 @@ beforeAll(async () => {
       || file === '20261228228000_ai_catalog_price_identity.sql'
       || file === '20261228229000_ai_destination_skill_review.sql'
       || file === '20261228230000_ai_unified_catalog_legacy_faq_guard.sql'
+      || file === '20261228231000_ai_automation_weekly_recovery.sql'
       || file === '20261112211000_i53_confirmed_actions_and_timings.sql'
       || file === '20261112222454_i53_stage4_relevance_and_errors.sql'
       || file === '20261103225950_platform_suspension_write_guards.sql'

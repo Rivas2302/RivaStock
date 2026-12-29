@@ -259,3 +259,7 @@ Se probaron variantes con el mismo nombre y distintos precios, referencias malfo
 ## 2026-12-29 · Lectura de resúmenes
 
 La prueba de compactación verifica que correos, teléfonos, precios y credenciales identificables no pasen desde un resumen almacenado a los prompts de respuesta o compactación. También verifica el filtrado de la salida. El filtro usa patrones y no garantiza detectar toda información sensible. Las pruebas dirigidas y el typecheck pasaron localmente. CI pendiente para esta revisión.
+
+## 2026-12-29 · Recuperación de automatizaciones
+
+El [workflow 36](https://github.com/Rivas2302/RivaStock/actions/runs/52512979236) aprobó aplicación, Bridge y navegador en Windows y Linux. El nuevo SQL de recuperación pasó `node --test scripts/test-ai-automations.mjs` con PostgreSQL WASM y reloj explícito. Incluye una semana omitida, dos transiciones de horario y la prohibición de recuperar una ocurrencia anterior a la activación. La prueba financiera aislada aprobó sus 18 casos. La ejecución con pg_cron en un servicio aislado sigue pendiente.

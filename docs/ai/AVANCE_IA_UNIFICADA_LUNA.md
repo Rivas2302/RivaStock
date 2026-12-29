@@ -145,3 +145,11 @@ Las 41 pruebas dirigidas de precios, respuestas rápidas y ciclo del trabajador 
 ## 2026-12-29 · Privacidad de memoria
 
 Bridge 2.4.22 vuelve a omitir contactos, números, precios y credenciales al leer resúmenes guardados para generar o compactar. También se filtran credenciales identificables en el resultado de compactación. Se probaron entradas sintéticas de resúmenes antiguos y una salida del proveedor de prueba. Pasaron 40 pruebas dirigidas y el typecheck.
+
+## 2026-12-29 · Recuperación de informes programados
+
+El [workflow 36](https://github.com/Rivas2302/RivaStock/actions/runs/52512979236) aprobó los seis trabajos de Windows y Linux. Corresponde al Bridge 2.4.21 y al ajuste de variantes. La revisión 2.4.22 añade el filtrado de resúmenes y requiere su propia CI.
+
+La migración `20261228231000_ai_automation_weekly_recovery.sql` permite recuperar el último informe semanal vencido cuando el programador vuelve a funcionar. Usa la fecha local de la ejecución prevista y no genera informes anteriores a la activación. Una reactivación no vuelve a ejecutar el período ya registrado. La recuperación no acumula semanas anteriores. Las reglas siguen sujetas a permisos y a la disponibilidad del programador.
+
+Las pruebas SQL locales cubren recuperación al día siguiente, duplicados, activación futura y cambios de hora de Nueva York. También pasó la prueba financiera aislada tras actualizar su lista de migraciones excluidas. La nueva migración no se aplicó a ningún servicio remoto.

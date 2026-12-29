@@ -183,3 +183,5 @@ La batería de navegador del workflow 30 aprobó 34 pruebas en Windows y 34 en L
 - C6 · `tools/rivastock-ai-bridge/test/price-claims.test.ts` añade variantes con nombre idéntico, precio no publicado y validación de etiquetas. Evidencia parcial para 39 a 42, sin cambio en la aceptación integral.
 
 - M5 · `tools/rivastock-ai-bridge/test/compaction.test.ts` verifica el filtrado al reutilizar resúmenes y al guardar la salida de compactación. Es evidencia parcial de memoria, sin aceptación integral.
+
+- Z2 · `scripts/test-ai-automations.mjs` cubre la recuperación de informes semanales y cambios de horario con PostgreSQL WASM. Aporta evidencia parcial a 95, 96, 98, 99 y 100. No se ejecutó pg_cron en una instancia aislada.

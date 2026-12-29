@@ -26,6 +26,7 @@ test('internal automation produces idempotent weekly and threshold reports witho
       INSERT INTO products VALUES ('${product}','${own}','Auricular',2),(gen_random_uuid(),'${other}','Privado',0);
     `);
     await db.exec(await readFile(new URL('../supabase/migrations/20261228215000_ai_internal_automations.sql',import.meta.url),'utf8'));
+    await db.exec(await readFile(new URL('../supabase/migrations/20261228231000_ai_automation_weekly_recovery.sql',import.meta.url),'utf8'));
     await db.exec(`SET ROLE authenticated; SET test.uid='${own}';`);
     const manage=async(action,id=null,data=null,revision=null)=>(await q(
       'SELECT ai_internal_automation_manage($1,$2,$3::jsonb,$4) AS data',
@@ -39,7 +40,7 @@ test('internal automation produces idempotent weekly and threshold reports witho
     await assert.rejects(manage('activate',first.id,null,first.revision),/programador/);
     await db.exec(`SET test.uid='${other}';`);
     await assert.rejects(manage('history',first.id),/inválida/);
-    await db.exec('RESET ROLE; UPDATE ai_internal_automations SET active=true');
+    await db.exec(`RESET ROLE; UPDATE ai_internal_automations SET active=true; UPDATE ai_internal_automations SET activated_at='2026-12-28T12:00:00Z'`);
     const tick=async(time)=>(await q('SELECT ai_internal_automation_tick($1::timestamptz) AS n',[time]))[0].n;
     assert.equal(await tick('2026-12-28T13:00:00Z'),2);
     assert.equal(await tick('2026-12-28T13:05:00Z'),0);
@@ -48,7 +49,18 @@ test('internal automation produces idempotent weekly and threshold reports witho
     await q('UPDATE products SET stock=1 WHERE id=$1',[product]);
     assert.equal(await tick('2026-12-28T13:15:00Z'),1);
     assert.equal(await tick('2027-01-04T13:00:00Z'),1);
-    assert.equal((await q('SELECT count(*)::int AS n FROM ai_internal_automation_runs WHERE owner_uid=$1',[own]))[0].n,4);
+    // A missed Monday is recovered on Tuesday using Monday's report window.
+    assert.equal(await tick('2027-01-19T13:00:00Z'),1);
+    const recovered=(await q("SELECT result FROM ai_internal_automation_runs WHERE event_key='week:2027-01-18'"))[0].result;
+    assert.deepEqual(recovered.periodo,{desde:'2027-01-11',hasta:'2027-01-17'});
+    assert.equal(await tick('2027-01-20T13:00:00Z'),0);
+    // The next Monday before the configured hour is not due yet.
+    assert.equal(await tick('2027-01-25T11:59:00Z'),0);
+    // A newly activated schedule never generates a report for an earlier due date.
+    await q("UPDATE ai_internal_automations SET activated_at='2027-02-03T12:00:00Z' WHERE id=$1",[first.id]);
+    assert.equal(await tick('2027-02-03T13:00:00Z'),0);
+    assert.equal(await tick('2027-02-08T13:00:00Z'),1);
+    assert.equal((await q('SELECT count(*)::int AS n FROM ai_internal_automation_runs WHERE owner_uid=$1',[own]))[0].n,6);
     assert.equal((await q('SELECT count(*)::int AS n FROM ai_internal_automations WHERE last_error IS NOT NULL'))[0].n,0);
     await db.exec("SET test.suspended='true'");
     assert.equal(await tick('2027-01-11T13:00:00Z'),0);
@@ -58,5 +70,14 @@ test('internal automation produces idempotent weekly and threshold reports witho
     assert.equal((await manage('history',second.id)).length,2);
     const edited=await manage('edit',second.id,{...base,name:'Stock nuevo',kind:'low_stock',threshold:4},second.revision);
     assert.equal(edited.items.find(a=>a.id===second.id).active,false);
+    await db.exec('RESET ROLE');
+    // A skipped local hour in spring and a repeated hour in autumn each produce one report.
+    await q("UPDATE ai_internal_automations SET timezone='America/New_York',weekday=0,hour=2,last_period=NULL,retry_after=NULL,activated_at='2026-03-01T00:00:00Z' WHERE id=$1",[first.id]);
+    assert.equal(await tick('2026-03-08T07:30:00Z'),1);
+    assert.equal(await tick('2026-03-08T07:45:00Z'),0);
+    await q('UPDATE ai_internal_automations SET hour=1 WHERE id=$1',[first.id]);
+    assert.equal(await tick('2026-11-01T05:30:00Z'),0);
+    assert.equal(await tick('2026-11-01T06:30:00Z'),1);
+    assert.equal(await tick('2026-11-01T06:45:00Z'),0);
   } finally {await db.close();}
 });
