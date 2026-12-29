@@ -21,3 +21,7 @@ La comparación de tiempos es de ejecución local con un proveedor simulado y va
 La validación real exige 23 respuestas del proveedor, un control determinista identificado, al menos 95 % en ambos porcentajes, cero respuestas vacías y cero fallos críticos. El evaluador registra por separado las respuestas vacías y la rúbrica v3. La opción de memoria requiere la caché local y usa almacenamiento temporal. Para certificar persistencia se necesita una instancia aislada y verificar escritura, recuperación, actualización y olvido.
 
 El procedimiento privado sigue en `tools/rivastock-ai-bridge/windows/validate-luna.ps1 -IncludeMemory`. No inicia el trabajador ni envía mensajes. Los 100 escenarios integrales permanecen pendientes hasta ejecutar y revisar los recorridos reales en entornos autorizados.
+
+## CI de la revisión integrada
+
+El [workflow 52601909249](https://github.com/Rivas2302/RivaStock/actions/runs/52601909249) aprobó los seis trabajos de aplicación, Bridge y navegador en Windows y Linux para `fde4f22`. Los navegadores y las pruebas de servicios usan datos de prueba. Esta CI no ejecutó Luna real ni Supabase remoto y no acredita los 100 escenarios integrales.
