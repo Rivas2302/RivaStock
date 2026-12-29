@@ -22,6 +22,9 @@ on:
       - 'scripts/test-ai-*.mjs'
       - 'package.json'
       - 'package-lock.json'
+      - 'e2e/ai-unified.spec.ts'
+      - 'e2e/fixtures/ai-unified.*'
+      - 'playwright.ai-unified.config.ts'
       - 'public/downloads/rivastock-ai-bridge-updater.ps1'
       - '.github/workflows/ai-bridge-validation.yml'
 
@@ -108,3 +111,29 @@ jobs:
         run: npm test
       - if: ${{ !cancelled() && runner.os == 'Windows' && steps.install.outcome == 'success' }}
         run: node --test scripts/test-ai-bridge-legacy-updater.mjs
+
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout source without submodules
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git init .
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '[:space:]')
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-recurse-submodules --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git -c advice.detachedHead=false checkout --detach --no-recurse-submodules FETCH_HEAD
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - if: ${{ runner.os == 'Linux' }}
+        run: npx playwright install --with-deps chromium
+      - if: ${{ runner.os == 'Windows' }}
+        run: npx playwright install chromium
+      - run: npm run test:e2e:ai-unified

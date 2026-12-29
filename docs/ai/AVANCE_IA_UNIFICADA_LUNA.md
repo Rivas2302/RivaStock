@@ -89,3 +89,11 @@ El [workflow 26](https://github.com/Rivas2302/RivaStock/actions/runs/52503949006
 Se incorporó `eval:semantic` con 24 casos sintéticos, hechos y decisiones esperados, criterios críticos y límite de repeticiones. La ejecución real es optativa y no conecta herramientas ni canales. La muestra real de un caso solicitó Luna con esfuerzo muy alto. El proveedor falló antes de obtener una respuesta. El resultado está en `docs/ai/semantic-eval-luna-20261229.json`. Un diagnóstico adicional del SDK no permitió clasificar el fallo. No se obtuvo una tasa de calidad válida.
 
 La siguiente validación de GitHub incluye la aplicación completa en Windows y Linux y una batería explícita de regresiones del generador. Los cambios de código del generador siguen sujetos a revisión de código y pruebas antes de cualquier promoción. La revisión automática de propuestas de código desde la aplicación continúa pendiente.
+
+## 2026-12-29 · Aplicación Windows y navegador
+
+El [workflow 27](https://github.com/Rivas2302/RivaStock/actions/runs/52505154008) del commit `02fbc94` terminó correctamente en Windows y Linux. La aplicación aprobó 1.592 pruebas Vitest y 21 Node en ambos sistemas, además de lint, compilación y controles. El Bridge Windows aprobó 371 pruebas y omitió una, más la prueba del actualizador. Linux aprobó 370 y omitió dos.
+
+Se agregó una batería Playwright aislada para las pantallas de IA y la revisión de Skills en cinco anchos y dos temas. La CI instala Chromium en Windows y Linux y ejecuta la batería con un host Supabase inválido y peticiones interceptadas. También incluye los recorridos existentes de la interfaz de IA en escritorio y emulación móvil. Las respuestas de API del navegador son datos de prueba.
+
+El intento local no inició Chromium porque falta su ejecutable. La ejecución en CI de navegador queda registrada por separado. Los escenarios de aceptación integral siguen pendientes.

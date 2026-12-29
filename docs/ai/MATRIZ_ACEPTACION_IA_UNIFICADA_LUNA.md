@@ -162,3 +162,8 @@ Los 100 estados integrales permanecen pendientes. La evidencia local no acredita
 ## 2026-12-29 · Evaluación semántica disponible
 
 Se incorporó un conjunto de 24 casos en `tools/rivastock-ai-bridge/test/semantic-eval/cases.ts` para referencias, precios, políticas y decisiones de atención. La rúbrica heurística usa datos sintéticos y requiere revisión de respuestas. El intento real de un caso falló en el proveedor y no produjo respuesta. Ver `docs/ai/semantic-eval-luna-20261229.json`. Ningún escenario integral cambia de estado.
+
+## 2026-12-29 · Navegador aislado
+
+- B1 · `e2e/ai-unified.spec.ts` y `e2e/ai-mobile.spec.ts` bajo `playwright.ai-unified.config.ts`. La batería usa interfaz real con API interceptada y datos sintéticos. Incluye revisión y permisos de Skills en diferentes tamaños y temas. No demuestra acceso real a Supabase ni Luna.
+- La ejecución local quedó bloqueada por Chromium ausente. Se configuró su ejecución en GitHub Actions Windows y Linux para verificar B1 en una revisión concreta.

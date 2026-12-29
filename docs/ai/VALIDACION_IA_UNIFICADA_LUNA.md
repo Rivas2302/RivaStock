@@ -207,3 +207,9 @@ El [workflow 26](https://github.com/Rivas2302/RivaStock/actions/runs/52503949006
 Se agregaron 24 casos semánticos y una rúbrica heurística por hechos y decisiones. La prueba unitaria de la rúbrica y la batería de 120 regresiones del generador pasaron. La ejecución real acotada a un caso con `gpt-6-luna` y `xhigh` devolvió un error de generación. El SDK directo también falló sin una categoría identificable. El resultado se conserva en `semantic-eval-luna-20261229.json`. La prueba no acredita calidad semántica ni aceptación integral.
 
 La nueva ejecución de CI agrega la aplicación Windows. La validación de instalación y actualización en una PC, Supabase descartable, herramientas reales y los 100 escenarios integrales continúa pendiente.
+
+## 2026-12-29 · Aplicación Windows
+
+En el [workflow 27](https://github.com/Rivas2302/RivaStock/actions/runs/52505154008), commit `02fbc94`, pasaron los cuatro jobs de aplicación y Bridge en Windows y Linux. En ambos sistemas la aplicación aprobó 292 archivos, 1.592 pruebas Vitest y 21 Node. El Bridge Windows aprobó 371 pruebas y omitió una, más la prueba del actualizador heredado. Linux aprobó 370 y omitió dos.
+
+`npm run test:e2e:ai-unified -- --list` encontró 41 pruebas. El intento local de dos casos no llegó a las aserciones por falta del ejecutable Chromium. Se agregó un job de navegador para Windows y Linux. Usa Chromium con emulación de tamaño y tema, una interfaz real con API interceptada y datos de prueba. No acredita servicios reales ni instalación interactiva.
