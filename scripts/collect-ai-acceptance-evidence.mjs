@@ -60,7 +60,7 @@ async function main() {
         encoding: 'utf8', timeout: 180_000, maxBuffer: 16 * 1024 * 1024, windowsHide: true,
         env: { ...Object.fromEntries(['PATH', 'Path', 'SystemRoot', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP'].flatMap(key =>
           process.env[key] ? [[key, process.env[key]]] : [])), HOME: temp, USERPROFILE: temp,
-          VITE_SUPABASE_URL: 'https://example.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_public_key' } });
+          VITE_SUPABASE_URL: 'http://127.0.0.1:54321', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_public_key' } });
       let counts = null, measurement = null;
       if (kind === 'benchmark') {
         try {

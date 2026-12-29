@@ -53,7 +53,7 @@ export default defineConfig(() => {
     // Tests must never depend on a developer's Supabase credentials.
     test: {
       env: {
-        VITE_SUPABASE_URL: 'https://example.supabase.co',
+        VITE_SUPABASE_URL: 'http://127.0.0.1:54321',
         VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_public_key',
       },
     },

@@ -46,13 +46,13 @@ Actualización posterior: se leyó el informe Windows de Astra con 126 pruebas d
 | 33 | Color sin stock | C2 | Pendiente |
 | 34 | Presupuesto inclusivo | C1 | Pendiente |
 | 35 | Orden por precio | C3 | Pendiente |
-| 36 | Más opciones sin repetición | C1 | Pendiente |
+| 36 | Más opciones sin repetición | C12 | Pendiente |
 | 37 | Opciones agotadas | C1 | Pendiente |
 | 38 | Foto faltante | C7 | Pendiente |
 | 39 | Precio oculto | C4 | Pendiente |
 | 40 | Precio cambiado antes de confirmar | A1 | Pendiente |
 | 41 | Variante agotada | A1 | Pendiente |
-| 42 | Sin disponibilidad inmediata | C3 | Pendiente |
+| 42 | Sin disponibilidad inmediata | C12 | Pendiente |
 | | **Conocimientos y búsqueda** | | |
 | 43 | Regla obligatoria con más de 40 | K1 | Pendiente |
 | 44 | Selección por sinónimos | K2 | Pendiente |
@@ -225,3 +225,4 @@ La ejecución del recopilador sobre el árbol `c6d8c3644d33743f750a75b614b55fc36
 ## 2026-12-29 · Atención V3
 
 - C11 · `tools/rivastock-ai-bridge/test/catalog-sdk-output.test.ts`, `tools/rivastock-ai-bridge/test/luna-reported-evidence.test.ts`, `src/lib/omnichannel/omniCodexIntelligence.migration.test.mjs` y `src/lib/omnichannel/conversationMemory.migration.test.mjs` aportan evidencia parcial de foto contextual, variante y mínimo mayorista. La evidencia de cinco respuestas reales proviene del candidato probado por Astra. La selección de imagen se prueba con PostgreSQL local y transporte sustituido. Los 100 estados integrales permanecen pendientes.
+- C12 · `tools/rivastock-ai-bridge/test/catalog-sdk-output.test.ts` y `tools/rivastock-ai-bridge/test/semantic-eval.test.ts` verifican opciones anotadas por ID, reglas mayoristas y disponibilidad con datos sintéticos. La rúbrica separa afirmaciones de pedidos sin verificar. Estos controles no demuestran entrega de fotos ni aceptación integral.
