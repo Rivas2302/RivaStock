@@ -193,6 +193,8 @@ export function hasSupportedPrices(answer: string, products: CatalogBotProduct[]
     // This catches a multi-item quote instead of borrowing the nearest item.
     if (allClaims.length === 1) {
       const references = referencesFor(segment, products, families, allExactMentions, question);
+      const sharedItemLanguage = /\b(?:ambos|ambas|los dos|las dos|cada uno|cada una|cuestan|salen|valen)\b/i.test(segment);
+      if (sharedItemLanguage && references.size < 2) return false;
       if (!supportedByReferences(allClaims, references, products)) return false;
       continue;
     }

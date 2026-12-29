@@ -88,7 +88,7 @@ const windowsPriceCases: Array<[string,string,string,CatalogBotProduct[],boolean
   ['P1 rejects a wrong amount with an ARS prefix','El Auricular S20 Rosa sale ARS 25.900.','Busco Auricular S20 Rosa',products,false],
   ['P2 rejects a wrong amount written as mil pesos','El Auricular S20 Rosa sale 30 mil pesos.','Busco Auricular S20 Rosa',products,false],
   ['P3 checks one shared amount against every named variant','El Auricular S20 Rosa y el Auricular S20 Azul cuestan $25.900 cada uno.','Busco ambos modelos',products,false],
-  ['P4 rejects a known product price attached to an unknown product','El Auricular S20 Rosa sale $21.900 y el Parlante GTS cuesta $21.900.','Busco esos productos',products,false],
+  ['P4 rejects a shared price for one known and one unknown product','El Auricular S20 Rosa y el parlante gts cuestan $21.900 cada uno.','Busco esos productos',products,false],
   ['P5 resolves a shortened variant name from the customer question','Auricular S20 Rosa $21.900 y el azul $21.900.','¿Cuánto cuestan Auricular S20 Rosa y Auricular S20 Azul?',products,false],
   ['P6 rejects a price hidden from public catalogue evidence','El Auricular S20 Rosa sale ARS 21.900.','Busco Auricular S20 Rosa',[product('Auricular S20 Rosa',null),products[1]],false],
   ['P7 rejects a variant that is absent from the catalogue','El Auricular S20 Verde sale $21.900.','Busco Auricular S20 Verde',products,false],
