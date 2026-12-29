@@ -14,8 +14,12 @@ const lifecycle='20261104002800_platform_account_lifecycle.sql';
 
 test('Supabase diagnostics retain only safe migration and error identifiers',()=>{
   const output='Applying migration 20261104002800_platform_account_lifecycle.sql...\nERROR secret=private (SQLSTATE 42P01)';
-  assert.deepEqual(supabaseDiagnostic(output,['start']),{operation:'start',category:'migration',
-    last_migration:lifecycle,sqlstate:'42P01'});
+  const result=supabaseDiagnostic(output,['start']);
+  assert.equal(result.operation,'start');
+  assert.equal(result.category,'migration');
+  assert.equal(result.last_migration,lifecycle);
+  assert.equal(result.sqlstate,'42P01');
+  assert.doesNotMatch(JSON.stringify(result.hints),/secret|private/);
 });
 
 test('preflight accepts only a local Docker endpoint and returns it',()=>{

@@ -46,9 +46,19 @@ export function supabaseDiagnostic(output,args,timedOut=false) {
     [/health.?check|unhealthy/i,'health_check'],[/failed to pull|pull access denied|manifest unknown/i,'image_pull'],
     [/migration|SQLSTATE/i,'migration'],[/invalid.*config|failed to parse/i,'configuration'],
     [/network/i,'network']].find(([pattern])=>pattern.test(output))?.[1];
+  // Only fixed diagnostic vocabulary is allowed through. SQL, paths, tokens,
+  // connection strings and arbitrary container output are never printed.
+  const words=new Set(('error failed failure fatal panic cannot could not unable to the a an of for from in on at ' +
+    'start starting started stop stopping create creating created connect connecting connection refused reset timeout timed out ' +
+    'docker container containers image images pull pulling network endpoint daemon response status exit code exited unhealthy ' +
+    'health check permission denied access forbidden no such file directory exists invalid argument configuration config ' +
+    'database db postgres migration migrations apply applying execute executing statement syntax already in use allocated ' +
+    'server client socket port bind address resource exhausted memory killed signal process stopped terminated').split(' '));
+  const hints=output.split(/\r?\n/).filter(line=>/error|failed|fatal|panic|cannot|unable/i.test(line)).slice(-4)
+    .map(line=>(line.toLowerCase().match(/[a-z]+/g)??[]).slice(0,24).map(word=>words.has(word)?word:'?').join(' '));
   return {operation:args.includes('start')?'start':args.includes('stop')?'stop':args.includes('status')?'status':'version',
     ...(category?{category}:{}),...(migrations.length?{last_migration:migrations.at(-1)[0]}:{}),
-    ...(state?{sqlstate:state}:{}),...(timedOut?{timeout:true}:{})};
+    ...(state?{sqlstate:state}:{}),...(hints.length?{hints}:{}),...(timedOut?{timeout:true}:{})};
 }
 function command(exe,args,{timeout=120000,env=safeEnv(),label=exe}={}) {
   const result=spawnSync(exe,args,{encoding:'utf8',env,windowsHide:true,timeout,maxBuffer:16*1024*1024});
@@ -57,6 +67,10 @@ function command(exe,args,{timeout=120000,env=safeEnv(),label=exe}={}) {
     if(label==='supabase') {
       const output=(result.stdout??'')+'\n'+(result.stderr??'');
       error.diagnostic=supabaseDiagnostic(output,args,result.error?.code==='ETIMEDOUT');
+      if(Number.isInteger(result.status)) error.diagnostic.exit_code=result.status;
+      if(/^SIG[A-Z]+$/.test(result.signal??'')) error.diagnostic.signal=result.signal;
+      if(['ENOBUFS','ENOENT','EACCES','ETIMEDOUT'].includes(result.error?.code)) error.diagnostic.spawn_error=result.error.code;
+      error.diagnostic.output_bytes=Buffer.byteLength(output);
     }
     throw error;
   }
