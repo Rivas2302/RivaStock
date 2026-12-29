@@ -91,3 +91,11 @@ test('unknown external calls, cron jobs and lifecycle changes fail closed',()=>{
   }
   assert.throws(()=>isolatedMigration(lifecycle,'BEGIN; COMMIT;'),/lifecycle_block_changed/);
 });
+
+test('fresh isolated quote migration drops the incompatible text default before casting',async()=>{
+  const name='0006_fk_quote_client.sql';
+  const source=await readFile(join(root,'supabase','migrations',name),'utf8');
+  const isolated=isolatedMigration(name,source);
+  assert.ok(isolated.indexOf('ALTER COLUMN client_id DROP DEFAULT')<isolated.indexOf('ALTER COLUMN client_id TYPE uuid'));
+  assert.doesNotMatch(source,/ALTER COLUMN client_id DROP DEFAULT/);
+});

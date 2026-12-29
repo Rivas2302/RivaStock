@@ -13,6 +13,15 @@ const schedules = new Map([
 
 // Only the disposable copy is transformed. Fail closed if the original block changes.
 export function isolatedMigration(name, sql) {
+  if (name === '0006_fk_quote_client.sql') {
+    // PostgreSQL cannot cast the historical text default to uuid during ALTER TYPE.
+    // This compatibility adjustment affects only the disposable fresh installation.
+    const marker='-- 2. Change column type';
+    if(!sql.includes(marker)||!sql.includes("ALTER COLUMN client_id TYPE uuid USING NULLIF(client_id, '')::uuid")) {
+      throw new Error('legacy_quote_migration_changed');
+    }
+    sql=sql.replace(marker,marker+'\nALTER TABLE quotes ALTER COLUMN client_id DROP DEFAULT;');
+  }
   if (name === lifecycle) {
     const start = sql.search(/DO \$\$\s*DECLARE\s+v_token text;/);
     const end = sql.lastIndexOf('COMMIT;');
