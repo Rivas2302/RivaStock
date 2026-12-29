@@ -169,3 +169,5 @@ Se incorporó un conjunto de 24 casos en `tools/rivastock-ai-bridge/test/semanti
 - La ejecución local quedó bloqueada por Chromium ausente. Se configuró su ejecución en GitHub Actions Windows y Linux para verificar B1 en una revisión concreta.
 
 El primer intento de navegador del workflow 28 aprobó las 20 pruebas de Skills y falló en los recorridos de la aplicación por una sesión sintética incompleta. Se corrigió el fixture para repetir la validación. No cambia el estado de aceptación integral de los 100 escenarios.
+
+El workflow 29 identificó una superposición del aviso de instalación sobre la interfaz de IA en iPhone. Se corrigió y añadió una regresión de navegador. El Bridge 2.4.18 materializa nombre y precio mediante una sola referencia de producto. Las pruebas dirigidas y de flujo aportan evidencia parcial para 29, 33 y 39 a 42. Ningún escenario se considera aceptado integralmente.

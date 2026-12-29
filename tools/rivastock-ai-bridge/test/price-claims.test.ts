@@ -60,7 +60,7 @@ const identifiedCatalog: CatalogBotProduct[] = [
 test('catalog IDs provide deterministic price references to the model', () => {
   const prompt = buildAgentPrompt({ question, products: identifiedCatalog, sources: [] });
   assert.ok(prompt.includes(`"catalogId":"${whiteId}"`));
-  assert.ok(prompt.includes(`"priceReference":"[[PRECIO:${whiteId}]]"`));
+  assert.ok(prompt.includes(`"productReference":"[[PRODUCTO:${whiteId}]]"`));
   assert.ok(prompt.includes(`"groupId":"${variantGroupId}"`));
   assert.ok(!prompt.includes('"publicPrice":34500'));
   assert.match(prompt, /objeto JSON válido/);
@@ -69,15 +69,15 @@ test('catalog IDs provide deterministic price references to the model', () => {
 test('answerTurn renders an exact catalog product ID price from the current catalog', async () => {
   const result = await answerTurn({
     question, retrievalQuestion: question, products: identifiedCatalog, sources: [], history: [], model: 'codex-luna',
-    generateCodex: async () => JSON.stringify({ message: `La Pava Eléctrica Blanca sale [[PRECIO:${whiteId}]].` }),
+    generateCodex: async () => JSON.stringify({ message: `Te paso la opción.\n• [[PRODUCTO:${whiteId}]]` }),
   });
-  assert.equal(result, 'La Pava Eléctrica Blanca sale $34.500.');
+  assert.equal(result, 'Te paso la opción.\n• Pava Eléctrica Blanca · $34.500');
 });
 
 test('answerTurn rejects an ID price assigned to a different named variant', async () => {
   const result = await answerTurn({
     question, retrievalQuestion: question, products: identifiedCatalog, sources: [], history: [], model: 'codex-luna',
-    generateCodex: async () => JSON.stringify({ message: `La Pava Eléctrica Blanca sale [[PRECIO:${blackId}]].` }),
+    generateCodex: async () => JSON.stringify({ message: `La Pava Eléctrica Blanca sale [[PRODUCTO:${blackId}]].` }),
   });
   assert.equal(result, null);
 });
@@ -85,7 +85,10 @@ test('answerTurn rejects an ID price assigned to a different named variant', asy
 test('answerTurn rejects unreferenced and unknown catalog prices in the structured response', async () => {
   for (const message of [
     'La Pava Eléctrica Blanca sale $50.000.',
-    `La Pava Eléctrica Blanca sale [[PRECIO:44444444-4444-4444-8444-444444444444]].`,
+    `[[PRODUCTO:44444444-4444-4444-8444-444444444444]]`,
+    `[[PRECIO:${whiteId}]]`,
+    `[[PRODUCTO:${whiteId}]]\n[[PRODUCTO:${whiteId}]]`,
+    `[[PRODUCTO:${whiteId}]] y [[PRODUCTO:${blackId}]]`,
   ]) {
     const result = await answerTurn({
       question, retrievalQuestion: question, products: identifiedCatalog, sources: [], history: [], model: 'codex-luna',
@@ -124,4 +127,12 @@ test('required catalog identity never quotes an unidentified product', async () 
     catalogPriceIdentity: true,
     generateCodex: async () => JSON.stringify({ message: 'La Pava Eléctrica Blanca sale $34.500.' }),
   }), null);
+});
+
+test('catalog labels and prices are rendered together for each variant ID', async () => {
+  const result = await answerTurn({
+    question, retrievalQuestion: question, products: identifiedCatalog, sources: [], history: [], model: 'codex-luna',
+    generateCodex: async () => JSON.stringify({ message: `• [[PRODUCTO:${blackId}]]\n• [[PRODUCTO:${whiteId}]]` }),
+  });
+  assert.equal(result, '• Pava Eléctrica Negra · $41.200\n• Pava Eléctrica Blanca · $34.500');
 });

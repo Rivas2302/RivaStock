@@ -42,11 +42,11 @@ test('worker completes catalog-grounded answers and fails crossed variant refere
     isStopping:()=>completed.length===2||Date.now()>deadline,canProcess:()=>true,log:()=>{},
     runtime:{fetch:transport,embedQuery:async()=>Array(384).fill(0),wait:()=>wait(5)},
     generateCodex:async ({prompt})=>JSON.stringify({message:
-      'La Pava Eléctrica Blanca sale [[PRECIO:'+(prompt.includes('PREGUNTA ACTUAL: Precio cruzado')?black:white)+']].'}),
+      (prompt.includes('PREGUNTA ACTUAL: Precio cruzado')?'La Pava Eléctrica Blanca sale ':'')+'[[PRODUCTO:'+(prompt.includes('PREGUNTA ACTUAL: Precio cruzado')?black:white)+']]'}),
   });
   assert.deepEqual(unexpected,[]);
   assert.deepEqual(completed.sort((a,b)=>a.id.localeCompare(b.id)),[
-    {action:'complete',id:'correct',answer:'La Pava Eléctrica Blanca sale $34.500.'},
+    {action:'complete',id:'correct',answer:'Pava Eléctrica Blanca · $34.500'},
     {action:'fail',id:'crossed'},
   ]);
 });

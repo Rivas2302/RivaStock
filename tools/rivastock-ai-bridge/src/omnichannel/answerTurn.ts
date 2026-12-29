@@ -64,22 +64,34 @@ function resolveCatalogPriceReferences(output: string, products: CatalogBotProdu
     if (!isCatalogId(product.id) || catalog.has(product.id.toLowerCase())) return null;
     catalog.set(product.id.toLowerCase(), product);
   }
-  const references = [...message.matchAll(/\[\[PRECIO:([0-9a-f-]{36})\]\]/gi)];
-  if (/\[\[PRECIO:/i.test(message.replace(/\[\[PRECIO:[0-9a-f-]{36}\]\]/gi, ''))) return null;
+  const referencePattern = /\[\[PRODUCTO:([0-9a-f-]{36})\]\]/gi;
+  const references = [...message.matchAll(referencePattern)];
+  const withoutReferences = message.replace(referencePattern, '');
+  if (/\[\[(?:PRODUCTO|PRECIO):/i.test(withoutReferences)) return null;
+  // Each reference occupies its own line. The catalog supplies both the label
+  // and the amount, so generated labels cannot be paired with a different ID.
+  const used = new Set<string>();
   for (const reference of references) {
-    const product = catalog.get(reference[1].toLowerCase());
+    const id = reference[1].toLowerCase();
+    const lineStart = message.lastIndexOf('\n', reference.index! - 1) + 1;
+    const lineEnd = message.indexOf('\n', reference.index! + reference[0].length);
+    const line = message.slice(lineStart, lineEnd < 0 ? undefined : lineEnd).trim();
+    if (line !== reference[0] && line !== `• ${reference[0]}` && line !== `- ${reference[0]}`) return null;
+    if (used.has(id)) return null;
+    used.add(id);
+    const product = catalog.get(id);
     if (!product || typeof product.price !== 'number' || !Number.isFinite(product.price) || product.price < 0) return null;
+    if (!product.name.trim() || /[\r\n]/.test(product.name)) return null;
     if (product.variant !== undefined && product.variant !== null && !isCatalogVariant(product.variant)) return null;
   }
-  const withoutReferences = message.replace(/\[\[PRECIO:[0-9a-f-]{36}\]\]/gi, '');
   if (/\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/i.test(withoutReferences)) return null;
   if (/\b(?:stock|quedan?|unidades?|existencias?|cantidades?)\b/i.test(withoutReferences) && /\d/.test(withoutReferences)) return null;
   const remainingClaims = priceClaims(withoutReferences);
   if (!remainingClaims || remainingClaims.length > 0) return null;
-  const rendered = message.replace(/\[\[PRECIO:([0-9a-f-]{36})\]\]/gi, (_token, id: string) => {
+  const rendered = message.replace(referencePattern, (_token, id: string) => {
     const product = catalog.get(id.toLowerCase())!;
     const amount = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(product.price!);
-    return `$${amount}`;
+    return `${product.name.trim()} · $${amount}`;
   });
   return rendered.length >= 2 && rendered.length <= 1000 ? rendered : null;
 }

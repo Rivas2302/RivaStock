@@ -101,3 +101,9 @@ El intento local no inició Chromium porque falta su ejecutable. La ejecución e
 ## 2026-12-29 · Corrección de sesión en pruebas de navegador
 
 El workflow 28 ejecutó 20 pruebas de revisión de Skills con éxito en Linux. Los recorridos móviles y de escritorio fallaron porque la sesión de prueba no incluía el indicador de contraseña configurada que exige la aplicación. Se completaron los metadatos de esa sesión y se añadieron respuestas CORS para el host inválido. La prueba bloquea cualquier otro host externo. La corrección requiere una nueva ejecución de navegador.
+
+## 2026-12-29 · Catálogo por ID y controles móviles
+
+El workflow 29 confirmó que la sesión corregida permite abrir la aplicación. En iPhone, el aviso de instalación cubría botones y hojas de la bandeja. Se evita el aviso automático en el espacio de IA y se ocultan los avisos de instalación mientras hay un diálogo modal abierto. La instalación manual sigue disponible desde Configuración.
+
+El Bridge 2.4.18 solicita referencias de producto en líneas independientes. El sistema obtiene el nombre y precio de cada ID de producto o variante y rechaza referencias desconocidas, repetidas, mezcladas con texto o con importes escritos por el modelo. Se mantienen las comprobaciones posteriores y la revalidación de catálogo antes del despacho. El flujo requiere el Bridge actualizado.

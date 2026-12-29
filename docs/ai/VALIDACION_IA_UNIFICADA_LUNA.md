@@ -217,3 +217,9 @@ En el [workflow 27](https://github.com/Rivas2302/RivaStock/actions/runs/52505154
 ## 2026-12-29 · Sesión de navegador
 
 En el [workflow 28](https://github.com/Rivas2302/RivaStock/actions/runs/52506454827) fallaron los jobs de navegador. En Linux se registraron 20 pruebas aprobadas, 13 fallidas y 8 omitidas. La sesión sintética no tenía `password_set` ni nombre de perfil, por lo que activaba la redirección obligatoria de primer ingreso. Se corrigió el fixture y se habilitaron respuestas CORS explícitas. La nueva ejecución queda pendiente de verificación.
+
+## 2026-12-29 · Regresión de instalación y catálogo
+
+En el [workflow 29](https://github.com/Rivas2302/RivaStock/actions/runs/52507779763), Linux registró 30 pruebas de navegador aprobadas, 8 omitidas y 3 fallidas. Windows también registró tres fallos por el aviso de instalación superpuesto en iPhone. Las trazas mostraron que el aviso interceptaba los clics. Se corrigió la interfaz y se agregó una prueba específica para el espacio de IA.
+
+Las 34 pruebas dirigidas de precios pasaron en el Bridge 2.4.18. La suite local sin los dos archivos MCP aprobó 364 pruebas y omitió una. Typecheck del Bridge y lint de la aplicación aprobados. La nueva salida usa nombre y precio obtenidos juntos por ID. La prueba de flujo usa transporte e inferencia de prueba. La validación completa en CI queda pendiente para esta revisión.

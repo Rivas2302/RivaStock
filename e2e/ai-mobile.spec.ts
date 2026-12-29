@@ -383,3 +383,15 @@ test('mobile new task only shows types enabled by the business modules', async (
   await expect(page.getByText('Publicación para Facebook')).toHaveCount(0);
   await expect(page.getByText('Revisar fotos')).toHaveCount(0);
 });
+
+test('iPhone AI workspace keeps installation hints away from its controls', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'iphone-mobile-ai', 'Checks the iPhone installation hint.');
+  await mockRiva(page);
+  await page.goto('/ia?view=tasks');
+  await expect(page.getByRole('button', { name: 'Nueva tarea' })).toBeVisible();
+  // The iPhone hint normally appears after 1.2 seconds.
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole('note', { name: 'Instalar RivaStock en iPhone' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Nueva tarea' }).click();
+  await expect(page.getByLabel('Contale qué necesitás')).toBeVisible();
+});

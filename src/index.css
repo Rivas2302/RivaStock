@@ -24,6 +24,11 @@ body.pwa-install-notice-visible .app-content {
   padding-bottom: calc(9rem + env(safe-area-inset-bottom)) !important;
 }
 
+/* Installation hints must never cover an active dialog or bottom sheet. */
+body:has([aria-modal="true"]) .pwa-install-hint {
+  display: none !important;
+}
+
 body.pwa-install-notice-visible .auth-v2-main {
   padding-bottom: calc(10rem + env(safe-area-inset-bottom));
 }
