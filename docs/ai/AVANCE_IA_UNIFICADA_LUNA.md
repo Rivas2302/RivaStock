@@ -271,3 +271,5 @@ Se añadieron regresiones del trabajador y una prueba con funciones SQL de conte
 La medición `benchmark-catalogo-contexto-20261229.json` usa 1.000 iteraciones por caso y un proveedor de prueba. La tarjeta idéntica y el estado vacío registraron cero llamadas al proveedor simulado. El contexto adicional y la generación forzada registraron una llamada por iteración. Los tiempos son locales y no miden la latencia ni los tokens de Luna.
 
 U5 mantiene pendiente la medición con Luna real. U0–U8 conservan sus criterios de aceptación y la matriz de 100 escenarios sigue pendiente de validación integral con servicios aislados. No se instaló ni activó el Bridge y no se modificaron entornos compartidos.
+
+La ejecución general local aprobó 1.609 pruebas Vitest y 24 pruebas Node. El recopilador de los 100 escenarios registró 44 suites aprobadas con 334 pruebas, una medición sintética de cola y cinco rutas reservadas a navegador o configuración. Ver `aceptacion-evidencia-contexto-precios-20261229.json`. El informe identifica el árbol evaluado y conserva la aceptación integral pendiente.
