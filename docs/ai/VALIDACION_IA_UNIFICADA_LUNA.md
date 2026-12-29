@@ -255,3 +255,7 @@ El análisis de adjuntos entrantes y las tareas de fondo pasan por la misma cola
 ## 2026-12-29 · Variantes de nombre idéntico
 
 Se probaron variantes con el mismo nombre y distintos precios, referencias malformadas, etiquetas con importes y respuestas rápidas con precio oculto. Las 41 pruebas dirigidas pasaron. Las referencias se resuelven y validan por ID, incluyendo en la respuesta rápida. La CI de esta revisión sigue pendiente.
+
+## 2026-12-29 · Lectura de resúmenes
+
+La prueba de compactación verifica que correos, teléfonos, precios y credenciales identificables no pasen desde un resumen almacenado a los prompts de respuesta o compactación. También verifica el filtrado de la salida. El filtro usa patrones y no garantiza detectar toda información sensible. Las pruebas dirigidas y el typecheck pasaron localmente. CI pendiente para esta revisión.

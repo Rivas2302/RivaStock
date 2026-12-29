@@ -141,3 +141,7 @@ El análisis de adjuntos entrantes ahora comparte el límite de inferencias con 
 Bridge 2.4.21 presenta el atributo y valor de la variante cuando el nombre del producto no contiene ese valor. Cada etiqueta e importe se obtiene del mismo ID y se valida individualmente. Esto permite distinguir variantes con idéntico nombre base. Las respuestas rápidas también usan referencias de catálogo y omiten el importe cuando no está publicado. Se rechazaron etiquetas con saltos de línea, referencias incrustadas o precios.
 
 Las 41 pruebas dirigidas de precios, respuestas rápidas y ciclo del trabajador pasaron localmente. La revisión requiere CI en ambos sistemas. No se instaló el Bridge.
+
+## 2026-12-29 · Privacidad de memoria
+
+Bridge 2.4.22 vuelve a omitir contactos, números, precios y credenciales al leer resúmenes guardados para generar o compactar. También se filtran credenciales identificables en el resultado de compactación. Se probaron entradas sintéticas de resúmenes antiguos y una salida del proveedor de prueba. Pasaron 40 pruebas dirigidas y el typecheck.

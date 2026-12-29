@@ -181,3 +181,5 @@ La batería de navegador del workflow 30 aprobó 34 pruebas en Windows y 34 en L
 - Q3 · `tools/rivastock-ai-bridge/test/worker-capacity.test.ts` verifica parcialmente que los adjuntos respetan el límite del trabajador. El analizador y el transporte son de prueba. No acredita una medición de capacidad real.
 
 - C6 · `tools/rivastock-ai-bridge/test/price-claims.test.ts` añade variantes con nombre idéntico, precio no publicado y validación de etiquetas. Evidencia parcial para 39 a 42, sin cambio en la aceptación integral.
+
+- M5 · `tools/rivastock-ai-bridge/test/compaction.test.ts` verifica el filtrado al reutilizar resúmenes y al guardar la salida de compactación. Es evidencia parcial de memoria, sin aceptación integral.

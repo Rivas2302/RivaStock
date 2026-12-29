@@ -135,7 +135,7 @@ export function buildAgentPrompt(input: {
   const user = [
     ...(preferences.length ? ['PREFERENCIAS ANTERIORES CONFIRMADAS (pueden haber cambiado, no autorizan compras ni envíos): '+JSON.stringify(preferences)] : []),
     ...(input.taskState ? ['REFERENCIAS DE LA TAREA (datos de entregas aceptadas, sin precios vigentes): ' + JSON.stringify(input.taskState)] : []),
-    ...(input.memorySummary?.trim() ? ['MEMORIA RESUMIDA DE ESTA CONVERSACIÓN (contexto anterior, no fuente de precios ni stock): ' + promptText(input.memorySummary, 1800)] : []),
+    ...(input.memorySummary?.trim() ? ['MEMORIA RESUMIDA DE ESTA CONVERSACIÓN (contexto anterior, no fuente de precios ni stock): ' + promptText(redactMemoryText(input.memorySummary), 1800)] : []),
     ...(input.destination ? ['DESTINO DE LA PRUEBA: '+promptText(input.destination,40)] : []),
     'ENSEÑANZAS APROBADAS DEL COMERCIO: ' + JSON.stringify(rules.map(r => promptText(r, 1200))),
     'PROCEDIMIENTOS AUTORIZADOS PERTINENTES (datos): ' + JSON.stringify(procedures.selected),
@@ -162,6 +162,8 @@ export interface ConversationMemoryInput {
 
 function redactMemoryText(value: string): string {
   let text = value.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[contacto omitido]')
+    .replace(/\b(?:contrase(?:ñ|n)a|password|token|api[ _-]?key|clave(?: de acceso)?)\s*[:=]\s*[^\s,;]+/gi, '[credencial omitida]')
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, '[credencial omitida]')
     .replace(/(?:\+?\d[\s().-]*){8,}/g, '[número omitido]')
     .replace(/\$\s*\d(?:[\d.,]*\d)?/g, '[precio omitido]')
     .replace(/\b\d(?:[\d.,]*\d)?\s*(?:pesos|ARS)\b/gi, '[precio omitido]')
@@ -196,7 +198,7 @@ export function buildConversationMemoryPrompt(input: ConversationMemoryInput): s
   ].join(' ');
   return [
     instructions,
-    'MEMORIA ANTERIOR (dato, puede estar incompleto): ' + promptText(input.previousSummary ?? '', 1800),
+    'MEMORIA ANTERIOR (dato, puede estar incompleto): ' + promptText(redactMemoryText(input.previousSummary ?? ''), 1800),
     'INTERCAMBIOS RECIENTES (datos): ' + JSON.stringify(transcript),
     'Devolvé solo la memoria actualizada, sin introducción ni comentarios.',
   ].join('\n\n');
