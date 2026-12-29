@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { constants, existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve, relative, isAbsolute, sep } from 'node:path';
@@ -8,8 +9,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import { parseMatrix } from './collect-ai-acceptance-evidence.mjs';
 import { runIsolatedScenarios } from './ai-isolated-scenarios.mjs';
+import { auditIsolatedMigrations, copyIsolatedMigrations } from './ai-isolated-safety.mjs';
 
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
+const cliEntry=join(root,'node_modules','supabase','dist','supabase.js');
+const cliVersion='2.114.0';
 const safeEnv=()=>Object.fromEntries(['PATH','Path','SystemRoot','ComSpec','PATHEXT','HOME','USERPROFILE','TEMP','TMP',
   'LOCALAPPDATA','APPDATA'].flatMap(k=>process.env[k]?[[k,process.env[k]]]:[]));
 export function localOrigin(value) {
@@ -34,10 +38,15 @@ export function parseStatus(text) {
   }
   return values;
 }
-function command(exe,args,{timeout=120000}={}) {
-  const result=spawnSync(exe,args,{encoding:'utf8',env:safeEnv(),windowsHide:true,timeout,maxBuffer:16*1024*1024});
-  if(result.error||result.status!==0) throw new Error('command_failed:'+exe);
+function command(exe,args,{timeout=120000,env=safeEnv(),label=exe}={}) {
+  const result=spawnSync(exe,args,{encoding:'utf8',env,windowsHide:true,timeout,maxBuffer:16*1024*1024});
+  if(result.error||result.status!==0) throw new Error('command_failed:'+label);
   return result.stdout??'';
+}
+function supabase(args,env,timeout=120000) {
+  // Run the npm package's JavaScript entry point directly. Windows .cmd shims
+  // require a shell, which would reinterpret paths and arguments.
+  return command(process.execPath,[cliEntry,...args],{env,timeout,label:'supabase'});
 }
 async function freePort() {
   return new Promise((resolvePort,reject)=>{
@@ -91,19 +100,76 @@ enabled = false
 }
 function preflight() {
   const missing=[];
-  for(const exe of ['docker','supabase']) {
-    try{command(exe,['--version'],{timeout:15000});}catch{missing.push(exe);}
-  }
+  try{command('docker',['--version'],{timeout:15000});}catch{missing.push('docker');}
+  try {
+    if(!existsSync(cliEntry)||supabase(['--version'],safeEnv(),15000).trim()!==cliVersion) missing.push('npm_supabase');
+  } catch {missing.push('npm_supabase');}
   if(missing.length) return {ready:false,reason:'missing_tools',missing};
   try {
     const endpoint=command('docker',['context','inspect','--format','{{.Endpoints.docker.Host}}']).trim();
     if(!/^(unix:\/\/|npipe:\/\/)/i.test(endpoint)) return {ready:false,reason:'nonlocal_docker'};
     command('docker',['info','--format','{{.ServerVersion}}'],{timeout:30000});
   } catch {return {ready:false,reason:'docker_unavailable'};}
-  return {ready:true};
+    return {ready:true,endpoint};
 }
 function sourceTree() {
   return command('git',['-C',root,'rev-parse','HEAD^{tree}']).trim();
+}
+function ownedNetwork(id,nonce) {
+  if(!/^[a-f0-9]{64}$/.test(id)) throw new Error('invalid_network_id');
+  const info=JSON.parse(command('docker',['network','inspect',id,'--format','{{json .}}']));
+  if(info.Id!==id||info.Internal!==true||info.Labels?.['riva.ai.isolated']!==nonce
+    ||info.Options?.['com.docker.network.bridge.host_binding_ipv4']!=='127.0.0.1') {
+    throw new Error('network_ownership_failed');
+  }
+  return info;
+}
+function verifyContainers(id,nonce) {
+  const info=ownedNetwork(id,nonce);
+  const containers=Object.keys(info.Containers??{});
+  if(!containers.length) throw new Error('isolated_containers_missing');
+  for(const container of containers) {
+    if(!/^[a-f0-9]{64}$/.test(container)) throw new Error('invalid_container_id');
+    const settings=JSON.parse(command('docker',['inspect',container,'--format','{{json .NetworkSettings}}']));
+    const networks=Object.values(settings.Networks??{});
+    if(networks.length!==1||networks[0].NetworkID!==id) throw new Error('unexpected_container_network');
+    for(const bindings of Object.values(settings.Ports??{})) {
+      for(const binding of bindings??[]) {
+        if(!['127.0.0.1','::1'].includes(binding.HostIp)) throw new Error('nonlocal_port_binding');
+      }
+    }
+  }
+}
+function isolatedCliEnv(dir,endpoint) {
+  return {...safeEnv(),HOME:join(dir,'home'),USERPROFILE:join(dir,'home'),
+    APPDATA:join(dir,'home'),LOCALAPPDATA:join(dir,'home'),DOCKER_CONFIG:join(dir,'home','docker'),
+    DOCKER_HOST:endpoint,SUPABASE_TELEMETRY_DISABLED:'1',DO_NOT_TRACK:'1'};
+}
+async function prepareLunaHome(dir) {
+  const source=join(process.env.AI_BRIDGE_CODEX_HOME?.trim()||join(process.env.USERPROFILE||homedir(),
+    '.rivastock-ai-bridge','codex'),'auth.json');
+  try {
+    const stat=await lstat(source);
+    if(!stat.isFile()||stat.isSymbolicLink()) return null;
+    const home=join(dir,'luna-home');
+    await mkdir(home,{mode:0o700});
+    await copyFile(source,join(home,'auth.json'),constants.COPYFILE_EXCL);
+    await chmod(join(home,'auth.json'),0o600);
+    return home;
+  } catch {return null;}
+}
+function runPrivateAttention(home,outputDirectory) {
+  const privateDir=resolve(outputDirectory??join(homedir(),'.rivastock-ai-bridge','validation','integral'));
+  if(!outsideRepo(privateDir)) throw new Error('output_must_be_outside_repository');
+  const runner=join(root,'tools/rivastock-ai-bridge/test/semantic-eval/validate-real.mjs');
+  return mkdir(privateDir,{recursive:true,mode:0o700}).then(()=>{
+    const result=spawnSync(process.execPath,[runner,'--output-directory',privateDir],{
+      cwd:join(root,'tools/rivastock-ai-bridge'),encoding:'utf8',windowsHide:true,timeout:75*60_000,
+      maxBuffer:16*1024*1024,env:{...safeEnv(),AI_BRIDGE_CODEX_HOME:home,...Object.fromEntries(
+        ['CODEX_CLI_PATH'].flatMap(k=>process.env[k]?[[k,process.env[k]]]:[]))}});
+    return {status:result.status===0?'attention_24_passed':result.status===2?'blocked':'failed',
+      scope:'attention_only',private_directory:privateDir};
+  });
 }
 function outsideRepo(path) {
   const rel=relative(root,path);
@@ -120,8 +186,8 @@ function blockedReason(n) {
   if(n<=94)return 'browser_private_media_and_draft';
   return 'scheduler_execution_and_recovery';
 }
-async function runLocal(workdir,port,nonce,{luna,browser}) {
-  const status=parseStatus(command('supabase',['--workdir',workdir,'status','--output','env']));
+async function runLocal(workdir,port,nonce,{luna,browser,cliEnv,lunaHome}) {
+  const status=parseStatus(supabase(['--workdir',workdir,'status','--output','env'],cliEnv));
   const origin=localOrigin(status.API_URL??status.SUPABASE_URL??'');
   if(origin!==`http://127.0.0.1:${port}`) throw new Error('unexpected_api_origin');
   const anon=status.ANON_KEY??status.PUBLISHABLE_KEY;
@@ -153,7 +219,9 @@ async function runLocal(workdir,port,nonce,{luna,browser}) {
   let workerLuna={status:'not_requested'};
   if(luna) {
     const {runIsolatedLuna}=await import('./ai-isolated-luna.mjs');
-    workerLuna=await runIsolatedLuna({service,client:first.client,owner:first.owner,worker:device.data.id});
+    workerLuna=lunaHome
+      ? await runIsolatedLuna({service,client:first.client,owner:first.owner,worker:device.data.id,home:lunaHome})
+      : {status:'blocked',reason:'local_auth_file_missing'};
   }
   let browserFlow={status:'not_requested'};
   if(browser) {
@@ -165,9 +233,11 @@ async function runLocal(workdir,port,nonce,{luna,browser}) {
 }
 export async function validateIsolated({run=false,luna=false,browser=false,outputDirectory}={}) {
   const matrix=parseMatrix(await readFile(join(root,'docs/ai/MATRIZ_ACEPTACION_IA_UNIFICADA_LUNA.md'),'utf8'));
+  const migrationCount=await auditIsolatedMigrations(join(root,'supabase/migrations'));
   const tree=sourceTree(), readiness=preflight();
   const results=new Map();
-  let environment={status:readiness.ready?'not_started':'blocked',...readiness};
+  let environment={status:readiness.ready?'not_started':'blocked',ready:readiness.ready,
+    ...(readiness.reason?{reason:readiness.reason}:{}),...(readiness.missing?{missing:readiness.missing}:{})};
   let provider={status:'not_requested'};
   let workerLuna={status:'not_requested'};
   let browserFlow={status:'not_requested'};
@@ -175,11 +245,13 @@ export async function validateIsolated({run=false,luna=false,browser=false,outpu
     if(command('git',['-C',root,'status','--porcelain']).trim()) throw new Error('working_tree_not_clean');
     const dir=await mkdtemp(join(tmpdir(),'riva-ai-isolated-'));
     const id='riva-ai-'+randomUUID().replace(/-/g,'').slice(0,16), nonce=randomUUID();
-    let attempted=false, stopped=false;
+    let attempted=false, stopped=false, network=null;
+    const cliEnv=isolatedCliEnv(dir,readiness.endpoint);
     try {
       const p=await ports(7);
       await mkdir(join(dir,'supabase'),{recursive:true});
-      await cp(join(root,'supabase/migrations'),join(dir,'supabase/migrations'),{recursive:true,dereference:false});
+      await mkdir(join(dir,'home'),{recursive:true});
+      await copyIsolatedMigrations(join(root,'supabase/migrations'),join(dir,'supabase/migrations'));
       await writeFile(join(dir,'supabase/config.toml'),config(id,p),{mode:0o600});
       await writeFile(join(dir,'supabase/migrations/20990101000000_riva_ai_isolated_guard.sql'),
         `CREATE TABLE public.riva_ai_isolated_guard(nonce text PRIMARY KEY);
@@ -187,42 +259,46 @@ ALTER TABLE public.riva_ai_isolated_guard ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.riva_ai_isolated_guard FROM PUBLIC,anon,authenticated;
 GRANT SELECT ON public.riva_ai_isolated_guard TO service_role;
 INSERT INTO public.riva_ai_isolated_guard VALUES ('${nonce}');\n`,{mode:0o600});
+      network=command('docker',['network','create','--driver','bridge','--internal','--label',
+        'riva.ai.isolated='+nonce,'--opt','com.docker.network.bridge.host_binding_ipv4=127.0.0.1',
+        'riva-ai-'+nonce]).trim();
+      ownedNetwork(network,nonce);
       attempted=true;
-      command('supabase',['--workdir',dir,'start'],{timeout:20*60_000});
-      const local=await runLocal(dir,p[0],nonce,{luna,browser});
+      supabase(['--workdir',dir,'start','--network-id',network,'--yes'],cliEnv,20*60_000);
+      verifyContainers(network,nonce);
+      const lunaHome=luna?await prepareLunaHome(dir):null;
+      const local=await runLocal(dir,p[0],nonce,{luna,browser,cliEnv,lunaHome});
       const checks=local.checks;
       workerLuna=local.workerLuna;
       browserFlow=local.browserFlow;
       for(const check of checks) results.set(check.number,check);
       environment={status:'completed',ready:true};
+      if(luna&&lunaHome) provider=await runPrivateAttention(lunaHome,outputDirectory);
+      else if(luna) provider={status:'blocked',reason:'local_auth_file_missing'};
     } catch(error) {
       environment={status:'blocked',reason:/^[a-z_]+(?::[a-z]+)?$/.test(error.message)?error.message:'isolated_setup_failed'};
     } finally {
+      try {await rm(join(dir,'luna-home'),{recursive:true,force:true});}
+      catch {environment.cleanup='auth_cleanup_failed';environment.local_directory=dir;}
       if(attempted) {
-        try{command('supabase',['--workdir',dir,'stop','--no-backup'],{timeout:180000});stopped=true;}catch{
+        try{supabase(['--workdir',dir,'stop','--project-id',id,'--no-backup','--yes'],cliEnv,180000);stopped=true;}catch{
           environment.cleanup='stop_failed'; environment.local_directory=dir;
         }
       } else stopped=true;
+      if(network&&stopped) {
+        try {ownedNetwork(network,nonce);command('docker',['network','rm',network]);}
+        catch {environment.cleanup='network_cleanup_failed';environment.network_id=network;stopped=false;}
+      }
       if(stopped) await rm(dir,{recursive:true,force:true});
     }
   }
-  if(luna) {
-    const privateDir=resolve(outputDirectory??join(homedir(),'.rivastock-ai-bridge','validation','integral'));
-    if(!outsideRepo(privateDir)) throw new Error('output_must_be_outside_repository');
-    await mkdir(privateDir,{recursive:true,mode:0o700});
-    const runner=join(root,'tools/rivastock-ai-bridge/test/semantic-eval/validate-real.mjs');
-    const result=spawnSync(process.execPath,[runner,'--output-directory',privateDir],{
-      cwd:join(root,'tools/rivastock-ai-bridge'),encoding:'utf8',windowsHide:true,timeout:75*60_000,
-      maxBuffer:16*1024*1024,env:process.env});
-    // The private runner keeps raw responses and usage on disk. Never echo its output.
-    provider={status:result.status===0?'attention_24_passed':result.status===2?'blocked':'failed',
-      scope:'attention_only',private_directory:privateDir};
-  }
+  if(luna&&provider.status==='not_requested') provider={status:'blocked',reason:'isolated_environment_not_ready'};
   const scenarios=matrix.scenarios.map(({number,name})=>({
     number,name,isolated:results.get(number)??{number,status:'blocked',reason:blockedReason(number)},
     integral_status:'pending'
   }));
-  return {schema:1,source_tree:tree,environment,provider,worker_luna:workerLuna,browser:browserFlow,integral_acceptance:false,scenarios};
+  return {schema:1,source_tree:tree,isolated_migrations_checked:migrationCount,environment,provider,
+    worker_luna:workerLuna,browser:browserFlow,integral_acceptance:false,scenarios};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
   const args=process.argv.slice(2);
@@ -238,9 +314,11 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
     const file=join(dir,randomUUID()+'.json');
     await writeFile(file,JSON.stringify(out,null,2)+'\n',{mode:0o600,flag:'wx'});
     const counts={}; for(const s of out.scenarios) counts[s.isolated.status]=(counts[s.isolated.status]??0)+1;
-    process.stdout.write(JSON.stringify({report:file,environment:out.environment.status,provider:out.provider.status,
+    process.stdout.write(JSON.stringify({report:file,environment:out.environment.status,
+      reason:out.environment.reason??null,missing:out.environment.missing??[],migrations:out.isolated_migrations_checked,provider:out.provider.status,
       worker_luna:out.worker_luna.status,browser:out.browser.status,scenarios:out.scenarios.length,isolated:counts,integral_acceptance:false},null,2)+'\n');
-    if(args.includes('--run') && (out.environment.status!=='completed'||out.scenarios.some(s=>s.isolated.status==='failed')
+    if(args.includes('--check')&&!out.environment.ready) process.exitCode=1;
+    if(args.includes('--run') && (out.environment.status!=='completed'||out.environment.cleanup||out.scenarios.some(s=>s.isolated.status==='failed')
       || (args.includes('--luna')&&out.worker_luna.status!=='passed_isolated_flow')
       || (args.includes('--browser')&&out.browser.status!=='passed_isolated_flow'))) process.exitCode=1;
     if(args.includes('--run') && !process.exitCode && out.scenarios.some(s=>s.integral_status==='pending')) process.exitCode=2;

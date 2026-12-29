@@ -287,3 +287,11 @@ Las regresiones dirigidas y los tipos aprobaron. La suite local del Bridge aprob
 Se preparó el ejecutor descartable de Supabase con comprobaciones parciales de enseñanza, permisos, selección de Skills y automatizaciones, además de opciones para Luna y navegador. En este entorno faltan Docker, Supabase CLI y la sesión local de Luna. La ejecución integral quedó bloqueada antes de crear servicios. No se repitió la batería de memoria temporal ni se publicaron respuestas o métricas privadas. El procedimiento está en [VALIDACION_INTEGRAL_AISLADA.md](VALIDACION_INTEGRAL_AISLADA.md).
 
 U0–U8 y los 100 escenarios conservan la aceptación integral pendiente. No se modificaron main, producción ni staging compartido y no se enviaron mensajes a clientes.
+
+## 2026-12-29 · Aislamiento de Supabase y ejecución Windows
+
+Se fijó Supabase CLI 2.114.0 como dependencia de desarrollo de npm. El ejecutor invoca su entrada JavaScript con Node y evita los intermediarios de shell de Windows. La copia descartable de la migración de ciclo de vida omite la creación de secretos y el cron que llama a la función externa. Las migraciones originales se conservan intactas. La auditoría de las 245 migraciones rechaza llamadas externas y cron desconocidos.
+
+El ejecutor crea una red Docker interna propia y verifica sus contenedores y puertos antes de crear datos ficticios. Los clientes y el navegador bloquean destinos externos y redirecciones. No se configura ningún canal de envío. Se añadió una ejecución de SQL aislado en CI y un procedimiento Windows en `scripts/windows/validate-ai-integral.ps1`.
+
+Las seis pruebas locales de aislamiento, el typecheck y el control de secretos aprobaron. El preflight local no pudo iniciar Supabase por falta de Docker. Los 100 escenarios siguen pendientes de aceptación integral. La ejecución real de Windows, Luna y los recorridos funcionales restantes requiere el entorno descrito en [VALIDACION_INTEGRAL_AISLADA.md](VALIDACION_INTEGRAL_AISLADA.md).

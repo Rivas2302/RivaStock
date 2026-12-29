@@ -1,24 +1,34 @@
 # Validación integral aislada de IA
 
-El ejecutor prepara una instancia local descartable de Supabase con un identificador único, puertos libres y todas las migraciones del repositorio. Crea dos negocios ficticios y verifica un marcador aleatorio antes de acceder a los datos. Los clientes rechazan destinos externos y redirecciones. El navegador solo puede acceder a la aplicación y al Supabase locales. No se configura ningún canal de envío.
+El ejecutor prepara una instancia local descartable de Supabase con un identificador único, puertos libres y copias verificadas de las migraciones. Crea dos negocios ficticios y verifica un marcador aleatorio antes de acceder a los datos. Los clientes rechazan destinos externos y redirecciones. El navegador restringe HTTP y WebSocket a la aplicación y al Supabase locales. No se configura ningún canal de envío.
+
+La copia temporal de la migración de ciclo de vida omite la creación de secretos de Vault y la programación de la purga externa. La migración versionada se conserva intacta. El ejecutor rechaza llamadas de red y cron desconocidas en las demás migraciones. Supabase se inicia en una red Docker interna propia, con publicación de puertos en loopback. Si detecta otra red o un puerto expuesto fuera de loopback, detiene la ejecución antes de crear los negocios de prueba.
 
 ## Preparación en Windows
 
-Usar una copia limpia de `feat/ia-unificada-luna` con Node 24, Docker Desktop en modo Linux, Supabase CLI y Git. Docker debe usar un contexto local. La CLI puede descargar imágenes durante la preparación. Para Luna se requiere la sesión autorizada del Codex Bridge y su directorio local de Codex. Si se usa una ubicación distinta, establecer `AI_BRIDGE_CODEX_HOME`. No copiar claves al repositorio.
+Usar una copia limpia de `feat/ia-unificada-luna` con Node 24, npm, Docker Desktop en modo Linux y Git. Docker debe usar un contexto local. El script verifica la rama remota e instala las dependencias y Chromium. La CLI de Supabase queda fijada en npm y puede descargar imágenes durante la preparación. Para Luna se requiere una sesión autorizada del Codex Bridge con `auth.json` local. Si se usa otra ubicación, establecer `AI_BRIDGE_CODEX_HOME`.
+
+```powershell
+.\scripts\windows\validate-ai-integral.ps1
+```
+
+El script copia temporalmente solo el archivo de autenticación a un directorio privado sin la configuración de herramientas del usuario y lo elimina al finalizar. La sesión del proveedor puede renovar sus credenciales durante la prueba. Si la autenticación se almacena únicamente en el gestor de credenciales, este procedimiento se bloquea y requiere una sesión local compatible. No copiar credenciales al repositorio. Las opciones `-CheckOnly`, `-SkipInstall`, `-SkipLuna` y `-SkipBrowser` permiten reducir la ejecución.
+
+También se puede ejecutar manualmente:
 
 ```powershell
 git switch feat/ia-unificada-luna
 git pull --ff-only
-npm ci
+npm ci --no-audit --no-fund
 npm --prefix tools/rivastock-ai-bridge ci
 npx playwright install chromium
 docker context inspect
-supabase --version
+node node_modules/supabase/dist/supabase.js --version
 npm run test:ai-isolated -- --check
 npm run test:ai-isolated -- --run --luna --browser
 ```
 
-El último comando solicita la batería de atención con el proveedor real y un turno adicional del trabajador contra el Supabase local. Puede consumir cuota de Luna. El ejecutor de atención hace una consulta previa y, si responde, las 23 consultas de proveedor y un control automático. La batería de memoria temporal ya validada no se repite. Si solo se requiere comprobar el entorno, usar `--check`. Para ejecutar los recorridos SQL sin inferencia ni navegador, usar `--run`.
+El último comando solicita la batería de atención con el proveedor real y un turno adicional del trabajador contra el Supabase local. Es la única comunicación externa prevista durante la validación y puede consumir cuota de Luna. El ejecutor de atención hace una consulta previa y, si responde, las 23 consultas de proveedor y un control automático. La batería de memoria temporal ya validada no se repite. Si solo se requiere comprobar el entorno, usar `--check`. Para ejecutar los recorridos SQL sin inferencia ni navegador, usar `--run`.
 
 ## Alcance y resultados
 

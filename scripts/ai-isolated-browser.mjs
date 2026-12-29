@@ -28,12 +28,24 @@ export async function runIsolatedBrowser({root,origin,anon,email,password,client
       await wait(500);
     }
     if(!ready) return {status:'blocked',reason:'vite_start_failed'};
-    try {browser=await chromium.launch({headless:true});}catch{return {status:'blocked',reason:'chromium_unavailable'};}
+    try {browser=await chromium.launch({headless:true,args:['--disable-background-networking',
+      '--disable-component-update','--no-first-run']});}catch{return {status:'blocked',reason:'chromium_unavailable'};}
     const context=await browser.newContext({serviceWorkers:'block'});
-    await context.route('**/*',route=>{
+    await context.route('**/*',async route=>{
       const url=new URL(route.request().url());
-      if(url.origin===web||url.origin===origin) return route.continue();
-      return route.abort();
+      if(url.origin!==web&&url.origin!==origin) return route.abort();
+      try {
+        // Do not let a local response redirect the browser to a remote service.
+        const response=await route.fetch({maxRedirects:0});
+        if(response.status()>=300&&response.status()<400) return route.abort();
+        return route.fulfill({response});
+      } catch {return route.abort();}
+    });
+    await context.routeWebSocket('**/*',socket=>{
+      const url=new URL(socket.url());
+      const allowed=new Set([web.replace('http:','ws:'),origin.replace('http:','ws:')]);
+      if(allowed.has(url.origin)) socket.connectToServer();
+      else socket.close();
     });
     const page=await context.newPage();
     await page.goto(web+'/login');

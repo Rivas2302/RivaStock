@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
 // No channel adapter is present. The transport below can only invoke local RPCs.
-export async function runIsolatedLuna({service,client,owner,worker}) {
-  const home=process.env.AI_BRIDGE_CODEX_HOME?.trim()||join(process.env.USERPROFILE||homedir(),'.rivastock-ai-bridge','codex');
-  if(!existsSync(home)) return {status:'blocked',reason:'bridge_home_missing'};
+export async function runIsolatedLuna({service,client,owner,worker,home}) {
+  if(!home||!existsSync(home)) return {status:'blocked',reason:'bridge_home_missing'};
   const {runOmnichannelLoop}=await import('../tools/rivastock-ai-bridge/src/omnichannel/loop.ts');
   const {CodexLocalProvider}=await import('../tools/rivastock-ai-bridge/src/providers.ts');
   const {DEFAULT_CODEX_SECURITY}=await import('../tools/rivastock-ai-bridge/src/types.ts');

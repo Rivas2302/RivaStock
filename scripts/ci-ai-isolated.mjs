@@ -1,0 +1,37 @@
+import { spawnSync } from 'node:child_process';
+import { readFile, rm } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { dirname, resolve, join } from 'node:path';
+
+// CI checks only the prepared SQL flows. Integral acceptance remains pending.
+const expected=[1,2,3,4,5,7,10,11,21,22,23,24,27,48,51,53,54,55,56,57,61,62,63,64,65,67,68,
+  75,76,78,79,80,82,83,84,95,96,97,98,99,100].sort((a,b)=>a-b);
+const result=spawnSync(process.execPath,['--import','tsx','scripts/validate-ai-isolated.mjs','--run'],{
+  encoding:'utf8',windowsHide:true,timeout:45*60_000,maxBuffer:4*1024*1024
+});
+try {
+  if(![1,2].includes(result.status)) throw new Error('runner_blocked_or_failed');
+  const summary=JSON.parse(result.stdout);
+  const dir=resolve(homedir(),'.rivastock-ai-bridge','validation','integral');
+  const file=resolve(summary.report);
+  if(dirname(file)!==dir||!/^[-a-f0-9]+\.json$/.test(file.split(/[\\/]/).at(-1))) throw new Error('invalid_report_path');
+  const report=JSON.parse(await readFile(file,'utf8'));
+  if(report.environment.status!=='completed'||report.environment.cleanup||report.integral_acceptance!==false
+    ||report.scenarios.length!==100) {
+    process.stderr.write(JSON.stringify({environment:report.environment.status,reason:report.environment.reason??null,
+      cleanup:report.environment.cleanup??null})+'\n');
+    throw new Error('invalid_report');
+  }
+  const passed=report.scenarios.filter(s=>s.isolated.status==='passed_isolated_flow').map(s=>s.number).sort((a,b)=>a-b);
+  if(result.status!==2||JSON.stringify(passed)!==JSON.stringify(expected)||report.scenarios.some(s=>s.isolated.status==='failed'
+    ||s.integral_status!=='pending')) {
+    const failed=report.scenarios.filter(s=>s.isolated.status==='failed').map(s=>({number:s.number,reason:s.isolated.reason}));
+    process.stderr.write(JSON.stringify({failed,passed})+'\n');
+    throw new Error('isolated_checks_failed');
+  }
+  process.stdout.write(JSON.stringify({scope:'partial_sql_only',passed:passed.length,integral_acceptance:false})+'\n');
+  await rm(file);
+} catch {
+  process.stderr.write('Isolated SQL CI blocked or failed. No integral acceptance was granted.\n');
+  process.exitCode=1;
+}

@@ -1,7 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { guardedFetch, localOrigin, parseStatus } from './validate-ai-isolated.mjs';
 import { runIsolatedScenarios } from './ai-isolated-scenarios.mjs';
+import { copyIsolatedMigrations, isolatedMigration } from './ai-isolated-safety.mjs';
+
+const root=fileURLToPath(new URL('..',import.meta.url));
+const lifecycle='20261104002800_platform_account_lifecycle.sql';
 
 test('isolated clients reject non-loopback, credentials and redirected requests',()=>{
   const origin='http://127.0.0.1:54321';
@@ -31,4 +40,35 @@ test('unavailable RPCs never produce passing isolated evidence',async()=>{
   assert.ok(checks.length>0);
   assert.equal(new Set(checks.map(c=>c.number)).size,checks.length);
   assert.ok(checks.every(c=>c.status==='failed'));
+});
+
+test('npm Supabase entry point runs through Node without a shell or global shim',()=>{
+  const cli=join(root,'node_modules','supabase','dist','supabase.js');
+  assert.equal(execFileSync(process.execPath,[cli,'--version'],{encoding:'utf8',windowsHide:true}).trim(),'2.114.0');
+});
+
+test('isolated migrations remove the external lifecycle job without changing the source',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'riva-ai-safety-test-'));
+  const source=join(root,'supabase','migrations');
+  try {
+    const original=await readFile(join(source,lifecycle),'utf8');
+    assert.match(original,/net\.http_post\(/i);
+    const count=await copyIsolatedMigrations(source,join(dir,'migrations'));
+    assert.ok(count>100);
+    const isolated=await readFile(join(dir,'migrations',lifecycle),'utf8');
+    assert.doesNotMatch(isolated,/net\.http_post\(|riva_project_url|cron\.schedule\(/i);
+    assert.match(isolated,/COMMIT;\s*$/);
+    assert.equal(await readFile(join(source,lifecycle),'utf8'),original);
+    const ai=await readFile(join(dir,'migrations','20261228215000_ai_internal_automations.sql'),'utf8');
+    assert.match(ai,/cron\.schedule\('ai-internal-automations'/);
+  } finally {await rm(dir,{recursive:true,force:true});}
+});
+
+test('unknown external calls, cron jobs and lifecycle changes fail closed',()=>{
+  for(const sql of ["SELECT net.http_post('https://example.com');","SELECT http_get('https://example.com');",
+    "SELECT cron.schedule('unknown','* * * * *','SELECT public.other()');",
+    "CREATE SERVER remote FOREIGN DATA WRAPPER postgres_fdw;","COPY x TO PROGRAM 'curl example.com';"]){
+    assert.throws(()=>isolatedMigration('future.sql',sql));
+  }
+  assert.throws(()=>isolatedMigration(lifecycle,'BEGIN; COMMIT;'),/lifecycle_block_changed/);
 });
