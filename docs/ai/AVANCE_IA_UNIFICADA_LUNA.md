@@ -161,3 +161,9 @@ La migración posterior `20261228232000_ai_automation_sales_permission.sql` vuel
 ## 2026-12-29 · Confirmación comercial con PostgreSQL
 
 Se reutilizó la base desechable de pruebas comerciales en los recorridos Playwright de acciones. La tarjeta real solicita la confirmación y la ruta de prueba ejecuta la función SQL de la migración sobre PostgreSQL WASM. Los recorridos comprueban la creación única de un presupuesto y el rechazo de un precio cambiado. La interfaz HTTP y la autenticación siguen interceptadas. Falta ejecutar esta revisión en GitHub y verificar el flujo con Supabase aislado.
+
+## 2026-12-29 · Presupuesto de herramientas
+
+El [workflow 38](https://github.com/Rivas2302/RivaStock/actions/runs/52513847985) aprobó los seis trabajos de Windows y Linux para la revisión anterior al último control de Ventas. La ejecución del flujo de confirmación con PostgreSQL está en el workflow 40.
+
+Bridge 2.4.23 limita las llamadas de herramientas por turno a 24, con cuatro simultáneas y una ventana de 180 segundos. Libera el cupo aunque falle una llamada. La búsqueda semántica del canal tiene un plazo de 1,2 segundos antes de continuar sin vector. Pasaron 53 pruebas dirigidas y el typecheck local. Falta validar esta revisión en CI.

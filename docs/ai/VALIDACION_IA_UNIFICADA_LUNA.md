@@ -271,3 +271,7 @@ La prueba SQL de automatizaciones cubre la denegación de una vista previa y de 
 ## 2026-12-29 · Interfaz y SQL comercial
 
 La prueba SQL comercial pasó localmente después de extraer su base desechable compartida. Playwright descubre los nuevos recorridos en escritorio y móvil. Su ejecución requiere Chromium en CI. La base usa PostgreSQL WASM con dependencias mínimas, sin Supabase ni envíos externos.
+
+## 2026-12-29 · Límites de herramientas
+
+Las pruebas de presupuesto comprueban límite total, concurrencia, liberación idempotente y vencimiento. La batería dirigida aprobó 53 pruebas y el typecheck. Las pruebas MCP con sockets requieren la CI de Windows y Linux en este entorno.
