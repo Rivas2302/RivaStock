@@ -245,3 +245,7 @@ Las cinco respuestas reales informadas por Astra se guardaron con su procedencia
 Para una validación posterior autorizada, comprobar primero la migración y el Bridge juntos en un entorno descartable. Las verificaciones de imagen usan PostgreSQL local y transporte sustituido. Los 100 escenarios integrales siguen pendientes.
 
 La validación de huellas semánticas normaliza finales de línea de Windows y Linux. Se reforzó la detección de ofertas para evitar adjuntar fotos cuando el turno anterior contiene varias preguntas.
+
+El recopilador de evidencia terminó sobre el árbol `0c98a8af2dcab6a416b37399e43cd3a511cb50a5`. Aprobó 42 suites con 318 pruebas, midió la cola sintética y dejó cinco rutas para validación específica. Ver `aceptacion-evidencia-atencion-v3-20261229.json`. La aceptación integral permanece pendiente.
+
+La CI de `aa43e06` aprobó los seis trabajos de Windows y Linux. Ver [workflow 52581111234](https://github.com/Rivas2302/RivaStock/actions/runs/52581111234). La validación con Luna real y los servicios aislados sigue pendiente.

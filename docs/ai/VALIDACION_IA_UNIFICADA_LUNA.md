@@ -360,3 +360,7 @@ Las pruebas PostgreSQL WASM cubren búsqueda de la variante ofrecida, selección
 La aceptación integral permanece pendiente. No se modificaron servicios remotos.
 
 La primera CI de esta revisión detectó que Git convirtió LF a CRLF en Windows y cambió la huella del conjunto semántico. El cálculo ahora normaliza CRLF a LF y conserva el resto del contenido. La regresión verifica ambos formatos y detecta cambios reales. También se rechazan ofertas con varias preguntas antes de interpretar una aceptación de foto.
+
+El recopilador sobre el árbol `0c98a8af2dcab6a416b37399e43cd3a511cb50a5` registró 42 suites aprobadas con 318 pruebas, una medición sintética y cinco rutas reservadas para navegador o configuración. El informe `aceptacion-evidencia-atencion-v3-20261229.json` relaciona la evidencia con los 100 escenarios. Ninguno quedó acreditado integralmente por ese comando.
+
+El [workflow 52581111234](https://github.com/Rivas2302/RivaStock/actions/runs/52581111234) aprobó los seis trabajos de aplicación, Bridge y navegador en Windows y Linux para `aa43e06`. El navegador usa datos y servicios interceptados. No se ejecutó Luna real ni Supabase remoto en esa CI.
