@@ -205,3 +205,7 @@ El evaluador semántico separa las respuestas del proveedor de los controles det
 ## 2026-12-29 · Medición de tokens
 
 Bridge 2.4.25 incorpora al registro del turno los contadores que entrega el SDK para entrada, caché, salida y razonamiento. Los contadores ausentes o inválidos se omiten. Las pruebas dirigidas y la compilación de tipos aprobaron con datos de prueba. Falta medir con Luna real.
+
+## 2026-12-29 · Recopilación de evidencia
+
+Se ejecutó el recopilador de referencias de los 100 escenarios. Aprobaron 37 suites con 242 pruebas y se midió la cola sintética. Cinco rutas de navegador o configuración quedan para Playwright en CI. El informe conserva los estados integrales pendientes y la huella del árbol evaluado. Las suites usan un entorno temporal sin credenciales de usuario.

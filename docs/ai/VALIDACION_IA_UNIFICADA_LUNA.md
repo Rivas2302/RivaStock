@@ -311,3 +311,9 @@ La prueba PostgreSQL WASM comprueba que consultar enseñanzas vencidas desde una
 ## 2026-12-29 · Contadores de inferencia
 
 Bridge 2.4.25 registra los contadores de tokens informados por el SDK cuando están disponibles. Se omiten datos adicionales y valores inválidos. Si el proveedor no entrega contadores, el registro no incluye ese campo. Las pruebas dirigidas verifican el filtrado y la propagación al registro del trabajador con un proveedor sustituido. La medición con Luna real sigue pendiente.
+
+## 2026-12-29 · Recopilación de evidencia de componentes
+
+El ejecutor de evidencia completó 37 suites con 242 pruebas y una medición de cola sintética. Cinco rutas de navegador o configuración requieren la ejecución Playwright específica de CI. El informe de 100 escenarios está en `aceptacion-evidencia-componentes-20261229.json`. Cada referencia conserva el resultado de su suite. La ejecución no acredita aceptación integral ni usa servicios reales.
+
+El lint y las dos pruebas del recopilador aprobaron localmente. Se aisló el entorno de las suites con credenciales de prueba y un directorio de usuario temporal.

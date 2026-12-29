@@ -201,3 +201,9 @@ Z2 incluye también la revocación y recuperación del permiso de Ventas en `scr
 - K5 · `tools/rivastock-ai-bridge/test/policy-conflict.test.ts` verifica la respuesta conservadora ante plazos explícitos incompatibles. La detección cubre una forma acotada de contradicción.
 - P4 · `src/AuthContext.background-refresh.test.tsx` verifica cambios de cuenta y cierre de sesión con respuestas de perfil tardías. Usa autenticación de prueba.
 - I1 · `scripts/test-ai-worker-postgres.mjs` conecta el trabajador real con el SQL de catálogo y verifica identidad y cambios de precio para 39, 40, 41 y 71. La inferencia y el transporte son de prueba. Estos escenarios siguen pendientes de aceptación integral.
+
+## 2026-12-29 · Evidencia ejecutable por referencia
+
+`npm run test:ai-acceptance-evidence -- --output <archivo>` ejecuta las suites referenciadas en la matriz y registra sus resultados, huellas y relación con los 100 escenarios. Se puede limitar la ejecución con `--only T1,T2`. El informe `aceptacion-evidencia-componentes-20261229.json` identifica el árbol base `26ba6b013a059c0cd7e71f34923cfaece591c105`.
+
+En esa ejecución aprobaron 37 suites con 242 pruebas, se midió la cola sintética y quedaron cinco rutas de navegador o configuración para la CI específica. La relación entre una suite y un escenario aporta evidencia parcial. La aceptación integral de los 100 escenarios sigue pendiente.
