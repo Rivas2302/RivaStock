@@ -4,6 +4,8 @@ Los 100 escenarios son el objetivo de aceptación. Una referencia indica una pru
 
 En la retoma del 28/12/2026 se corrigió la asociación de importes y productos en `hasSupportedPrices`. Las pruebas dirigidas C4 cubren precios cruzados entre variantes y `answerTurn` rechaza una respuesta generada con el cruce. Esto solo actualiza evidencia local. Los 100 estados de aceptación integral continúan pendientes.
 
+Actualización posterior: se leyó el informe Windows de Astra con 126 pruebas dirigidas aprobadas y siete hallazgos P1–P7 de asociación incorrecta. `C4` ahora incluye esas siete regresiones reproducidas, más P8–P10 como controles negativo/positivo y prefijos ARS. Cada caso pasa tanto por el verificador como por `answerTurn`. Esto amplía evidencia de componente para escenarios 29, 33, 39 y 42, pero no modifica ninguno de los 100 estados integrales. Windows informado, Luna real, Supabase aislado, navegador ejecutable y recorridos multicomponente siguen pendientes de aceptación independiente.
+
 | Nº | Escenario | Evidencia local relacionada | Estado integral |
 | --- | --- | --- | --- |
 | | **Enseñanza y versiones** | | |

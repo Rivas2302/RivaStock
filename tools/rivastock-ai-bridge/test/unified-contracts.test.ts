@@ -55,6 +55,10 @@ const prices: Array<[string,string,CatalogBotProduct[],boolean]>=[
   ['Argentine thousands separator','Auricular S20 Rosa $21.900',products,true],
   ['currency suffix','Auricular S20 Azul 25.900 pesos',products,true],
   ['currency code','Auricular S20 Azul 25900 ARS',products,true],
+  ['bare amount after an explicit price verb','Auricular S20 Rosa cuesta 21.900',products,true],
+  ['wrong bare amount after an explicit price verb','Auricular S20 Rosa cuesta 25.900',products,false],
+  ['malformed currency amount','Auricular S20 Rosa cuesta $-25.900',products,false],
+  ['currency marker without an amount','Auricular S20 Rosa sale ARS desconocido',products,false],
   ['unsupported price','Auricular S20 Rosa $20.000',products,false],
   ['one unsupported price among two','Auricular S20 Rosa $21.900 o $99.000',products,false],
   ['hidden price cannot be asserted','Oculto $21.900',[product('Oculto',null)],false],
@@ -78,6 +82,34 @@ test('answer generation rejects a supported amount assigned to another variant',
   assert.equal(await answerTurn({...base,generateCodex:async()=>
     'Auricular S20 Rosa $21.900 y Auricular S20 Azul $25.900'}),
     'Auricular S20 Rosa $21.900 y Auricular S20 Azul $25.900');
+});
+
+const windowsPriceCases: Array<[string,string,string,CatalogBotProduct[],boolean]>=[
+  ['P1 rejects a wrong amount with an ARS prefix','El Auricular S20 Rosa sale ARS 25.900.','Busco Auricular S20 Rosa',products,false],
+  ['P2 rejects a wrong amount written as mil pesos','El Auricular S20 Rosa sale 30 mil pesos.','Busco Auricular S20 Rosa',products,false],
+  ['P3 checks one shared amount against every named variant','El Auricular S20 Rosa y el Auricular S20 Azul cuestan $25.900 cada uno.','Busco ambos modelos',products,false],
+  ['P4 rejects a known product price attached to an unknown product','El Auricular S20 Rosa sale $21.900 y el Parlante GTS cuesta $21.900.','Busco esos productos',products,false],
+  ['P5 resolves a shortened variant name from the customer question','Auricular S20 Rosa $21.900 y el azul $21.900.','¿Cuánto cuestan Auricular S20 Rosa y Auricular S20 Azul?',products,false],
+  ['P6 rejects a price hidden from public catalogue evidence','El Auricular S20 Rosa sale ARS 21.900.','Busco Auricular S20 Rosa',[product('Auricular S20 Rosa',null),products[1]],false],
+  ['P7 rejects a variant that is absent from the catalogue','El Auricular S20 Verde sale $21.900.','Busco Auricular S20 Verde',products,false],
+  ['P8 rejects a wrong shared price for two explicit variants','Auricular S20 Rosa y Auricular S20 Azul cuestan $25.900 cada uno.','Busco ambos S20',products,false],
+  ['P9 accepts a shared price when both public prices agree','Auricular S20 Rosa y Auricular S20 Azul cuestan $21.900 cada uno.','Busco ambos S20',[products[0],product('Auricular S20 Azul',21900)],true],
+  ['P10 accepts distinct ARS-prefixed prices for each exact variant','Auricular S20 Rosa ARS 21.900 y Auricular S20 Azul ARS 25.900.','Busco ambos S20',products,true],
+];
+for(const [name,answer,question,items,expected] of windowsPriceCases){
+  test('Windows price regression · '+name,async()=>{
+    assert.equal(hasSupportedPrices(answer,items,question),expected);
+    const result=await answerTurn({question,retrievalQuestion:question,history:[],sources:[],products:items,
+      model:'codex-luna',generateCodex:async()=>answer});
+    assert.equal(result,expected?answer:null);
+  });
+}
+test('Windows price regression · a short variant follow-up uses bounded conversation context',async()=>{
+  const answer='El azul cuesta $21.900.';
+  const input={question:'¿Y el azul?',retrievalQuestion:'Contexto de la conversación: Auricular S20 Rosa y Auricular S20 Azul. ¿Y el azul?',
+    history:[],sources:[],products,model:'codex-luna',generateCodex:async()=>answer};
+  assert.equal(await answerTurn(input),null);
+  assert.equal(await answerTurn({...input,generateCodex:async()=>'El azul cuesta $25.900.'}),'El azul cuesta $25.900.');
 });
 
 const budgets: Array<[string,()=>void]>=[
