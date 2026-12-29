@@ -59,3 +59,15 @@ En esta sesión pasaron 78 pruebas dirigidas; el resto del Bridge pasó con 328 
 La suite Bridge completa sigue bloqueada por sockets locales. El proveedor real Luna, navegador ejecutable, Supabase descartable, instalación de Windows desde esta máquina y 100 escenarios E2E integrados siguen pendientes. El informe Windows no se cuenta como aceptación integral. No se modificaron `main`, staging ni producción y no se enviaron mensajes.
 
 La auditoría de dependencias quedó en cero en el repositorio y el Bridge. `npm run test:supabase-s3` se intentó con Deno resuelto por `npx`, pero no pudo descargar `deno.land/std@0.224.0` porque el host rechazó la conexión. No se hizo ninguna solicitud a Supabase. La cobertura SQL local con PostgreSQL WASM sí pasó en los tests del plan.
+
+## 2026-12-29 · Identidad de precios y revisión del informe de Astra
+
+Se leyó completo `VALIDACION_Y_PARCHE_591de3a.md` y se integraron sus 13 discrepancias reportadas y los 25 casos de regresión de precios. Se agregó una prueba del ciclo del worker con transporte e inferencia locales de prueba.
+
+La migración `20261228228000_ai_catalog_price_identity.sql` asocia los productos recuperados con identificadores del mismo negocio y conserva la variante y el precio del catálogo. Cuando un nombre es ambiguo o el ID pertenece a otro negocio, no se publica su precio. El Bridge 2.4.16 pide referencias de precio por ID y resuelve el importe desde el catálogo. Se mantiene la validación adicional de asociación entre nombre, variante e importe. El servidor revalida precio, variante, disponibilidad y visibilidad al aceptar la respuesta y antes de reservar el envío. También cubre la respuesta rápida SQL.
+
+La ejecución local pasó 291 archivos y 1.591 pruebas Vitest, 21 pruebas Node del repositorio y 345 pruebas Bridge, con una omitida por plataforma. Se excluyeron los dos archivos MCP que requieren sockets locales. Pasaron además el typecheck del Bridge, las 33 pruebas dirigidas de precio y flujo y el test SQL específico con PostgreSQL WASM. Las pruebas de flujo usan inferencia y transporte de prueba.
+
+No se desplegaron las migraciones ni la función. Para una futura instalación autorizada hay que coordinar esquema, `omni-worker` y Bridge 2.4.16. La función rechaza reservas de Bridges anteriores al protocolo de catálogo. Debe ensayarse la actualización y la reversión en una instancia descartable antes de habilitarla. El proveedor de mensajería opera fuera de la transacción de base de datos, por lo que todavía existe un intervalo entre la última comprobación y la entrega externa.
+
+Los 100 escenarios integrales continúan pendientes. Persisten la validación con Luna real, Windows, navegador ejecutable, Supabase descartable y la batería MCP local completa. Quedan también la revisión previa de Skills de otros destinos y de cambios de código del generador, y las verificaciones semánticas y de instalación completas. No se modificaron main, producción ni staging compartido. No se enviaron mensajes a clientes.

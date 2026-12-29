@@ -147,3 +147,9 @@ Actualización posterior: se leyó el informe Windows de Astra con 126 pruebas d
 - D2 · `scripts/test-ai-teaching-media.mjs`
 - D3 · `scripts/test-ai-marketing-drafts.mjs`
 - Z1 · `scripts/test-ai-automations.mjs`
+
+## 2026-12-29 · Evidencia adicional de catálogo
+
+- C5 · `tools/rivastock-ai-bridge/test/price-claims.test.ts`, `tools/rivastock-ai-bridge/test/price-flow.test.ts` y `scripts/test-ai-catalog-price-identity.mjs`. Aporta cobertura parcial para 29, 33, 39, 40, 41 y 42 mediante referencias por ID, variantes y revalidación SQL. El ciclo del worker usa transporte e inferencia de prueba.
+
+Los 100 estados integrales permanecen pendientes. La evidencia local no acredita el recorrido completo con Luna, interfaz, Supabase y canal real.

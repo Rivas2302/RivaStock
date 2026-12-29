@@ -61,6 +61,8 @@ beforeAll(async () => {
       || file === '20261228225000_ai_regression_replay.sql'
       || file === '20261228226000_ai_multiple_teaching_proposals.sql'
       || file === '20261228227000_ai_change_preflight.sql'
+      // The new catalog identity wrapper has a dedicated Bridge-context fixture.
+      || file === '20261228228000_ai_catalog_price_identity.sql'
       || file === '20261112211000_i53_confirmed_actions_and_timings.sql'
       || file === '20261112222454_i53_stage4_relevance_and_errors.sql'
       || file === '20261103225950_platform_suspension_write_guards.sql'

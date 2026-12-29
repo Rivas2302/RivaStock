@@ -15,21 +15,13 @@ function normalizePriceEvidence(value: string): string {
 function parseCatalogAmount(value: string): number | null {
   const usesMil = /\s+mil$/i.test(value.trim());
   const raw = value.replace(/\s+mil$/i, '').replace(/\s/g, '');
-  if (!/^\d[\d.,]*\d?$/.test(raw)) return null;
-  const comma = raw.lastIndexOf(',');
-  const dot = raw.lastIndexOf('.');
-  const decimalAt = Math.max(comma, dot);
-  if (decimalAt < 0) return Number(raw) * (usesMil ? 1000 : 1);
-
-  const fraction = raw.length - decimalAt - 1;
-  const separators = [...raw].filter(character => character === '.' || character === ',').length;
-  // In the Argentine display format, a single separator followed by three
-  // digits is a thousands separator. Other final groups are decimals.
-  const isGrouping = separators === 1 && fraction === 3;
-  if (isGrouping || (separators > 1 && fraction === 3)) return Number(raw.replace(/[.,]/g, '')) * (usesMil ? 1000 : 1);
-  const whole = raw.slice(0, decimalAt).replace(/[.,]/g, '');
-  const decimals = raw.slice(decimalAt + 1).replace(/[.,]/g, '');
-  return Number(`${whole}.${decimals}`) * (usesMil ? 1000 : 1);
+  // Validate each group before removing separators. A malformed price such as
+  // "$2.1.900" must never become the otherwise valid amount 21900.
+  const local = /^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/;
+  const international = /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/;
+  const numeric = local.test(raw) ? raw.replace(/\./g, '').replace(',', '.')
+    : international.test(raw) ? raw.replace(/,/g, '') : null;
+  return numeric === null ? null : Number(numeric) * (usesMil ? 1000 : 1);
 }
 
 type PriceClaim = { value: number; start: number; end: number };
@@ -37,8 +29,60 @@ type ProductMention = { productIndex: number; start: number; end: number };
 type VariantFamily = { prefix: string; memberIndexes: number[]; aliases: Map<string, number> };
 
 const pricePattern = /(?:\bARS\s*(?:\$\s*)?|\$\s*)(\d(?:[\d.,]*\d)?(?:\s+mil)?)(?:\s*(?:pesos|ARS)\b)?|(\d(?:[\d.,]*\d)?(?:\s+mil)?)\s*(?:pesos|ARS)\b/gi;
-const barePricePattern = /\b(?:cuesta(?:n)?|sale(?:n)?|vale(?:n)?|precio(?:\s+(?:es|de))?|a|por)\s*:?\s*(?:a\s+)?(\d(?:[\d.,]*\d)?(?:\s+mil)?)(?!\s*(?:pesos|ARS)\b)/gi;
-const itemClauseSeparator = /\s+(?:y|e|o)\s+/i;
+const barePricePattern = /\b(?:cuesta(?:n)?|sale(?:n)?|vale(?:n)?|precio(?:\s+(?:es|de))?|(?:quedan?|est[aá]n?)\s+en|a|por)\s*:?\s*(?:a\s+)?(\d(?:[\d.,]*\d)?(?:\s+mil)?)/gi;
+const itemClauseSeparator = /\s+(?:y|e|o)\s+|,\s+(?![$\d]|ARS\b)/i;
+const catalogIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function isCatalogId(value: unknown): value is string {
+  return typeof value === 'string' && catalogIdPattern.test(value);
+}
+
+function isCatalogVariant(value: unknown): value is NonNullable<CatalogBotProduct['variant']> {
+  if (!value || typeof value !== 'object') return false;
+  const variant = value as Record<string, unknown>;
+  return isCatalogId(variant.groupId) && typeof variant.name === 'string' && !!variant.name.trim()
+    && typeof variant.attribute === 'string' && !!variant.attribute.trim()
+    && typeof variant.value === 'string' && !!variant.value.trim();
+}
+
+function resolveCatalogPriceReferences(output: string, products: CatalogBotProduct[]): string | null {
+  const trimmed = output.trim();
+  const json = trimmed.startsWith('```')
+    ? trimmed.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()
+    : trimmed;
+  let parsed: unknown;
+  try { parsed = JSON.parse(json); } catch { return null; }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const record = parsed as Record<string, unknown>;
+  if (Object.keys(record).length !== 1 || typeof record.message !== 'string') return null;
+  const message = record.message.trim();
+  if (message.length < 2 || message.length > 1000) return null;
+
+  const catalog = new Map<string, CatalogBotProduct>();
+  for (const product of products) {
+    if (product.id === undefined || product.id === null) continue;
+    if (!isCatalogId(product.id) || catalog.has(product.id.toLowerCase())) return null;
+    catalog.set(product.id.toLowerCase(), product);
+  }
+  const references = [...message.matchAll(/\[\[PRECIO:([0-9a-f-]{36})\]\]/gi)];
+  if (/\[\[PRECIO:/i.test(message.replace(/\[\[PRECIO:[0-9a-f-]{36}\]\]/gi, ''))) return null;
+  for (const reference of references) {
+    const product = catalog.get(reference[1].toLowerCase());
+    if (!product || typeof product.price !== 'number' || !Number.isFinite(product.price) || product.price < 0) return null;
+    if (product.variant !== undefined && product.variant !== null && !isCatalogVariant(product.variant)) return null;
+  }
+  const withoutReferences = message.replace(/\[\[PRECIO:[0-9a-f-]{36}\]\]/gi, '');
+  if (/\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/i.test(withoutReferences)) return null;
+  if (/\b(?:stock|quedan?|unidades?|existencias?|cantidades?)\b/i.test(withoutReferences) && /\d/.test(withoutReferences)) return null;
+  const remainingClaims = priceClaims(withoutReferences);
+  if (!remainingClaims || remainingClaims.length > 0) return null;
+  const rendered = message.replace(/\[\[PRECIO:([0-9a-f-]{36})\]\]/gi, (_token, id: string) => {
+    const product = catalog.get(id.toLowerCase())!;
+    const amount = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(product.price!);
+    return `$${amount}`;
+  });
+  return rendered.length >= 2 && rendered.length <= 1000 ? rendered : null;
+}
 
 function priceClaims(text: string): PriceClaim[] | null {
   const claims: PriceClaim[] = [];
@@ -52,7 +96,12 @@ function priceClaims(text: string): PriceClaim[] | null {
     if (!claims.some(claim => claim.start <= index && claim.end > index)) return null;
   }
   for (const match of text.matchAll(barePricePattern)) {
-    const amount = parseCatalogAmount(match[1] ?? '');
+    // A suffix like "pesos" was already consumed above. A negative lookahead
+    // here can make the engine backtrack from "21.900 pesos" to "21.90".
+    const end = (match.index ?? 0) + match[0].length;
+    const start = end - match[1].length;
+    if (claims.some(claim => start < claim.end && end > claim.start)) continue;
+    const amount = parseCatalogAmount(match[1]);
     if (amount === null || !Number.isFinite(amount)) return null;
     claims.push({ value: amount, start: match.index ?? 0, end: (match.index ?? 0) + match[0].length });
   }
@@ -154,7 +203,6 @@ function referencesFor(text: string, products: CatalogBotProduct[], families: Va
   segmentExact: ProductMention[], question: string): Set<number> {
   const references = new Set(productMentions(text, products).map(mention => mention.productIndex));
   const normalized = normalizePriceEvidence(text);
-  const questionNormalized = normalizePriceEvidence(question);
   for (const family of families) {
     const familyInContext = normalizePriceEvidence(question).includes(family.prefix)
       || normalizePriceEvidence(segmentExact.map(item => products[item.productIndex].name).join(' ')).includes(family.prefix);
@@ -169,19 +217,40 @@ function referencesFor(text: string, products: CatalogBotProduct[], families: Va
   return references;
 }
 
-function supportedByReferences(claims: PriceClaim[], references: Set<number>, products: CatalogBotProduct[]): boolean {
+function supportedByReferences(claims: PriceClaim[], references: Set<number>, products: CatalogBotProduct[],
+  identityBacked: boolean): boolean {
   if (!references.size) return false;
   for (const productIndex of references) {
     const product = products[productIndex];
+    if (identityBacked && (!isCatalogId(product.id)
+      || products.filter(candidate => candidate.id?.toLowerCase() === product.id!.toLowerCase()).length !== 1
+      || (product.variant !== undefined && product.variant !== null && !isCatalogVariant(product.variant)))) return false;
     if (typeof product.price !== 'number' || !Number.isFinite(product.price)
       || claims.some(claim => Math.abs(claim.value - product.price!) > 0.005)) return false;
   }
   return true;
 }
 
-export function hasSupportedPrices(answer: string, products: CatalogBotProduct[], question = ''): boolean {
-  const segments = answer.split(/\n+|[!?;]+|\.(?!\d)/).filter(segment => segment.trim());
+// Do not let the one recognized item in a list authorize its unknown
+// neighbours. Use the same alias scope as the full sentence.
+function supportedQuote(text: string, claims: PriceClaim[], products: CatalogBotProduct[],
+  families: VariantFamily[], mentions: ProductMention[], question: string, identityBacked: boolean): boolean {
+  const resolve = (part: string) => referencesFor(part, products, families, mentions, question);
+  const references = resolve(text);
+  if (!supportedByReferences(claims, references, products, identityBacked)) return false;
+  if (/\b(?:ambos|ambas|los dos|las dos|cada uno|cada una|cuestan|salen|valen)\b/i.test(text)
+    && references.size < 2) return false;
+
+  const beforePrice = text.slice(0, Math.min(...claims.map(claim => claim.start)));
+  const parts = beforePrice.split(/\s+(?:y|e|o)\s+|,\s+(?=(?:el|la|los|las|un|una)\s+)/i);
+  if (parts.length > 1 && parts.some(part => !resolve(part).size)) return false;
+  return true;
+}
+
+export function hasSupportedPrices(answer: string, products: CatalogBotProduct[], question = '', requireCatalogIds = false): boolean {
+  const segments = answer.split(/\n+|[!?;]+|\.(?![.\d])/).filter(segment => segment.trim());
   const families = variantFamilies(products);
+  const identityBacked = requireCatalogIds || products.some(product => isCatalogId(product.id));
   for (const segment of segments) {
     const allClaims = priceClaims(segment);
     if (!allClaims) return false;
@@ -192,23 +261,23 @@ export function hasSupportedPrices(answer: string, products: CatalogBotProduct[]
     // One shared amount applies to every explicitly named item in the phrase.
     // This catches a multi-item quote instead of borrowing the nearest item.
     if (allClaims.length === 1) {
-      const references = referencesFor(segment, products, families, allExactMentions, question);
-      const sharedItemLanguage = /\b(?:ambos|ambas|los dos|las dos|cada uno|cada una|cuestan|salen|valen)\b/i.test(segment);
-      if (sharedItemLanguage && references.size < 2) return false;
-      if (!supportedByReferences(allClaims, references, products)) return false;
+      if (!supportedQuote(segment, allClaims, products, families, allExactMentions, question, identityBacked)) return false;
       continue;
     }
 
     let accountedClaims = 0;
-    for (const clause of segment.split(itemClauseSeparator)) {
-      const claims = priceClaims(clause);
+    let pending: string[] = [];
+    for (const part of segment.split(itemClauseSeparator)) {
+      const claims = priceClaims(part);
       if (!claims) return false;
-      if (!claims.length) continue;
+      // Keep an unpriced list member attached to the next quote.
+      if (!claims.length) { pending.push(part); continue; }
+      const clause = [...pending, part].join(' y ');
+      pending = [];
+      const groupedClaims = clause === part ? claims : priceClaims(clause);
+      if (!groupedClaims || groupedClaims.length !== claims.length) return false;
       accountedClaims += claims.length;
-      const exact = productMentions(clause, products);
-      if (unresolvedVariantBase(clause, exact, families) || hasUnknownProductLabel(clause, products)) return false;
-      const references = referencesFor(clause, products, families, allExactMentions, question);
-      if (!supportedByReferences(claims, references, products)) return false;
+      if (!supportedQuote(clause, groupedClaims, products, families, allExactMentions, question, identityBacked)) return false;
     }
     if (accountedClaims !== allClaims.length) return false;
   }
@@ -219,12 +288,14 @@ export async function answerTurn(input: {
   question: string; retrievalQuestion: string; history: AgentHistoryMessage[]; sources: CatalogBotSource[];
   products: CatalogBotProduct[]; model: string; memorySummary?: string | null; rules?: string[];
   skills?: CatalogBotSkill[]; preferences?: Array<{key:string;value:string}>;
+  catalogPriceIdentity?: boolean;
   generateCodex?: CodexGenerate;
   taskState?: unknown; forceGeneration?: boolean;
   runInference?: <T>(work: () => Promise<T>) => Promise<T>;
 }): Promise<string | null> {
   const model = agentTextModel(input.model);
   const codexId = codexModelId(model);
+  const identityBacked = input.catalogPriceIdentity === true || input.products.some(product => isCatalogId(product.id));
   const notice = input.taskState && typeof input.taskState === 'object' && 'search_notice' in input.taskState
     && typeof input.taskState.search_notice === 'string' ? input.taskState.search_notice : null;
   const quick = !input.forceGeneration && !codexId && !input.rules?.length && !input.skills?.length && !input.preferences?.length && input.retrievalQuestion === input.question
@@ -236,10 +307,12 @@ export async function answerTurn(input: {
     const output = await run(() => input.generateCodex!({
       prompt: buildAgentPrompt({...input,model}), model: codexId, effort:'xhigh', signal:AbortSignal.timeout(120_000),
     }));
-    const safe = output.trim().replace(/<\|[^<>]{0,80}\|>/g,'').slice(0,1000);
-    answer = safe.length >= 2 ? safe : null;
+    const safe = output.trim().replace(/<\|[^<>]{0,80}\|>/g,'');
+    answer = safe.length >= 2 && safe.length <= (identityBacked ? 6000 : 1000) ? safe : null;
   } else if (!answer && !codexId) {
     answer = await run(() => generateCatalogBotAnswer({...input,model}));
   }
-  return answer && hasSupportedPrices(answer,input.products,input.retrievalQuestion) ? answer : null;
+  if (!answer) return null;
+  const materialized = identityBacked && !quick ? resolveCatalogPriceReferences(answer, input.products) : answer;
+  return materialized && hasSupportedPrices(materialized,input.products,input.retrievalQuestion,identityBacked) ? materialized : null;
 }

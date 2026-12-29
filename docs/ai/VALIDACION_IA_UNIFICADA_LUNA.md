@@ -179,3 +179,13 @@ El parser ahora reconoce prefijos `ARS`, “30 mil pesos” y precios sin símbo
 El total de 126 pruebas reportado por Windows no es un E2E de RivaStock. La integración con Luna real no se aprobó: el intento anterior de `CodexLocalProvider` con `gpt-6-luna` devolvió el error genérico de generación. El navegador Playwright no puede iniciar porque falta el binario Chromium en esta máquina. Supabase descartable compatible, ejecución Windows local y barrera de salida de red para instalación siguen pendientes. Los 100 escenarios de aceptación integral continúan pendientes, aunque tengan pruebas unitarias, SQL WASM o fixtures relacionados. No se tocó `main`, staging compartido ni producción.
 
 Se intentó `npm run test:supabase-s3`. `npx` encontró/descargó el ejecutable Deno, pero la primera importación de `https://deno.land/std@0.224.0/assert/mod.ts` terminó en `Connection refused`. La prueba no llegó a ejecutar aserciones y no contactó Supabase. Los tests SQL de PostgreSQL WASM incluidos en la suite del repositorio sí pasaron. Las auditorías finales del repositorio y el Bridge reportaron cero vulnerabilidades.
+
+## 2026-12-29 · Catálogo por identificador
+
+El informe adjunto de Astra sobre `591de3a` describe 13 discrepancias adicionales y 25 casos de regresión de precio. Su evidencia Windows procede del informe recibido. Se integró la corrección y se añadieron pruebas del protocolo por identificador y del ciclo del worker.
+
+`node --import tsx --test test/price-claims.test.ts test/price-flow.test.ts` aprobó 33/33 desde el Bridge. El flujo local verifica que una referencia correcta llega a `complete` y una referencia de variante cruzada llega a `fail`. Usa transporte e inferencia de prueba. `node --test scripts/test-ai-catalog-price-identity.mjs` aprobó con PostgreSQL WASM. Verifica aislamiento por negocio, nombres ambiguos, precio oculto, cambios de precio, variante, stock y visibilidad, revalidación de la ruta rápida y cancelación del despacho vencido.
+
+La suite general pasó 291 archivos y 1.591 pruebas Vitest, más 21 pruebas Node. La batería Bridge sin `mcp.test.ts` ni `mcp-codex.integration.test.ts` aprobó 345 pruebas y omitió una por plataforma. Pasó el typecheck del Bridge 2.4.16. La migración se ejecutó contra un esquema de prueba reducido, sin una instalación completa de Supabase.
+
+La comprobación de catálogo se hace dentro de la transacción de reserva. El envío externo puede ocurrir después de un cambio posterior a esa reserva. El ensayo de concurrencia real y actualización coordinada sigue pendiente. Ninguna prueba anterior acredita una conversación con Luna, Windows o un canal real. Los 100 escenarios integrales siguen pendientes.

@@ -14,7 +14,7 @@ import { boundedEmbedding, parseTrainingReply, trainingPrompt, type TrainingTurn
 import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type CatalogBotSource, type CatalogBotSkill } from './types.ts';
 
 interface Task { id: string; question: string; history?: AgentHistoryMessage[]; model?: string; media?: Array<{messageId:string;index:number;kind:string}> }
-interface Context { sources: CatalogBotSource[]; products: CatalogBotProduct[]; rules?: string[]; skills?: CatalogBotSkill[]; task_state?: unknown; preferences?: Array<{key:string;value:string}> }
+interface Context { sources: CatalogBotSource[]; products: CatalogBotProduct[]; rules?: string[]; skills?: CatalogBotSkill[]; task_state?: unknown; preferences?: Array<{key:string;value:string}>; catalog_price_identity?: boolean }
 interface ConversationMemoryState { summary: string; batch: AgentHistoryMessage[]; token: string | null }
 function clean(text: string): string { return (typeof text === 'string' ? text : '').replace(/<\|[^<>]{0,80}\|>/g, ' ').slice(0, 1500); }
 
@@ -22,11 +22,15 @@ export async function runOmnichannelLoop(options: {
   endpoint: string; token: string; workerId: string; isStopping: () => boolean; canProcess: () => boolean;
   log: (message: string) => void;
   generateCodex?: CodexGenerate;
+  runtime?: { fetch?: typeof fetch; embedQuery?: typeof embedQuery; wait?: (ms: number) => Promise<unknown> };
 }): Promise<void> {
+  const request=options.runtime?.fetch ?? fetch;
+  const embed=options.runtime?.embedQuery ?? embedQuery;
+  const wait=options.runtime?.wait ?? delay;
   async function call<T>(action: string, fields: Record<string, unknown> = {}): Promise<T | null> {
-    const response = await fetch(options.endpoint, {
+    const response = await request(options.endpoint, {
       method: 'POST', headers: { Authorization: `Bearer ${options.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, worker_id: options.workerId, unified_protocol:2, change_protocol:1, ...fields }), signal: AbortSignal.timeout(12_000),
+      body: JSON.stringify({ action, worker_id: options.workerId, unified_protocol:2, change_protocol:1, catalog_protocol:1, ...fields }), signal: AbortSignal.timeout(12_000),
     });
     if (!response.ok) throw new Error('No se pudo procesar el turno de la bandeja.');
     const payload = await response.json() as { data: T | null };
@@ -50,7 +54,7 @@ export async function runOmnichannelLoop(options: {
     } catch { mediaReady=false; }
   }
   async function readMedia(task:Task,ref:NonNullable<Task['media']>[number]):Promise<Buffer> {
-    const response=await fetch(options.endpoint,{method:'POST',headers:{Authorization:`Bearer ${options.token}`,'Content-Type':'application/json'},
+    const response=await request(options.endpoint,{method:'POST',headers:{Authorization:`Bearer ${options.token}`,'Content-Type':'application/json'},
       body:JSON.stringify({action:'media',worker_id:options.workerId,id:task.id,message_id:ref.messageId,index:ref.index}),
       signal:AbortSignal.timeout(50_000)});
     if (!response.ok || Number(response.headers.get('content-length') ?? 0)>16*1024*1024) throw new Error('Media unavailable');
@@ -84,10 +88,10 @@ export async function runOmnichannelLoop(options: {
   async function consume() {
   while (!options.isStopping()) {
     try {
-      if (!options.canProcess()) { await delay(1500 + Math.floor(Math.random() * 500)); continue; }
+      if (!options.canProcess()) { await wait(1500 + Math.floor(Math.random() * 500)); continue; }
       void checkMedia();
       const task = await call<Task>(mediaReady ? 'claim_v2' : 'claim');
-      if (!task) { await delay(1500 + Math.floor(Math.random() * 500)); continue; }
+      if (!task) { await wait(1500 + Math.floor(Math.random() * 500)); continue; }
       const timing = new TurnTiming();
       try {
         let question=clean(task.question);
@@ -105,7 +109,7 @@ export async function runOmnichannelLoop(options: {
         const selectedModel = agentTextModel(task.model);
         const codexId = codexModelId(selectedModel);
         const retrievalQuestion = contextualQuestion(question, history);
-        const embeddingWork = embedQuery(retrievalQuestion);
+        const embeddingWork = embed(retrievalQuestion);
         const embedding = await timing.measure('embedding', () => codexId ? boundedEmbedding(embeddingWork) : embeddingWork);
         const context = await timing.measure('retrieval', () => call<Context>('context', { id: task.id, embedding, model: EMBEDDING_MODEL,
           question: retrievalQuestion, original_question: question }));
@@ -115,6 +119,7 @@ export async function runOmnichannelLoop(options: {
         const answer = await timing.measure('generation', () => answerTurn({
           question, retrievalQuestion, sources, products, history, model:selectedModel,
           memorySummary:memory?.summary, rules:context.rules, skills:context.skills, taskState:context.task_state, preferences:context.preferences,
+          catalogPriceIdentity:context.catalog_price_identity === true,
           generateCodex:options.generateCodex, runInference:infer,
         }));
         if (answer) {
@@ -132,16 +137,16 @@ export async function runOmnichannelLoop(options: {
       }
     } catch {
       options.log('Bandeja IA temporalmente no disponible.');
-      await delay(5000);
+      await wait(5000);
     }
   }
   }
   async function teachingMediaLoop() {
     while(!options.isStopping()){
       try{
-        if(!options.canProcess()){await delay(3000);continue;}
+        if(!options.canProcess()){await wait(3000);continue;}
         const job=await call<{id:string;kind:'audio'|'video';url:string}>('teaching_media_claim');
-        if(!job){await delay(15000);continue;}
+        if(!job){await wait(15000);continue;}
         try{
           const bytes=await readTeachingMediaBytes(job.url,options.endpoint);
           const text=await infer(()=>analyzeMedia(job.kind,bytes),true);
@@ -151,16 +156,16 @@ export async function runOmnichannelLoop(options: {
           await call('teaching_media_fail',{id:job.id}).catch(()=>undefined);
           options.log('Enseñanza: no se pudo procesar el archivo privado.');
         }
-      }catch{await delay(15000);}
+      }catch{await wait(15000);}
     }
   }
   async function trainingLoop() {
     if (!options.generateCodex) return;
     while (!options.isStopping()) {
       try {
-        if (!options.canProcess()) { await delay(3000); continue; }
+        if (!options.canProcess()) { await wait(3000); continue; }
         const turn = await call<TrainingTurn>('training_claim');
-        if (!turn) { await delay(5000); continue; }
+        if (!turn) { await wait(5000); continue; }
         try {
           const output = await infer(() => options.generateCodex!({
             prompt: trainingPrompt(turn), model: 'gpt-6-luna', effort: 'xhigh', signal: AbortSignal.timeout(120_000),
@@ -172,15 +177,15 @@ export async function runOmnichannelLoop(options: {
           options.log('Bandeja IA: no se pudo preparar la enseñanza.');
           await call('training_fail', { id: turn.id }).catch(() => undefined);
         }
-      } catch { await delay(5000); }
+      } catch { await wait(5000); }
     }
   }
   async function simulationLoop() {
     while (!options.isStopping()) {
       try {
-        if (!options.canProcess()) { await delay(3000); continue; }
+        if (!options.canProcess()) { await wait(3000); continue; }
         const job = await call<TeachingSimulation>('simulation_claim');
-        if (!job) { await delay(5000); continue; }
+        if (!job) { await wait(5000); continue; }
         try {
           const result = await runTeachingSimulation(job, options.generateCodex, infer, async () =>
             (await call<{valid:boolean}>('simulation_check',{id:job.id}))?.valid===true);
@@ -189,7 +194,7 @@ export async function runOmnichannelLoop(options: {
           options.log('Bandeja IA: no se pudo completar la prueba aislada.');
           await call('simulation_fail', { id:job.id }).catch(() => undefined);
         }
-      } catch { await delay(5000); }
+      } catch { await wait(5000); }
     }
   }
   await Promise.all([...Array.from({ length: 3 }, () => consume()), trainingLoop(), simulationLoop(), teachingMediaLoop()]);

@@ -7,7 +7,17 @@ export interface CatalogBotSkill {
   document_id:string; version_id:string; revision:string; title:string; description:string; steps:string;
 }
 
+export interface CatalogBotVariant {
+  groupId: string;
+  name: string;
+  attribute: string;
+  value: string;
+}
+
 export interface CatalogBotProduct {
+  /** Stable products.id. A color or other sellable variant has its own id. */
+  id?: string;
+  variant?: CatalogBotVariant | null;
   name: string;
   category: string;
   description: string;
