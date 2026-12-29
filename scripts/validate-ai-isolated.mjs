@@ -39,9 +39,27 @@ export function parseStatus(text) {
   }
   return values;
 }
+export function supabaseDiagnostic(output,args,timedOut=false) {
+  const migrations=[...output.matchAll(/\b\d{10,20}_[a-zA-Z0-9_]+\.sql\b/g)];
+  const state=output.match(/SQLSTATE\s+([A-Z0-9]{5})\b/)?.[1];
+  const category=[[/address already in use|port is already allocated/i,'port_conflict'],
+    [/health.?check|unhealthy/i,'health_check'],[/failed to pull|pull access denied|manifest unknown/i,'image_pull'],
+    [/migration|SQLSTATE/i,'migration'],[/invalid.*config|failed to parse/i,'configuration'],
+    [/network/i,'network']].find(([pattern])=>pattern.test(output))?.[1];
+  return {operation:args.includes('start')?'start':args.includes('stop')?'stop':args.includes('status')?'status':'version',
+    ...(category?{category}:{}),...(migrations.length?{last_migration:migrations.at(-1)[0]}:{}),
+    ...(state?{sqlstate:state}:{}),...(timedOut?{timeout:true}:{})};
+}
 function command(exe,args,{timeout=120000,env=safeEnv(),label=exe}={}) {
   const result=spawnSync(exe,args,{encoding:'utf8',env,windowsHide:true,timeout,maxBuffer:16*1024*1024});
-  if(result.error||result.status!==0) throw new Error('command_failed:'+label);
+  if(result.error||result.status!==0) {
+    const error=new Error('command_failed:'+label);
+    if(label==='supabase') {
+      const output=(result.stdout??'')+'\n'+(result.stderr??'');
+      error.diagnostic=supabaseDiagnostic(output,args,result.error?.code==='ETIMEDOUT');
+    }
+    throw error;
+  }
   return result.stdout??'';
 }
 function supabase(args,env,timeout=120000) {
@@ -287,6 +305,7 @@ INSERT INTO public.riva_ai_isolated_guard VALUES ('${nonce}');\n`,{mode:0o600});
       else if(luna) provider={status:'blocked',reason:'local_auth_file_missing'};
     } catch(error) {
       environment={status:'blocked',reason:/^[a-z_]+(?::[a-z]+)?$/.test(error.message)?error.message:'isolated_setup_failed'};
+      if(error.diagnostic) environment.diagnostic=error.diagnostic;
     } finally {
       try {await rm(join(dir,'luna-home'),{recursive:true,force:true});}
       catch {environment.cleanup='auth_cleanup_failed';environment.local_directory=dir;}

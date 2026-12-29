@@ -20,7 +20,7 @@ try {
   if(report.environment.status!=='completed'||report.environment.cleanup||report.integral_acceptance!==false
     ||report.scenarios.length!==100) {
     process.stderr.write(JSON.stringify({environment:report.environment.status,reason:report.environment.reason??null,
-      cleanup:report.environment.cleanup??null})+'\n');
+      cleanup:report.environment.cleanup??null,diagnostic:report.environment.diagnostic??null})+'\n');
     throw new Error('invalid_report');
   }
   const passed=report.scenarios.filter(s=>s.isolated.status==='passed_isolated_flow').map(s=>s.number).sort((a,b)=>a-b);

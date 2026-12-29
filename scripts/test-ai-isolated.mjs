@@ -5,12 +5,18 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { guardedFetch, localOrigin, parseStatus, preflight } from './validate-ai-isolated.mjs';
+import { guardedFetch, localOrigin, parseStatus, preflight, supabaseDiagnostic } from './validate-ai-isolated.mjs';
 import { runIsolatedScenarios } from './ai-isolated-scenarios.mjs';
 import { copyIsolatedMigrations, isolatedMigration } from './ai-isolated-safety.mjs';
 
 const root=fileURLToPath(new URL('..',import.meta.url));
 const lifecycle='20261104002800_platform_account_lifecycle.sql';
+
+test('Supabase diagnostics retain only safe migration and error identifiers',()=>{
+  const output='Applying migration 20261104002800_platform_account_lifecycle.sql...\nERROR secret=private (SQLSTATE 42P01)';
+  assert.deepEqual(supabaseDiagnostic(output,['start']),{operation:'start',category:'migration',
+    last_migration:lifecycle,sqlstate:'42P01'});
+});
 
 test('preflight accepts only a local Docker endpoint and returns it',()=>{
   const docker=endpoint=>(_exe,args)=>args[0]==='context'?endpoint:'ok';
