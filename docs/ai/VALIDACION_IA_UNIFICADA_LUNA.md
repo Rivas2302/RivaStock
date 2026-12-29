@@ -213,3 +213,7 @@ La nueva ejecución de CI agrega la aplicación Windows. La validación de insta
 En el [workflow 27](https://github.com/Rivas2302/RivaStock/actions/runs/52505154008), commit `02fbc94`, pasaron los cuatro jobs de aplicación y Bridge en Windows y Linux. En ambos sistemas la aplicación aprobó 292 archivos, 1.592 pruebas Vitest y 21 Node. El Bridge Windows aprobó 371 pruebas y omitió una, más la prueba del actualizador heredado. Linux aprobó 370 y omitió dos.
 
 `npm run test:e2e:ai-unified -- --list` encontró 41 pruebas. El intento local de dos casos no llegó a las aserciones por falta del ejecutable Chromium. Se agregó un job de navegador para Windows y Linux. Usa Chromium con emulación de tamaño y tema, una interfaz real con API interceptada y datos de prueba. No acredita servicios reales ni instalación interactiva.
+
+## 2026-12-29 · Sesión de navegador
+
+En el [workflow 28](https://github.com/Rivas2302/RivaStock/actions/runs/52506454827) fallaron los jobs de navegador. En Linux se registraron 20 pruebas aprobadas, 13 fallidas y 8 omitidas. La sesión sintética no tenía `password_set` ni nombre de perfil, por lo que activaba la redirección obligatoria de primer ingreso. Se corrigió el fixture y se habilitaron respuestas CORS explícitas. La nueva ejecución queda pendiente de verificación.

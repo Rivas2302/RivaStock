@@ -167,3 +167,5 @@ Se incorporó un conjunto de 24 casos en `tools/rivastock-ai-bridge/test/semanti
 
 - B1 · `e2e/ai-unified.spec.ts` y `e2e/ai-mobile.spec.ts` bajo `playwright.ai-unified.config.ts`. La batería usa interfaz real con API interceptada y datos sintéticos. Incluye revisión y permisos de Skills en diferentes tamaños y temas. No demuestra acceso real a Supabase ni Luna.
 - La ejecución local quedó bloqueada por Chromium ausente. Se configuró su ejecución en GitHub Actions Windows y Linux para verificar B1 en una revisión concreta.
+
+El primer intento de navegador del workflow 28 aprobó las 20 pruebas de Skills y falló en los recorridos de la aplicación por una sesión sintética incompleta. Se corrigió el fixture para repetir la validación. No cambia el estado de aceptación integral de los 100 escenarios.

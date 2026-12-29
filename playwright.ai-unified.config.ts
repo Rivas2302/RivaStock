@@ -5,9 +5,10 @@ export default defineConfig({
   testDir:'./e2e',
   fullyParallel:true,
   forbidOnly:Boolean(process.env.CI),
-  retries:process.env.CI?1:0,
+  retries:0,
   reporter:[['list'],['json',{outputFile:'test-results/ai-unified-results.json'}]],
-  use:{baseURL:'http://127.0.0.1:4174',browserName:'chromium',trace:'retain-on-failure'},
+  use:{baseURL:'http://127.0.0.1:4174',browserName:'chromium',trace:'retain-on-failure',
+    launchOptions:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:undefined},
   projects:[
     ...[320,360,390,768,1440].flatMap(width=>(['light','dark'] as const).map(colorScheme=>({
       name:'skills-'+width+'-'+colorScheme,testMatch:'**/ai-unified.spec.ts',

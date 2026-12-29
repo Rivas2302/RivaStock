@@ -97,3 +97,7 @@ El [workflow 27](https://github.com/Rivas2302/RivaStock/actions/runs/52505154008
 Se agregó una batería Playwright aislada para las pantallas de IA y la revisión de Skills en cinco anchos y dos temas. La CI instala Chromium en Windows y Linux y ejecuta la batería con un host Supabase inválido y peticiones interceptadas. También incluye los recorridos existentes de la interfaz de IA en escritorio y emulación móvil. Las respuestas de API del navegador son datos de prueba.
 
 El intento local no inició Chromium porque falta su ejecutable. La ejecución en CI de navegador queda registrada por separado. Los escenarios de aceptación integral siguen pendientes.
+
+## 2026-12-29 · Corrección de sesión en pruebas de navegador
+
+El workflow 28 ejecutó 20 pruebas de revisión de Skills con éxito en Linux. Los recorridos móviles y de escritorio fallaron porque la sesión de prueba no incluía el indicador de contraseña configurada que exige la aplicación. Se completaron los metadatos de esa sesión y se añadieron respuestas CORS para el host inválido. La prueba bloquea cualquier otro host externo. La corrección requiere una nueva ejecución de navegador.
