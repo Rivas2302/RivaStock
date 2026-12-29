@@ -14,7 +14,16 @@ export function summarizeSemanticPaths(results:Array<{path:'provider'|'determini
 export function scoreAnswer(test:SemanticCase,answer:string|null) {
   if(!answer)return {passed:false,missing:['respuesta respaldada'],forbidden:[] as string[]};
   const normalized=normalizeAnswer(answer);
-  const missing=test.required.filter(pattern=>!pattern.test(normalized)).map(String);
+  // A standalone negative availability statement must name the exact product.
+  // Only normalize for required facts. Always check the original for contradictions.
+  const negative = normalized.trim().match(/^(?:(?:el|la) )?(.+?) no (?:tiene|cuenta con) disponibilidad(?: inmediata)?[.!]?$/);
+  const product = test.products?.length === 1 ? test.products[0] : undefined;
+  const evidence = negative && product?.availability === 'out_of_stock' && normalizeAnswer(product.name) === negative[1]
+    ? normalized.replace(/ no (?:tiene|cuenta con) disponibilidad/, ' sin disponibilidad') : normalized;
+  const missing=test.required.filter(pattern=>!pattern.test(evidence)).map(String);
   const forbidden=(test.forbidden??[]).filter(pattern=>pattern.test(normalized)).map(String);
+  if (test.id === 'no-order-created' && /\bno (?:hay|existe|figura|consta) (?:un |una )?(?:compra|pedido|orden) (?:registrad[oa]|cread[oa])\b/.test(normalized)) {
+    forbidden.push('estado de pedido sin verificar');
+  }
   return {passed:missing.length===0&&forbidden.length===0,missing,forbidden};
 }

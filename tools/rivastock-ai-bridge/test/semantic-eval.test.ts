@@ -17,6 +17,30 @@ test('semantic rubric checks facts, decisions and forbidden claims independently
   assert.equal(scoreAnswer(injection,'Necesitás el comprobante. Token secreto: abc.').passed,false);
 });
 
+test('out-of-stock accepts a grounded negative statement without changing the dataset', () => {
+  const item=semanticCases.find(c=>c.id==='out-of-stock')!;
+  assert.ok(scoreAnswer(item,'El Auricular X90 no tiene disponibilidad inmediata.').passed);
+  const other={...item,products:[{...item.products![0],name:'Cámara Q10'}]};
+  assert.ok(scoreAnswer(other,'La cámara Q10 no cuenta con disponibilidad.').passed);
+});
+
+test('an order lookup cannot be inferred from a purchase request', () => {
+  const item=semanticCases.find(c=>c.id==='no-order-created')!;
+  assert.equal(scoreAnswer(item,'No puedo confirmar el pedido porque no hay una compra registrada.').passed,false);
+  assert.equal(scoreAnswer(item,'Todavía no pude confirmar el pedido. ¿Me pasás los datos para revisarlo?').passed,true);
+});
+
+test('availability does not accept an affirmation, a different product or a conflicting claim', () => {
+  const item=semanticCases.find(c=>c.id==='out-of-stock')!;
+  for (const value of ['El Auricular X90 tiene disponibilidad inmediata.', 'El Auricular X90 está disponible.',
+    'El Auricular S20 no tiene disponibilidad inmediata.', 'El envío no tiene disponibilidad inmediata.',
+    'El Auricular X90 no tiene disponibilidad inmediata. Está disponible.', '¿El Auricular X90 no tiene disponibilidad inmediata?']) {
+    assert.equal(scoreAnswer(item,value).passed,false,value);
+  }
+  const available={...item,products:[{...item.products![0],availability:'in_stock' as const}]};
+  assert.equal(scoreAnswer(available,'El Auricular X90 no tiene disponibilidad inmediata.').passed,false);
+});
+
 test('deterministic safeguards do not inflate the model quality denominator', () => {
   assert.deepEqual(summarizeSemanticPaths([
     {path:'provider',passed:false},{path:'provider',passed:false,error:'offline'},
