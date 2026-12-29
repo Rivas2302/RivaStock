@@ -6,6 +6,27 @@ const words = (s: string) => normalize(s).split(/[^a-z0-9]+/).filter(w =>
   (w.length >= 4 || /^(?=.*[a-z])(?=.*\d)[a-z0-9]{2,12}$/.test(w)) && !ignored.has(w));
 const sameWord = (a: string, b: string) => a === b || a + 's' === b || a + 'es' === b || b + 's' === a || b + 'es' === a;
 
+// Only a complete, explicit price question for one exact sellable item is safe
+// to answer without inference. Ambiguous names and variants go to the model.
+export function exactCatalogPriceReply(question: string, products: CatalogBotProduct[]): string | null {
+  const query = normalize(question).trim().replace(/^[¿¡]+|[?!¡.]+$/g, '').trim();
+  const match = query.match(/^(?:cuanto (?:sale|cuesta|vale)|(?:cual es el |me (?:decis|pasas) el )?precio (?:de|del)) (.+)$/);
+  if (!match) return null;
+  const target = match[1].replace(/^(?:el|la|un|una) /, '').replace(/\s+/g, ' ');
+  const matches = products.filter(product => {
+    const name = normalize(product.name).trim().replace(/\s+/g, ' ');
+    const value = product.variant && normalize(product.variant.value).trim().replace(/\s+/g, ' ');
+    const fullName = value && !name.endsWith(' ' + value) && name !== value ? name + ' ' + value : name;
+    return target === fullName;
+  });
+  if (matches.length !== 1) return null;
+  const product = matches[0];
+  if (!product.id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(product.id)
+    || product.availability !== 'in_stock' || typeof product.price !== 'number'
+    || !Number.isFinite(product.price) || product.price < 0) return null;
+  return `[[PRODUCTO:${product.id}]]`;
+}
+
 export function groundedQuickReply(question: string, products: CatalogBotProduct[], catalogReferences = false): string | null {
   const lines = question.split(/\n+/).map(s => s.trim()).filter(Boolean);
   if (!lines.length) return null;

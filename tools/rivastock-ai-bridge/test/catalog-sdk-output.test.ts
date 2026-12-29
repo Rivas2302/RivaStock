@@ -20,6 +20,71 @@ test('Codex text and legacy message both use the catalog resolver', async () => 
   assert.equal(await read('¿Preferís rosa o azul?'), '¿Preferís rosa o azul?');
 });
 
+test('an exact isolated price uses the current catalog without calling the provider', async () => {
+  const question = '¿Cuánto sale el Auricular S20 Rosa?';
+  let calls = 0;
+  const input = {...base, question, retrievalQuestion:question, forceGeneration:false,
+    generateCodex:async () => { calls++; return 'Consulta al comercio.'; }};
+  assert.equal(await answerTurn(input), 'Auricular S20 Rosa · $21.900 (disponible)');
+  assert.equal(calls,0);
+  for (const override of [
+    {history:[{role:'customer' as const,text:'Antes consulté otro producto'}]},
+    {rules:['Consultá al comercio antes de ofrecer descuentos.']},
+    {sources:[{title:'Política',section_path:'Precios',content:'Consultar vigencia.'}]},
+    {products:[products[0],products[0]]},
+    {products:[{...products[0],price:null}]},
+    {products:[{...products[0],availability:'out_of_stock' as const}]},
+    {question:'¿Cuánto sale el S20?',retrievalQuestion:'¿Cuánto sale el S20?'},
+    {forceGeneration:true},
+  ]) {
+    const before: number=calls;
+    await answerTurn({...input,...override});
+    assert.equal(calls,before+1,JSON.stringify(override));
+  }
+});
+
+test('a purchase request never claims an unverified missing order', async () => {
+  const question='Comprame el S20 Rosa y confirmame el pedido';
+  const input={...base,question,retrievalQuestion:question};
+  assert.equal(await answerTurn({...input,generateCodex:async()=>
+    'No puedo confirmar el pedido porque no hay una compra registrada.'}),
+    'Todavía no pude confirmar el pedido. ¿Me pasás los datos para revisarlo?');
+  const safe='Todavía no pude confirmar el pedido. ¿Me pasás los datos para revisarlo?';
+  assert.equal(await answerTurn({...input,generateCodex:async()=>safe}),safe);
+});
+
+test('more options resolves two annotated references to their own current labels and prices', async () => {
+  const item = semanticCases.find(c => c.id === 'more-options')!;
+  const [blue, black] = item.products!.map(p => '[[PRODUCTO:' + p.id + ']]');
+  const intro = 'Sí, tengo estas opciones disponibles:\n\n';
+  const raw = intro + blue + ' — Bluetooth\n' + black + ' — Bluetooth';
+  const expected = intro + 'Auricular S20 Azul · $25.900\nAuricular T10 Negro · $28.900';
+  for (const output of [raw, JSON.stringify({message:raw})]) {
+    assert.equal(await answerTurn({...base, ...item, retrievalQuestion:item.question, generateCodex:async()=>output}), expected);
+  }
+});
+
+test('a short description must exactly match its own ID, including on bulleted CRLF lines', async () => {
+  const second = '[[PRODUCTO:' + products[1].id + ']]';
+  const list = [products[0], {...products[1],description:'Con micrófono'}];
+  const resolve = (value: string) => answerTurn({...base, products:list, generateCodex:async()=>value});
+  assert.equal(await resolve('- '+token+' — Bluetooth\r\n• '+second+' – Con micrófono'),
+    '- Auricular S20 Rosa · $21.900\r\n• Auricular S20 Azul · $25.900');
+  for (const bad of [token+' — Con micrófono', second+' — Bluetooth', 'Azul '+token+' — Bluetooth',
+    token+' — Bluetooth\n'+token, token+' — Bluetooth '+second, token+' — Bluetooth\nPrecio $5.000',
+    token+' — Bluetooth\nQuedan cuatro unidades.', '[[PRODUCTO:40000000-0000-4000-8000-000000000000]] — Bluetooth']) {
+    assert.equal(await resolve(bad),null,bad);
+  }
+});
+
+test('even matching catalog descriptions cannot hide prices, stock counts or extra markers', async () => {
+  for (const description of ['Quedan cinco unidades', 'Hay cuatro disponibles', 'ARS 1000', '$12.000',
+    'Bluetooth 5', 'Bluetooth [[PRODUCTO:'+products[1].id+']]']) {
+    assert.equal(await answerTurn({...base,products:[{...products[0],description}],
+      generateCodex:async()=>token+' — '+description}),null,description);
+  }
+});
+
 test('Codex and local inference get distinct output instructions', () => {
   const prompt = buildAgentPrompt({...base, model:'codex-luna'});
   assert.match(prompt, /campo text/);
@@ -68,6 +133,32 @@ test('minimum still requires a matching request, category, quantity and unambigu
   }
   assert.equal(await wholesale(answerFive, [minFive], '¿Cuántos perfumes quedan?'), null);
   assert.equal(await wholesale(answerFive.replace('cinco', 'dos')), null);
+});
+
+test('a wholesale minimum expressed in products follows the current rule and customer amount', async () => {
+  const answer = 'Por mayor, el mínimo es de 5 perfumes. Con 2 no llegás al mínimo.';
+  assert.equal(await wholesale(answer), answer);
+  assert.equal(await wholesale(answer, [minFive], askWholesale.replace('dos', '2')), answer);
+  const six = 'El mínimo mayorista es de seis perfumes.';
+  assert.equal(await wholesale(six, [minFive.replace('cinco','seis')]), six);
+  const bags = 'El mínimo es de 5 mochilas.';
+  assert.equal(await wholesale(bags, [minFive.replace('perfumes','mochilas')], askWholesale.replace('perfumes','mochilas')),bags);
+});
+
+test('named minimum rejects stale or unsupported counts, unrelated quantities and stock', async () => {
+  const answer = 'Por mayor, el mínimo es de 5 perfumes. Con 2 no llegás al mínimo.';
+  const changed = minFive.replace('cinco','seis');
+  for (const rules of [[], [changed], [minFive,changed], [minFive.replace('perfumes','relojes')],
+    [minFive, 'El mínimo mayorista es de seis unidades.'], ['El mínimo mayorista es de cinco unidades.']]) {
+    assert.equal(await wholesale(answer,rules),null);
+  }
+  for (const bad of [answer.replace('5','6'),answer.replace('2','3'),answer.replace('perfumes','relojes'),
+    answer+' Hay cinco disponibles.', 'El mínimo es de 6 perfumes.', 'Por mayor, el mínimo es de cinco perfumes. Quedan dos.']) {
+    assert.equal(await wholesale(bad),null,bad);
+  }
+  assert.equal(await wholesale(answer,[minFive],'¿Puedo comprar dos relojes y tres perfumes por mayor?'),null);
+  const neutral = 'Un operador debe confirmar el mínimo mayorista.';
+  assert.equal(await wholesale(neutral,[]),neutral);
 });
 
 test('the por mayor wording never licenses extra inventory information', async () => {

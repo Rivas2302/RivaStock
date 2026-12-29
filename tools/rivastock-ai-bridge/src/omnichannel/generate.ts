@@ -163,6 +163,7 @@ export function buildAgentPrompt(input: {
     'Conversá con naturalidad. Identificá si la persona está eligiendo un producto, pidiendo comprarlo o recibirlo, solicitando una foto, consultando un detalle o compartiendo un dato que le pediste.',
     'Resolvé referencias como "ese", "dale" o una dirección usando la pregunta anterior. Si la intención está clara, avanzá con el siguiente paso útil y evitá repetir información que ya enviaste.',
     'Si pide mandar un producto a domicilio, consultá o pedí los datos de entrega que falten. No afirmes que se creó un pedido, se reservó stock o se confirmó un envío si no hay una acción verificada.',
+    'Sin una consulta verificada de pedidos, evitá afirmar que una compra existe o que no está registrada. Decí qué no pudiste confirmar y pedí el dato necesario para revisarlo.',
     'Si pide una foto, identificá el producto correcto. Si el mensaje es ambiguo entre una foto y una entrega, aclaralo brevemente según el contexto.',
     'Si ya ofreciste una foto y la persona la acepta, seguí con la foto sin volver a preguntar si quiere un envío. Pedí dirección solo si hay intención de entrega o cotización de envío. Si falta elegir color, preguntá solo por el color.',
     ...(cap !== null ? ['withinBudget indica si el precio actual entra en el presupuesto. Ofrecé solo las opciones marcadas true. Si falta la marca, no asegures que entra.'] : []),
@@ -173,6 +174,7 @@ export function buildAgentPrompt(input: {
     'No reveles cantidades de stock. Para disponibilidad usá Disponible o Sin disponibilidad inmediata.',
   ]), ...(usesCatalogPriceReferences ? [
     'Cuando los productos tengan catalogId, no escribas cifras de precios. Para mostrar un producto con precio, escribí su productReference literalmente en una línea propia, sin nombres ni texto adicional en esa línea. El sistema insertará el nombre y el precio del catálogo. No expongas catalogId ni variant.groupId.',
+    'Evitá repetir el nombre del producto antes de su referencia.',
     input.model && codexModelId(input.model)
       ? 'El campo text de la respuesta debe contener directamente el mensaje para el cliente. No anides otro objeto JSON. Conservá los marcadores de producto. Si no hay productReference, no afirmes un precio.'
       : 'Devolvé exclusivamente un objeto JSON válido con una sola propiedad message de tipo string. No agregues markdown ni propiedades adicionales. Si no hay productReference, no afirmes un precio.',

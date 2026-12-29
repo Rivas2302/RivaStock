@@ -1,6 +1,6 @@
 import { buildAgentPrompt, codexModelId, generateCatalogBotAnswer, photoOfferSearchQuestion } from './generate.ts';
 import { conflictingPolicyNotice } from './policyConflict.ts';
-import { groundedQuickReply } from './quickReply.ts';
+import { exactCatalogPriceReply, groundedQuickReply } from './quickReply.ts';
 import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type CatalogBotSource, type CatalogBotSkill } from './types.ts';
 import type { CodexModelId } from '../types.ts';
 import type { ProviderUsage } from './providerUsage.ts';
@@ -75,21 +75,26 @@ function unitCount(value: string): number | null {
 // Neither conversation history nor a model-generated quantity can supply this value.
 function approvedWholesaleMinimum(text: string, rules: string[], question: string): boolean {
   const line = normalizePriceEvidence(text);
-  const answer = line.match(/^(?:(?:el )?minimo mayorista(?: de (.+?) es| es)?|por mayor (?:el )?minimo es) (?:de )?(\w+) unidades$/)
+  const units = line.match(/^(?:(?:el )?minimo mayorista(?: de (.+?) es| es)?|por mayor (?:el )?minimo es) (?:de )?(\w+) unidades$/)
     ?? line.match(/^para comprar ([a-z]+(?: [a-z]+){0,4}) por mayor el minimo es de (\w+) unidades(?: con (\w+) no llegas al minimo)?$/);
-  if (!answer) return false;
-  const requested = unitCount(answer[2]);
+  const named = units ? null : line.match(/^(?:por mayor )?(?:el )?minimo(?: mayorista)? (?:es )?(?:de )?(\w+) ([a-z]+(?: [a-z]+){0,4}?)(?: con (\w+) no llegas al minimo)?$/);
+  if (!units && !named) return false;
+  const category = named?.[2] ?? units?.[1];
+  const requested = unitCount(named?.[1] ?? units?.[2] ?? '');
+  const repeated = named?.[3] ?? units?.[3];
   if (requested === null) return false;
   const context = ' ' + normalizePriceEvidence(question) + ' ';
   if (!/\b(?:mayorista|mayoristas|por mayor)\b/.test(context)) return false;
-  if (answer[1] && !context.includes(' ' + answer[1] + ' ')) return false;
-  if (answer[3]) {
-    // Only restate a quantity supplied by this customer, not a stock count.
-    const quantity = unitCount(answer[3]);
-    if (quantity === null || quantity >= requested
-      || !context.includes(' ' + answer[3] + ' ' + answer[1] + ' ')) return false;
+  if (category && !context.includes(' ' + category + ' ')) return false;
+  if (repeated) {
+    // "dos perfumes" and "2 perfumes" refer to the same customer quantity.
+    const quantity = unitCount(repeated);
+    if (!category || quantity === null || quantity >= requested) return false;
+    if (!context.split(' ').some(word => unitCount(word) === quantity
+      && context.includes(' ' + word + ' ' + category + ' '))) return false;
   }
   const limits = new Set<number>();
+  let matchedCategory = false;
   for (const rule of rules) {
     const line = normalizePriceEvidence(rule);
     if (!/\bmayorista\b/.test(line) || !/\bminimo\b/.test(line)) continue;
@@ -97,24 +102,28 @@ function approvedWholesaleMinimum(text: string, rules: string[], question: strin
     if (!match) return false;
     const scope = match[1] ?? match[2];
     if (scope && !context.includes(' ' + scope + ' ')) continue;
-    if (scope && answer[1] && scope !== answer[1]) return false;
+    if (scope && category && scope !== category) return false;
+    if (scope && scope === category) matchedCategory = true;
     const count = unitCount(match[3]);
     if (count === null) return false;
     limits.add(count);
   }
-  return limits.size === 1 && limits.has(requested);
+  return (!named || matchedCategory) && limits.size === 1 && limits.has(requested);
 }
 
+const explicitCount = new RegExp('\\b(?!una?\\b)' + quantityWord + '\\b');
 function unsafeStockQuantity(text: string, products: CatalogBotProduct[], rules: string[], question: string): boolean {
   const normalized = normalizePriceEvidence(text);
   // Availability can disclose a count without using the word "stock".
   if (availabilityCount.test(normalized)) return true;
   if (/\b(?:stock|quedan?|disponib\w*|existencias)\b/.test(normalizePriceEvidence(question) + ' ' + normalized)
     && trailingCount.test(normalized)) return true;
-  if (!/\b(?:stock|quedan?|unidades?|existencias?|cantidades?)\b/i.test(text)) return false;
-  if (/\bminimo\b/.test(normalized) && /\b(?:mayorista|por mayor)\b/.test(normalized) && /\bunidades\b/.test(normalized)) {
+  // A counted wholesale minimum can name the product instead of saying "unidades".
+  if (/\bminimo\b/.test(normalized) && /\b(?:mayoristas?|por mayor)\b/.test(normalized + ' ' + normalizePriceEvidence(question))
+    && (/\bunidades?\b/.test(normalized) || explicitCount.test(normalized))) {
     return !approvedWholesaleMinimum(text, rules, question);
   }
+  if (!/\b(?:stock|quedan?|unidades?|existencias?|cantidades?)\b/i.test(text)) return false;
   if (unitQuantity.test(normalized) || stockCount.test(normalized)) return true;
 
   // Mask only whole model codes present in the public catalogue, never bare numbers.
@@ -151,8 +160,8 @@ function resolveCatalogPriceReferences(output: string, products: CatalogBotProdu
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
   const record = parsed as Record<string, unknown>;
   if (Object.keys(record).length !== 1 || typeof record.message !== 'string') return null;
-  const message = record.message.trim();
-  if (message.length < 2 || message.length > 1000) return null;
+  const original = record.message.trim();
+  if (original.length < 2 || original.length > 1000) return null;
 
   const catalog = new Map<string, CatalogBotProduct>();
   for (const product of products) {
@@ -161,8 +170,15 @@ function resolveCatalogPriceReferences(output: string, products: CatalogBotProdu
     catalog.set(product.id.toLowerCase(), product);
   }
   const referencePattern = /\[\[PRODUCTO:([0-9a-f-]{36})\]\]/gi;
+  // A model can echo a short catalog description after the marker. Discard
+  // only an exact match for that ID. Keep the original for all safety checks.
+  const withoutReferences = original.replace(referencePattern, '');
+  const message = original.replace(
+    /(\[\[PRODUCTO:([0-9a-f-]{36})\]\]) [—–-] (\p{L}[\p{L} ]{0,63})(?=\r?(?:\n|$))/giu,
+    (line, marker: string, id: string, detail: string) =>
+      catalog.get(id.toLowerCase())?.description?.trim() === detail.trim() ? marker : line,
+  );
   const references = [...message.matchAll(referencePattern)];
-  const withoutReferences = message.replace(referencePattern, '');
   if (/\[\[|\]\]/.test(withoutReferences)) return null;
   // Each reference occupies its own line. The catalog supplies both the label
   // and the amount, so generated labels cannot be paired with a different ID.
@@ -422,8 +438,14 @@ export async function answerTurn(input: {
   const identityBacked = input.catalogPriceIdentity === true || input.products.some(product => isCatalogId(product.id));
   const notice = input.taskState && typeof input.taskState === 'object' && 'search_notice' in input.taskState
     && typeof input.taskState.search_notice === 'string' ? input.taskState.search_notice : null;
-  const quick = !input.forceGeneration && !codexId && !input.rules?.length && !input.skills?.length && !input.preferences?.length && input.retrievalQuestion === input.question
-    ? (notice ?? ((input.sources.length || input.products.length) ? groundedQuickReply(input.question,input.products,identityBacked) : null)) : null;
+  // An exact, isolated catalog price needs no model call. Any contextual or
+  // policy input keeps the normal inference path, including explicit overrides.
+  const exact = !input.forceGeneration && identityBacked && (!input.destination || input.destination === 'atencion')
+    && !input.history.length && !input.sources.length && !input.rules?.length && !input.skills?.length
+    && !input.preferences?.length && !input.memorySummary && !input.taskState && input.retrievalQuestion === input.question
+    ? exactCatalogPriceReply(input.question, input.products) : null;
+  const quick = exact ?? (!input.forceGeneration && !codexId && !input.rules?.length && !input.skills?.length && !input.preferences?.length && input.retrievalQuestion === input.question
+    ? (notice ?? ((input.sources.length || input.products.length) ? groundedQuickReply(input.question,input.products,identityBacked) : null)) : null);
   let answer = quick;
   const run = input.runInference ?? (<T>(work: () => Promise<T>) => work());
   if (!answer && codexId) {
@@ -442,6 +464,12 @@ export async function answerTurn(input: {
     ? resolveCatalogPriceReferences(quick ? JSON.stringify({ message: answer }) : answer, input.products,
       Boolean(quick && !notice), input.rules, input.question)
     : hasSupportedPrices(answer,input.products,input.retrievalQuestion,identityBacked) ? answer : null;
+  // This attention turn has no verified order lookup. A negative database
+  // assertion is as unsupported as a confirmation of a new order.
+  if (validated && (!input.destination || input.destination === 'atencion')
+    && /\bno (?:hay|existe|figura|consta) (?:un |una )?(?:compra|pedido|orden) (?:registrad[oa]|cread[oa])\b/.test(normalizePriceEvidence(validated))) {
+    return 'Todavía no pude confirmar el pedido. ¿Me pasás los datos para revisarlo?';
+  }
   // A price-only answer does not address an accepted photo offer. Avoid claiming
   // an image was sent; the outbox independently checks the product and permission.
   if (validated && acceptedPhoto
