@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 type Turn = { id: string; instruction: string; reply: string | null; proposal: string | null;
-  status: string; replaces_id: string | null };
+  status: string; replaces_id: string | null; expires_at?: string };
 async function fixture(page: Page) {
   const turns: Turn[] = [];
   const calls: Array<{ name: string; body: Record<string, unknown> }> = [];
@@ -23,6 +23,12 @@ async function fixture(page: Page) {
         draft = { text: String(body.p_text), replace_id: body.p_replace as string | null, revision: draft.revision + 1 };
       }
       return reply(draft);
+    }
+    if (name === 'ai_teaching_approve_until') {
+      const turn = turns.find(t => t.id === body.p_id && t.status === 'proposed');
+      if (!turn || Date.parse(String(body.p_expires_at)) <= Date.now()) return reply({ message: 'Vencimiento inválido.' }, 400);
+      turn.status = 'approved'; turn.expires_at = String(body.p_expires_at);
+      return reply(turns);
     }
     if (name !== 'omni_training_manage' && name !== 'ai_training_proposal_edit') return route.abort();
     if (name === 'ai_training_proposal_edit') {
@@ -51,6 +57,20 @@ async function fixture(page: Page) {
   await expect(page.getByLabel('Mensaje de entrenamiento')).toBeEnabled();
   return { calls, turns };
 }
+
+test('una enseñanza puede aprobarse con vencimiento explícito', async ({ page }) => {
+  const { calls, turns } = await fixture(page);
+  await page.getByLabel('Mensaje de entrenamiento').fill('Ofrecé retiro durante enero.');
+  await page.getByRole('button', { name: 'Enviar al asistente' }).click();
+  await page.getByLabel('Vencimiento opcional, hora de este dispositivo').fill('2099-01-01T12:00');
+  await page.getByRole('button', { name: 'Aprobar' }).click();
+  await expect(page.getByText(/Activa · vence el/)).toBeVisible();
+  expect(turns[0].status).toBe('approved');
+  const call = calls.find(c => c.name === 'ai_teaching_approve_until');
+  expect(call?.body.p_id).toBe('turn-1');
+  expect(Date.parse(String(call?.body.p_expires_at))).toBeGreaterThan(Date.now());
+  expect(calls.some(c => c.body.p_action === 'approve')).toBe(false);
+});
 
 test('una enseñanza se edita y requiere aprobación explícita', async ({ page }) => {
   const { calls, turns } = await fixture(page);

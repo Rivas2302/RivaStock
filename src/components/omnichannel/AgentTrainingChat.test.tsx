@@ -73,3 +73,24 @@ it('opens an editable proposal and cancels without writing', async () => {
   await act(async () => cancel!.click());
   expect(mocks.rpc).toHaveBeenCalledTimes(1);
 });
+
+it('approves with the device time converted to an explicit timestamp', async () => {
+  const turn = { id: 'one', instruction: 'Retiro', reply: null, proposal: 'Ofrecer retiro',
+    status: 'proposed', replaces_id: null };
+  const expiry = '2099-01-01T12:00';
+  mocks.rpc.mockResolvedValueOnce([turn]).mockResolvedValueOnce([{ ...turn, status: 'approved',
+    expires_at: new Date(expiry).toISOString() }]);
+  await act(async () => root.render(<MemoryRouter><AgentTrainingChat/></MemoryRouter>));
+  const input = element.querySelector('input[type="datetime-local"]') as HTMLInputElement;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, expiry);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  const approve = Array.from(element.querySelectorAll('button')).find(b => b.textContent?.includes('Aprobar'));
+  await act(async () => approve!.click());
+  expect(mocks.rpc).toHaveBeenLastCalledWith('ai_teaching_approve_until', {
+    p_id: 'one', p_expires_at: new Date(expiry).toISOString(),
+  });
+  expect(element.textContent).toContain('Activa · vence el');
+});

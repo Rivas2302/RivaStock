@@ -167,3 +167,11 @@ Se reutilizó la base desechable de pruebas comerciales en los recorridos Playwr
 El [workflow 38](https://github.com/Rivas2302/RivaStock/actions/runs/52513847985) aprobó los seis trabajos de Windows y Linux para la revisión anterior al último control de Ventas. La ejecución del flujo de confirmación con PostgreSQL está en el workflow 40.
 
 Bridge 2.4.23 limita las llamadas de herramientas por turno a 24, con cuatro simultáneas y una ventana de 180 segundos. Libera el cupo aunque falle una llamada. La búsqueda semántica del canal tiene un plazo de 1,2 segundos antes de continuar sin vector. Pasaron 53 pruebas dirigidas y el typecheck local. Falta validar esta revisión en CI.
+
+## 2026-12-29 · Vencimiento de enseñanzas
+
+Una propuesta puede aprobarse con fecha y hora opcionales. La interfaz convierte la hora del dispositivo a UTC. La expiración queda vinculada a la revisión aprobada. Las reglas vencidas dejan de incluirse en las respuestas aunque la limpieza programada todavía no haya ocurrido.
+
+La limpieza supersede la enseñanza y reutiliza las invalidaciones existentes para sugerencias y envíos pendientes. Se comprueba el vencimiento antes de reclamar un envío y antes de marcar una sugerencia como lista. La tarea de pg_cron es opcional y las operaciones relevantes también realizan la limpieza al acceder. Los mensajes ya entregados no se pueden retirar.
+
+La prueba PostgreSQL WASM y las pruebas de interfaz dirigidas pasaron. La ejecución en Supabase aislado con pg_cron y la validación de navegador de esta revisión siguen pendientes.

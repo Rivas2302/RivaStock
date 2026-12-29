@@ -11,6 +11,7 @@ type Turn = {
   status: 'queued' | 'processing' | 'proposed' | 'answered' | 'approved' | 'rejected' | 'failed' | 'superseded';
   replaces_id: string | null;
   parent_turn_id?:string|null;
+  expires_at?:string|null;
 };
 type Draft = { text:string; replace_id:string|null; revision:number };
 const draftKey=(text:string,replace:string|null)=>JSON.stringify([text,replace]);
@@ -20,6 +21,8 @@ const pending = (t: Turn) => t.status === 'queued' || t.status === 'processing';
 
 export default function AgentTrainingChat({ initialMessage = '', sourceSuggestionId }: { initialMessage?: string; sourceSuggestionId?: string }) {
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [expiryDrafts, setExpiryDrafts] = useState<Record<string,string>>({});
+  const [expiryRefresh, setExpiryRefresh] = useState(0);
   const [message, setMessage] = useState(initialMessage);
   const [replaceId, setReplaceId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -103,17 +106,46 @@ export default function AgentTrainingChat({ initialMessage = '', sourceSuggestio
     }, 3000);
     return () => { live = false; window.clearInterval(timer); };
   }, [waiting]);
+  useEffect(() => {
+    if (busy) return;
+    const deadlines = turns.filter(t => t.status === 'approved' && t.expires_at)
+      .map(t => Date.parse(t.expires_at!)).filter(Number.isFinite);
+    if (!deadlines.length) return;
+    const remaining = Math.min(...deadlines) - Date.now();
+    let live = true;
+    const timer = window.setTimeout(() => {
+      void rpc<Turn[]>('omni_training_manage', { p_action: 'list' }).then(rows => {
+        if (live) setTurns(rows);
+      }).catch(() => {
+        // Retry after a transient failure without repeatedly polling an expired rule.
+        if (live) setNotice('No se pudo actualizar el vencimiento de las enseñanzas.');
+      }).finally(() => {
+        if (live) setExpiryRefresh(n => n + 1);
+      });
+    }, Math.min(2147483647, remaining > 0 ? remaining + 50 : 30000));
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [turns, busy, expiryRefresh]);
   async function act(action: string, id: string | null = null) {
     if (busy) return;
     setBusy(true); setNotice('');
     try {
-      const rows = action === 'submit' && sourceSuggestionId && !replaceId
+      const expiry = action === 'approve' && id ? expiryDrafts[id] : '';
+      const expiryTime = expiry ? new Date(expiry) : null;
+      if (expiryTime && (!Number.isFinite(expiryTime.getTime()) || expiryTime.getTime() <= Date.now())) {
+        throw new Error('El vencimiento debe ser una fecha y hora futura.');
+      }
+      const rows = expiryTime && id
+        ? await rpc<Turn[]>('ai_teaching_approve_until', { p_id: id, p_expires_at: expiryTime.toISOString() })
+        : action === 'submit' && sourceSuggestionId && !replaceId
         ? await rpc<Turn[]>('ai_training_submit_from_suggestion', { p_suggestion: sourceSuggestionId, p_text: message.trim() })
         : await rpc<Turn[]>('omni_training_manage', {
           p_action: action, p_text: action === 'submit' ? message.trim() : null,
           p_id: action === 'submit' ? replaceId : id,
         });
       setTurns(rows);
+      if (action === 'approve' && id) setExpiryDrafts(current => {
+        const next = { ...current }; delete next[id]; return next;
+      });
       if (action === 'submit') { setMessage(''); setReplaceId(null); }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'No se pudo guardar el cambio.');
@@ -158,19 +190,25 @@ export default function AgentTrainingChat({ initialMessage = '', sourceSuggestio
               <button className={button} disabled={busy} onClick={() => setEditing(null)}>Cancelar</button>
             </div>
           </div>}
-          {t.status === 'proposed' && <div className="flex flex-wrap gap-2">
+          {t.status === 'proposed' && <div className="space-y-2">
+            <label className="block text-xs text-[var(--ink-muted)]">Vencimiento opcional, hora de este dispositivo
+              <input type="datetime-local" className={field} value={expiryDrafts[t.id] ?? ''}
+                onChange={e => setExpiryDrafts(current => ({ ...current, [t.id]: e.target.value }))}/>
+            </label>
+            <div className="flex flex-wrap gap-2">
             <Link className={button} to={`/ia/conocimientos/probar?propuesta=${encodeURIComponent(t.id)}`}>Probar</Link>
             <button className={button} disabled={busy || !!editing} onClick={() => void act('approve',t.id)}><Check size={15}/> Aprobar</button>
             <button className={button} disabled={busy || !!editing || !t.proposal} onClick={() => t.proposal && setEditing({ id: t.id, expected: t.proposal, text: t.proposal })}><Pencil size={14}/> Editar</button>
             <button className={button} disabled={busy || !!editing} onClick={() => void act('reject',t.id)}>Descartar</button>
+            </div>
           </div>}
           {t.status === 'approved' && <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold">Activa</span>
+            <span className="text-xs font-semibold">Activa{t.expires_at ? ' · vence el ' + new Date(t.expires_at).toLocaleString('es-AR') : ''}</span>
             <button className={button} disabled={busy || waiting} onClick={() => correct(t)}><Pencil size={14}/> Corregir</button>
             <button className={button} disabled={busy} onClick={() => void act('archive',t.id)}><Trash2 size={14}/> Desactivar</button>
           </div>}
           {t.status === 'superseded' && <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-[var(--ink-muted)]">Enseñanza desactivada o reemplazada</span>
+            <span className="text-xs text-[var(--ink-muted)]">{t.expires_at && Date.parse(t.expires_at) <= Date.now() ? 'Enseñanza vencida' : 'Enseñanza desactivada o reemplazada'}</span>
             <button className={button} disabled={busy || waiting || !!editing || !t.proposal} onClick={() => void act('restore',t.id)}>Restaurar como propuesta</button>
           </div>}
           {t.status === 'rejected' && <span className="text-xs text-[var(--ink-muted)]">Descartada</span>}

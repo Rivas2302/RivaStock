@@ -275,3 +275,9 @@ La prueba SQL comercial pasó localmente después de extraer su base desechable 
 ## 2026-12-29 · Límites de herramientas
 
 Las pruebas de presupuesto comprueban límite total, concurrencia, liberación idempotente y vencimiento. La batería dirigida aprobó 53 pruebas y el typecheck. Las pruebas MCP con sockets requieren la CI de Windows y Linux en este entorno.
+
+## 2026-12-29 · Vencimiento de enseñanzas
+
+`node --test scripts/test-ai-teaching-expiration.mjs` aprobó con PostgreSQL WASM. Comprueba permisos por propietario, fecha futura, aprobación repetida, exclusión inmediata de reglas, rechazo de resultados tardíos, cancelación de envíos pendientes y limpieza repetible. El fixture usa funciones auxiliares mínimas y disparadores reales de invalidación. No sustituye una migración completa en Supabase.
+
+La prueba de componente verifica la conversión horaria y la llamada RPC. Las 18 pruebas financieras aisladas también aprobaron. `npm run lint` aprobó. Se añadió un recorrido Playwright con API interceptada para aprobar con vencimiento. Queda pendiente su CI y verificar pg_cron en una instancia aislada.

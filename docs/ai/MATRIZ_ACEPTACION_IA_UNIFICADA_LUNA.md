@@ -16,7 +16,7 @@ Actualización posterior: se leyó el informe Windows de Astra con 126 pruebas d
 | 5 | Aprobar regla | T2 | Pendiente |
 | 6 | Corregir regla vigente | T3 | Pendiente |
 | 7 | Desactivar regla | T2 | Pendiente |
-| 8 | Vencimiento de regla | Sin prueba específica | Pendiente |
+| 8 | Vencimiento de regla | T6 | Pendiente |
 | 9 | Restaurar versión | T2 | Pendiente |
 | 10 | Dos editores en conflicto | T3 | Pendiente |
 | 11 | Autorizar nueva fuente | T4 | Pendiente |
@@ -191,3 +191,5 @@ Z2 incluye también la revocación y recuperación del permiso de Ventas en `scr
 - B3 · `e2e/ai-action-review.spec.ts` conecta la tarjeta real con la función SQL de confirmación sobre PostgreSQL WASM. Comprueba presupuesto único y precio obsoleto. El transporte HTTP y la sesión son de prueba. La ejecución en CI queda pendiente.
 
 - A3 · `tools/rivastock-ai-bridge/test/tool-budget.test.ts` comprueba los límites de herramientas por turno. Es evidencia parcial de ejecución acotada.
+
+- T6 · `scripts/test-ai-teaching-expiration.mjs`, `src/components/omnichannel/AgentTrainingChat.test.tsx` y `e2e/ai-teaching.spec.ts` aportan evidencia parcial para 8. La limpieza de PostgreSQL WASM y la interfaz se prueban por separado. Falta el recorrido completo con servicios reales.
