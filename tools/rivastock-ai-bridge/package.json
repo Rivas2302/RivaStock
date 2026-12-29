@@ -1,7 +1,7 @@
 {
   "name": "rivastock-ai-bridge",
   "private": true,
-  "version": "2.4.29",
+  "version": "2.4.30",
   "type": "module",
   "files": [
     ".env.example",

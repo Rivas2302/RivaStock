@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test:ai-acceptance-evidence": "node scripts/collect-ai-acceptance-evidence.mjs",
-    "test:ai-worker-postgres": "node --import tsx --test scripts/test-ai-worker-postgres.mjs",
+    "test:ai-worker-postgres": "node --import tsx --test scripts/test-ai-worker-postgres.mjs scripts/test-ai-price-context.mjs",
     "predev": "node scripts/copy-tesseract-assets.mjs && node scripts/package-facebook-extension.mjs && node scripts/package-ai-bridge.mjs",
     "prebuild": "node scripts/check-no-secrets.mjs && node scripts/copy-tesseract-assets.mjs && node scripts/package-facebook-extension.mjs && node scripts/package-ai-bridge.mjs",
     "package:ai-bridge": "node scripts/package-ai-bridge.mjs",

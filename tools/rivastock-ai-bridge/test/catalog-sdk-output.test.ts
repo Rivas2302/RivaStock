@@ -43,6 +43,44 @@ test('an exact isolated price uses the current catalog without calling the provi
   }
 });
 
+test('exact price accepts only empty state or the identical single-item stock card', async () => {
+  const question='¿Cuánto sale el Auricular S20 Rosa?';
+  const notice='Te puedo ofrecer estas opciones:\n• Auricular S20 Rosa · $ 21.900 (disponible)';
+  let calls=0;
+  const input={...base,question,retrievalQuestion:question,products:[products[0]],forceGeneration:false,
+    generateCodex:async()=>{calls++;return 'Consultar.';}};
+  for (const taskState of [{},{search_notice:notice}]) {
+    assert.equal(await answerTurn({...input,taskState}), 'Auricular S20 Rosa · $21.900 (disponible)');
+  }
+  assert.equal(await answerTurn({...input,products:[{...products[0],price:21900.5}],
+    taskState:{search_notice:notice.replace('21.900','21.900,50')}}), 'Auricular S20 Rosa · $21.900,5 (disponible)');
+  assert.equal(calls,0);
+  for (const taskState of [{search_notice:notice.replace('21.900','25.900')},
+    {search_notice:notice.replace('Rosa','Azul')},{search_notice:notice,listed:['other']},
+    {search_notice:notice+'\nOtra opción.'},{search_notice:'No tengo fotos disponibles.'},
+    {search_notice:null},{budget:30000},[],false]) {
+    const before: number=calls;
+    await answerTurn({...input,taskState});
+    assert.equal(calls,before+1,JSON.stringify(taskState));
+  }
+});
+
+test('redundant price state never bypasses history, rules, ambiguity, or forced evaluation', async () => {
+  const question='¿Cuánto sale el Auricular S20 Rosa?';
+  let calls=0;
+  const input={...base,question,retrievalQuestion:question,products:[products[0]],forceGeneration:false,
+    taskState:{search_notice:'Te puedo ofrecer estas opciones:\n• Auricular S20 Rosa · $ 21.900 (disponible)'},
+    generateCodex:async()=>{calls++;return 'Consultar.';}};
+  for(const override of [{history:[{role:'customer' as const,text:'¿Y el otro?'}]},
+    {rules:['Revisar vigencia.']},{products},{preferences:[{key:'color',value:'azul'}]},
+    {memorySummary:'Pidió envío'},{forceGeneration:true},{destination:'marketing'},
+    {products:[{...products[0],price:null}]},{products:[{...products[0],availability:'out_of_stock' as const}]}]){
+    const before: number=calls;
+    await answerTurn({...input,...override});
+    assert.equal(calls,before+1,JSON.stringify(override));
+  }
+});
+
 test('a purchase request never claims an unverified missing order', async () => {
   const question='Comprame el S20 Rosa y confirmame el pedido';
   const input={...base,question,retrievalQuestion:question};

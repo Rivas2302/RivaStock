@@ -414,6 +414,25 @@ export function hasSupportedPrices(answer: string, products: CatalogBotProduct[]
   return true;
 }
 
+// Unified context supplies {} or a display-only stock card even on a first
+// message. Never parse a price from that text or ignore a different notice.
+function redundantPriceContext(state: unknown, products: CatalogBotProduct[]): boolean {
+  if (state == null) return true;
+  if (typeof state !== 'object' || Array.isArray(state) || Object.getPrototypeOf(state) !== Object.prototype) return false;
+  const keys = Object.keys(state);
+  if (keys.length === 0) return true;
+  if (keys.length !== 1 || keys[0] !== 'search_notice' || !('search_notice' in state) || products.length !== 1) return false;
+  const product = products[0];
+  if (product.availability !== 'in_stock' || typeof product.price !== 'number'
+    || !Number.isFinite(product.price) || product.price < 0) return false;
+  // Mirror the single-item output of ai_omni_stock_page and omni_agent_price.
+  // Any formatting drift or extra information falls back to inference.
+  const amount = new Intl.NumberFormat('es-AR', {
+    minimumFractionDigits: Number.isInteger(product.price) ? 0 : 2, maximumFractionDigits: 2,
+  }).format(product.price);
+  return state.search_notice === 'Te puedo ofrecer estas opciones:\n• ' + product.name + ' · $ ' + amount + ' (disponible)';
+}
+
 export async function answerTurn(input: {
   question: string; retrievalQuestion: string; history: AgentHistoryMessage[]; sources: CatalogBotSource[];
   products: CatalogBotProduct[]; model: string; memorySummary?: string | null; rules?: string[];
@@ -442,7 +461,8 @@ export async function answerTurn(input: {
   // policy input keeps the normal inference path, including explicit overrides.
   const exact = !input.forceGeneration && identityBacked && (!input.destination || input.destination === 'atencion')
     && !input.history.length && !input.sources.length && !input.rules?.length && !input.skills?.length
-    && !input.preferences?.length && !input.memorySummary && !input.taskState && input.retrievalQuestion === input.question
+    && !input.preferences?.length && !input.memorySummary && input.retrievalQuestion === input.question
+    && redundantPriceContext(input.taskState, input.products)
     ? exactCatalogPriceReply(input.question, input.products) : null;
   const quick = exact ?? (!input.forceGeneration && !codexId && !input.rules?.length && !input.skills?.length && !input.preferences?.length && input.retrievalQuestion === input.question
     ? (notice ?? ((input.sources.length || input.products.length) ? groundedQuickReply(input.question,input.products,identityBacked) : null)) : null);
@@ -462,7 +482,7 @@ export async function answerTurn(input: {
   if (!answer) return null;
   const validated = identityBacked
     ? resolveCatalogPriceReferences(quick ? JSON.stringify({ message: answer }) : answer, input.products,
-      Boolean(quick && !notice), input.rules, input.question)
+      Boolean(exact || (quick && !notice)), input.rules, input.question)
     : hasSupportedPrices(answer,input.products,input.retrievalQuestion,identityBacked) ? answer : null;
   // This attention turn has no verified order lookup. A negative database
   // assertion is as unsupported as a confirmation of a new order.

@@ -45,3 +45,33 @@ for (const [id, message, expected] of [
   assert.equal(results[0].action, expected);
   assert.equal(results[0].answer, expected === 'complete' ? message : undefined);
 });
+
+test('first exact price with the unified stock notice reaches complete without inference', async () => {
+  const item=semanticCases.find(c=>c.id==='price-rosa');
+  const question='¿Cuánto sale el Auricular S20 Rosa?';
+  let assigned=false,calls=0;
+  const results=[],deadline=Date.now()+5000;
+  async function transport(_,opts){
+    const payload=JSON.parse(opts.body);
+    let data=null;
+    if(payload.action==='claim' && !assigned){
+      assigned=true;
+      data={id:'price',question,history:[],model:'codex-luna'};
+    } else if(payload.action==='context'){
+      data={sources:[],rules:[],skills:[],preferences:[],products:[item.products[0]],
+        catalog_price_identity:true,task_state:{search_notice:'Te puedo ofrecer estas opciones:\n• Auricular S20 Rosa · $ 21.900 (disponible)'}};
+    } else if(['complete','fail'].includes(payload.action)){
+      results.push(payload);
+      data={ok:true};
+    }
+    return Response.json({data});
+  }
+  await runOmnichannelLoop({endpoint:'https://local.invalid',token:'test',workerId:'test',
+    isStopping:()=>results.length>0||Date.now()>deadline,canProcess:()=>true,log:()=>{},
+    runtime:{fetch:transport,embedQuery:async()=>Array(384).fill(0),wait:()=>wait(5)},
+    generateCodex:async()=>{calls++;return 'Consultar.';}});
+  assert.equal(calls,0);
+  assert.equal(results.length,1);
+  assert.equal(results[0].action,'complete');
+  assert.equal(results[0].answer,'Auricular S20 Rosa · $21.900 (disponible)');
+});
