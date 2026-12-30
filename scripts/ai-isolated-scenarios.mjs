@@ -794,5 +794,26 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     await rejects(a,'ai_marketing_draft_manage',{p_action:'verify',p_data:data});
     assert.equal((await draft(a,'delete',saved.id,null,edited.revision)).ok,true);
   });
+  await record([43], 'approved_rules_in_real_prompt_without_model', async()=>{
+    const expected=[];
+    for(let i=0;i<45;i++) {
+      const rule='Regla obligatoria aislada número '+i+'.';
+      expected.push(rule);
+      const queued=await training(a,'submit',rule);
+      const id=queued.find(x=>x.status==='queued')?.id;
+      assert.ok(id);
+      assert.equal((await workerTraining('claim'))?.id,id);
+      await workerTraining('complete',id,JSON.stringify({reply:'Propuesta de prueba.',proposal:rule}));
+      assert.equal(find(await training(a,'approve',null,id),id)?.status,'approved');
+    }
+    const rules=await rpc(service,'ai_teaching_rules',{p_owner:ownerA,p_destination:'atencion'});
+    for(const rule of expected) assert.ok(rules.includes(rule));
+    const {buildAgentPrompt}=await import('../tools/rivastock-ai-bridge/src/omnichannel/generate.ts');
+    const prompt=buildAgentPrompt({question:'¿Cómo funciona?',sources:[],products:[],rules});
+    const line=prompt.split('\n').find(x=>x.startsWith('ENSEÑANZAS APROBADAS DEL COMERCIO: '));
+    assert.ok(line);
+    const included=JSON.parse(line.slice('ENSEÑANZAS APROBADAS DEL COMERCIO: '.length));
+    for(const rule of expected) assert.ok(included.includes(rule));
+  });
   return [...checks.values()];
 }
