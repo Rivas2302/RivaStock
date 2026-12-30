@@ -69,6 +69,8 @@ beforeAll(async () => {
       || file === '20261228232000_ai_automation_sales_permission.sql'
       || file === '20261228233000_ai_teaching_expiration.sql'
       || file === '20261228234000_ai_catalog_typo_fallback.sql'
+      // The catalog budget wrapper depends on the AI context chain, exercised in isolated Supabase.
+      || file === '20261229000600_ai_catalog_budget_notice.sql'
       || file === '20261112211000_i53_confirmed_actions_and_timings.sql'
       || file === '20261112222454_i53_stage4_relevance_and_errors.sql'
       || file === '20261103225950_platform_suspension_write_guards.sql'
