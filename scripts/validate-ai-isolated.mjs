@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { chmod, copyFile, lstat, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { constants, existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
-import { join, resolve, relative, isAbsolute, sep } from 'node:path';
+import { dirname, join, resolve, relative, isAbsolute, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import { parseMatrix } from './collect-ai-acceptance-evidence.mjs';
@@ -82,10 +83,24 @@ function command(exe,args,{timeout=120000,env=safeEnv(),label=exe}={}) {
   }
   return result.stdout??'';
 }
+function supabaseBinary() {
+  // Use the platform binary from the pinned npm package directly. This avoids
+  // leaving the wrapper's child running when a timed-out command is stopped.
+  const platforms={win32:{x64:['windows-x64'],arm64:['windows-arm64']},
+    linux:{x64:['linux-x64','linux-x64-musl'],arm64:['linux-arm64','linux-arm64-musl']},
+    darwin:{x64:['darwin-x64'],arm64:['darwin-arm64']}};
+  const require=createRequire(cliEntry);
+  for(const platform of platforms[process.platform]?.[process.arch]??[]) {
+    try {
+      const path=join(dirname(require.resolve('@supabase/cli-'+platform+'/package.json')),'bin',
+        process.platform==='win32'?'supabase.exe':'supabase');
+      if(existsSync(path)) return path;
+    } catch {}
+  }
+  throw new Error('npm_supabase_binary_missing');
+}
 function supabase(args,env,timeout=120000) {
-  // Run the npm package's JavaScript entry point directly. Windows .cmd shims
-  // require a shell, which would reinterpret paths and arguments.
-  return command(process.execPath,[cliEntry,...args],{env,timeout,label:'supabase'});
+  return command(supabaseBinary(),args,{env,timeout,label:'supabase'});
 }
 async function freePort() {
   return new Promise((resolvePort,reject)=>{
@@ -495,7 +510,8 @@ NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});
       verifyPublicationCanary(network,nonce,guardImage,cliEnv);
       attempted=true;
       diagnosticPhase='supabase_start';
-      supabase(['--workdir',dir,'start','--network-id',network,'--yes'],cliEnv,20*60_000);
+      supabase(['--workdir',dir,'start','--network-id',network,'--yes'],cliEnv,
+        process.env.GITHUB_ACTIONS==='true'?8*60_000:20*60_000);
       diagnosticPhase='container_bindings';
       restrictContainers(network,nonce,guardImage);
       diagnosticPhase='migration_apply';
@@ -514,6 +530,10 @@ NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});
     } catch(error) {
       environment={status:'blocked',reason:/^[a-z_]+(?::[a-z]+)?$/.test(error.message)?error.message:'isolated_setup_failed'};
       if(error.diagnostic) environment.diagnostic=error.diagnostic;
+      try {
+        const trace=JSON.parse(await readFile(join(dir,'docker-proxy-trace.json'),'utf8'));
+        if(Array.isArray(trace)) environment.diagnostic={...environment.diagnostic,docker_proxy:trace};
+      } catch {}
     } finally {
       try {await rm(join(dir,'luna-home'),{recursive:true,force:true});}
       catch {environment.cleanup='auth_cleanup_failed';environment.local_directory=dir;}

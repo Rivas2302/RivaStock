@@ -1,5 +1,6 @@
 import { fork } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -78,10 +79,23 @@ function deny(res, code = 403) {
   res.end('{"message":"isolated Docker request denied"}');
 }
 
-export async function listenDockerLoopbackProxy(socketPath, upstream, network) {
+export async function listenDockerLoopbackProxy(socketPath, upstream, network, tracePath) {
   if (!network || !/^[a-f0-9]{64}$/.test(network.id ?? '') || !/^riva-ai-[a-f0-9-]+$/.test(network.name ?? '') || !/^riva-ai-[a-f0-9]{16}$/.test(network.project ?? '')) {
     throw new Error('invalid_network');
   }
+  // Diagnostics contain only fixed resource names, methods and status codes.
+  // Never record URLs, query strings, headers, bodies, IDs or credentials.
+  const trace = [];
+  const record = (method, raw, status) => {
+    if (!tracePath) return;
+    const path = (raw ?? '').split('?')[0].replace(/^\/v\d+\.\d+(?=\/)/, '');
+    const resource = path.match(/^\/(?:_ping|version|info|events)$/)?.[0]?.slice(1)
+      ?? path.match(/^\/(containers|images|networks|volumes|exec)(?:\/|$)/)?.[1] ?? 'other';
+    const action = /\/(create|start|stop|wait|attach|exec|logs|json|prune|pull|inspect)$/.exec(path)?.[1] ?? 'request';
+    trace.push({method:['GET','HEAD','POST','PUT','DELETE'].includes(method)?method:'other',resource,action,status});
+    if (trace.length > 32) trace.shift();
+    try { writeFileSync(tracePath, JSON.stringify(trace), {mode:0o600}); } catch {}
+  };
   const containers = new Set();
   const expectedPorts = new Map();
   const execs = new Set();
@@ -113,6 +127,8 @@ export async function listenDockerLoopbackProxy(socketPath, upstream, network) {
     request.on('error', reject); request.end();
   });
   const server = createServer((req, res) => {
+    record(req.method, req.url, 'received');
+    res.once('finish', () => record(req.method, req.url, res.statusCode));
     const kind = route(req.method, req.url);
     if (!kind || !authorized(req.method, req.url)) { deny(res); return; }
     const forward = (body) => {
@@ -230,6 +246,7 @@ export async function listenDockerLoopbackProxy(socketPath, upstream, network) {
   });
   server.on('connect', (_req, socket) => socket.destroy());
   server.on('upgrade', (req, socket, head) => {
+    record(req.method, req.url, 'upgrade');
     if (route(req.method, req.url) !== 'forward' || !authorized(req.method, req.url) || !/^\/v\d+\.\d+\/(?:containers\/[^/]+\/attach|exec\/[^/]+\/start)(?:\?|$)/.test(req.url)) {
       socket.destroy(); return;
     }
@@ -296,7 +313,7 @@ export async function startDockerLoopbackProxy(endpoint, directory, env, network
       });
       child.once('error', () => { clearTimeout(timer); reject(new Error('docker_proxy_start_failed')); });
       child.once('exit', () => { clearTimeout(timer); reject(new Error('docker_proxy_start_failed')); });
-      child.send({ socket, upstream, network });
+      child.send({ socket, upstream, network, tracePath:join(directory, 'docker-proxy-trace.json') });
     });
   } catch (error) { child.kill(); throw error; }
   return {
@@ -312,8 +329,8 @@ export async function startDockerLoopbackProxy(endpoint, directory, env, network
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href && process.send) {
   let proxy;
-  process.once('message', async ({ socket, upstream, network }) => {
-    try { proxy = await listenDockerLoopbackProxy(socket, upstream, network); process.send('ready'); }
+  process.once('message', async ({ socket, upstream, network, tracePath }) => {
+    try { proxy = await listenDockerLoopbackProxy(socket, upstream, network, tracePath); process.send('ready'); }
     catch { process.send('failed'); process.exitCode = 1; process.disconnect(); }
   });
   process.once('disconnect', () => { proxy?.close(); process.exit(); });
