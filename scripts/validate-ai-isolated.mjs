@@ -401,6 +401,7 @@ GRANT EXECUTE ON FUNCTION public.riva_ai_isolated_set_plan(uuid) TO service_role
 -- Fixture access only. Client roles and the production migrations are unchanged.
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.products, public.customers,
   public.knowledge_documents, public.knowledge_document_versions, public.ai_skill_bindings,
+  public.knowledge_index_jobs, public.knowledge_chunks,
   public.omni_profiles, public.omni_connections, public.omni_conversations, public.omni_settings,
   public.omni_messages, public.omni_suggestions, public.ai_internal_automations,
   public.ai_internal_automation_runs TO service_role;
