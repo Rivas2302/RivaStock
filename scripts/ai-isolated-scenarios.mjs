@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
+import { setTimeout as wait } from 'node:timers/promises';
 
 // Every check below uses authenticated RPCs against the disposable instance.
 // Worker completions are explicit synthetic fixtures, never model evidence.
@@ -359,6 +360,79 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     assert.ok(ids(photo).includes(byName('Auricular S20 Rosa')));
     assert.match(photo.answer,/no tengo fotos/i);
     assert.ok(!ids(await search('¿Cuánto sale el P9?',ownerB)).includes(byName('Parlante P9')));
+  });
+  await record([40,41], 'real_worker_and_catalog_revalidation_without_model', async()=>{
+    const {runOmnichannelLoop}=await import('../tools/rivastock-ai-bridge/src/omnichannel/loop.ts');
+    const product=await a.from('products').select('id,sale_price,stock').eq('name','Auricular S20 Rosa').single();
+    assert.ok(!product.error);
+    const {id,sale_price,stock}=product.data;
+    const profile='riva-catalog-'+randomUUID();
+    const p=await service.from('omni_profiles').insert({owner_uid:ownerA,profile_id:profile});
+    assert.ok(!p.error);
+    const connection=await service.from('omni_connections').insert({owner_uid:ownerA,profile_id:profile,
+      account_id:randomUUID(),channel:'whatsapp',status:'disconnected'}).select('id').single();
+    assert.ok(!connection.error);
+    const updateProduct=async(values)=>{
+      const result=await a.from('products').update(values).eq('id',id);
+      assert.ok(!result.error);
+    };
+    try {
+      for(const change of [{sale_price:Number(sale_price)+100},{stock:0}]) {
+        const chat=await service.from('omni_conversations').insert({owner_uid:ownerA,connection_id:connection.data.id,
+          external_id:randomUUID(),control:'suggest',version:1}).select('id').single();
+        assert.ok(!chat.error);
+        const now=new Date().toISOString();
+        const message=await service.from('omni_messages').insert({owner_uid:ownerA,conversation_id:chat.data.id,
+          external_id:randomUUID(),direction:'incoming',status:'received',body:'¿Cuánto sale el Auricular S20 Rosa?',
+          occurred_at:now,updated_at:now});
+        assert.ok(!message.error);
+        const suggestion=await service.from('omni_suggestions').insert({owner_uid:ownerA,
+          conversation_id:chat.data.id,version:1,available_at:now}).select('id').single();
+        assert.ok(!suggestion.error);
+        let changed=false,finished=false,providerCalls=0,errors=0;
+        async function transport(_url,init) {
+          const body=JSON.parse(init.body);
+          try {
+            let data=null;
+            if(body.action==='media_config') data={enabled:false};
+            else if(['training_claim','simulation_claim','teaching_media_claim'].includes(body.action)) data=null;
+            else if(body.action==='memory_v2_read') data=await rpc(service,'ai_conversation_compact',
+              {p_action:'read',p_owner:ownerA,p_worker:worker,p_suggestion:body.id});
+            else if(body.action==='context') {
+              data=await rpc(service,'omni_suggestion_context_v2',{p_owner:ownerA,p_worker:worker,p_id:body.id,
+                p_payload:{embedding:body.embedding,model:body.model,catalog_protocol:body.catalog_protocol,
+                  question:body.question,original_question:body.original_question,unified_protocol:body.unified_protocol}});
+              assert.ok(data?.products?.some(p=>p.id===id));
+              await updateProduct(change);
+              changed=true;
+            } else if(body.action==='claim') {
+              data=await rpc(service,'omni_suggestion_worker',{p_action:'claim',p_owner:ownerA,p_worker:worker});
+              if(data) assert.equal(data.id,suggestion.data.id);
+            } else if(['complete','fail'].includes(body.action)) {
+              data=await rpc(service,'omni_suggestion_worker',{p_action:body.action,p_owner:ownerA,p_worker:worker,
+                p_id:body.id,p_payload:body.action==='complete'?{answer:body.answer}:{}});
+              finished=true;
+            } else throw new Error('unsupported_action');
+            return Response.json({data});
+          } catch {errors++;return Response.json({}, {status:409});}
+        }
+        const deadline=Date.now()+30000;
+        await runOmnichannelLoop({endpoint:'http://127.0.0.1/isolated',token:'isolated',workerId:worker,
+          isStopping:()=>finished||Date.now()>deadline,canProcess:()=>true,log:()=>{},
+          runtime:{fetch:transport,embedQuery:async()=>null,wait:()=>wait(100)},
+          generateCodex:async()=>{providerCalls++;throw new Error('unexpected_provider');}});
+        assert.equal(errors,0);
+        assert.ok(changed&&finished);
+        assert.equal(providerCalls,0);
+        const stored=await service.from('omni_suggestions').select('status,answer').eq('id',suggestion.data.id).single();
+        assert.ok(!stored.error);
+        assert.equal(stored.data.status,'pending');
+        assert.equal(stored.data.answer,null);
+        const retired=await service.from('omni_suggestions').update({status:'invalid'}).eq('id',suggestion.data.id);
+        assert.ok(!retired.error);
+        await updateProduct({sale_price,stock});
+      }
+    } finally {await updateProduct({sale_price,stock});}
   });
   await record([8], 'teaching_expiration_sql_with_synthetic_proposal', async()=>{
     const queued=await training(a,'submit','La garantía se acredita con el comprobante.');
