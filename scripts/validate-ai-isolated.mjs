@@ -340,7 +340,7 @@ async function runLocal(workdir,port,nonce,{luna,browser,cliEnv,lunaHome}) {
     if(/^[A-Z0-9]{5,8}$/.test(device.error?.code??'')) error.diagnostic={sqlstate:device.error.code};
     throw error;
   }
-  const checks=await runIsolatedScenarios({a:first.client,b:second.client,service,ownerA:first.owner,ownerB:second.owner,worker:device.data.device_id});
+  const checks=await runIsolatedScenarios({a:first.client,b:second.client,service,ownerA:first.owner,ownerB:second.owner,worker:device.data.device_id,origin});
   let workerLuna={status:'not_requested'};
   if(luna) {
     const {runIsolatedLuna}=await import('./ai-isolated-luna.mjs');
@@ -352,7 +352,13 @@ async function runLocal(workdir,port,nonce,{luna,browser,cliEnv,lunaHome}) {
   if(browser) {
     const {runIsolatedBrowser}=await import('./ai-isolated-browser.mjs');
     browserFlow=await runIsolatedBrowser({root,origin,anon,email:first.email,password:first.password,
-      client:first.client,env:safeEnv()});
+      client:first.client,second:{owner:second.owner,email:second.email,password:second.password},env:safeEnv()});
+    if(browserFlow.status==='passed_isolated_flow') {
+      for(const [number,scope] of [[47,'browser_pending_search_timeout_and_keyword_fallback'],[59,'browser_signout_signin_and_draft_isolation'],
+        [87,'browser_microphone_denial_and_ui_error_with_stubbed_recognition'],
+        [88,'browser_pdf_extraction'],[89,'browser_docx_extraction'],[90,'browser_local_ocr'],
+        [93,'browser_invalid_attachment_rejected']]) checks.push({number,scope,status:'passed_isolated_flow'});
+    }
   }
   return {checks,workerLuna,browserFlow};
 }
@@ -404,7 +410,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.products, public.customers,
   public.knowledge_index_jobs, public.knowledge_chunks,
   public.omni_profiles, public.omni_connections, public.omni_conversations, public.omni_settings,
   public.omni_messages, public.omni_suggestions, public.ai_internal_automations,
-  public.ai_internal_automation_runs TO service_role;
+  public.ai_internal_automation_runs, public.omni_outbox TO service_role;
 GRANT SELECT ON public.quotes, public.orders TO service_role;
 GRANT SELECT, UPDATE (expires_at) ON public.ai_action_requests, public.ai_teaching_expirations TO service_role;
 NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});

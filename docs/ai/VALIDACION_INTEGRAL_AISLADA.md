@@ -93,3 +93,22 @@ La aplicación y el Bridge pasaron en Windows y Linux. Todavía falta ejecutar e
 La [CI 52662817314](https://github.com/Rivas2302/RivaStock/actions/runs/52662817314) aprobó 7/7 trabajos sobre `d3e6d8d6ebbf92b4d9d26b8e19b04642c206807d`. Supabase aislado y Chromium verificaron 74 recorridos parciales. Los escenarios 39 y 43 comprueban el precio oculto y las 45 enseñanzas incluidas en el prompt, respectivamente.
 
 Quedan sin recorrido aislado registrado 13–20, 36, 47, 49, 52, 58–60, 77, 81 y 85–93. Los 100 siguen pendientes de aceptación integral. La ejecución completa de Windows con Docker Desktop y Luna real continúa pendiente.
+
+## Cierre desde una copia independiente en Windows
+
+Desde PowerShell, ejecutar el lanzador de esta rama. Se crea un clon nuevo fuera de los repositorios existentes, bajo `%LOCALAPPDATA%\RivaStock-AI-Validation`. Se conserva para revisar el resultado. El lanzador nunca actualiza la carpeta de trabajo actual.
+
+```powershell
+.\scripts\windows\close-ai-isolated.ps1
+```
+
+Se requiere Git, Node.js 24 con npm, Docker Desktop iniciado en modo Linux y una sesión autorizada de Codex Bridge. La sesión debe existir en `%USERPROFILE%\.rivastock-ai-bridge\codex\auth.json` o en el directorio indicado por `AI_BRIDGE_CODEX_HOME`. El lanzador comprueba el contexto local de Docker y la sesión, clona la rama, comprueba el commit base, instala las dependencias con el lockfile y Chromium y ejecuta el validador en un proceso con variables de entorno limitadas. Supabase CLI se ejecuta desde npm. La preparación puede descargar dependencias e imágenes. Luna utiliza la sesión autorizada y puede consumir cuota.
+
+Para elegir un destino nuevo fuera de otro repositorio o comprobar solamente el entorno
+
+```powershell
+.\scripts\windows\close-ai-isolated.ps1 -Destination 'C:\RivaValidation\cierre-01'
+.\scripts\windows\close-ai-isolated.ps1 -CheckOnly
+```
+
+`-CheckOnly` también crea un clon independiente e instala las dependencias de la aplicación. El resultado completo se guarda fuera del repositorio en `%USERPROFILE%\.rivastock-ai-bridge\validation\integral`. Código 0 indica preflight correcto, 1 indica bloqueo o fallo y 2 indica que pasaron los recorridos solicitados pero queda aceptación integral pendiente. Los resultados privados de Luna no deben publicarse. El procedimiento no envía mensajes ni despliega.

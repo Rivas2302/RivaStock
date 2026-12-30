@@ -328,3 +328,7 @@ La [CI 52662817314](https://github.com/Rivas2302/RivaStock/actions/runs/52662817
 La prueba de configuración de catálogo reveló permisos faltantes en la instalación limpia. Se agregó un permiso de tabla para usuarios autenticados bajo las políticas RLS existentes. La migración quedó en la rama de trabajo.
 
 Quedan 26 escenarios sin recorrido aislado registrado. Los 100 conservan la aceptación integral pendiente, incluida la validación con Luna real y el procedimiento completo en Windows con Docker Desktop. No se modificaron entornos compartidos ni se enviaron mensajes.
+
+## Cierre desde 66c0d71
+
+Se prepararon recorridos adicionales para los 26 escenarios sin evidencia aislada y un lanzador Windows que crea una copia independiente. Los recorridos incluyen catálogo y fotos, límites de contexto, permisos, concurrencia, almacenamiento privado y extracción en navegador. El transporte de canales y las transcripciones de medios siguen sin utilizar servicios reales. La evidencia solo se contará después de aprobar la CI correspondiente. La aceptación integral y la sesión real de Luna requieren revisión independiente.
