@@ -578,22 +578,34 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
         .eq('owner_uid',ownerA).eq('restored_from_id',id).eq('status','proposed').single();
       assert.ok(!error);return data;
     };
+    const review=async(candidate,phrase)=>{
+      await rejects(a,'omni_training_manage',{p_action:'approve',p_id:candidate});
+      const sim=await rpc(a,'ai_teaching_simulation_manage',{p_action:'create',p_candidate:candidate,
+        p_questions:['¿Cuál es el mínimo mayorista de perfumes?']});
+      const simulate=(action,id=null,result=null)=>rpc(service,'ai_teaching_simulation_worker',
+        {p_action:action,p_owner:ownerA,p_worker:worker,p_id:id,p_result:result});
+      assert.equal((await simulate('claim'))?.id,sim.id);
+      await simulate('complete',sim.id,{candidate:[{answer:phrase}]});
+      await rpc(a,'ai_teaching_regression_manage',{p_action:'review',p_candidate:candidate,
+        p_simulation:sim.id,p_expected:phrase});
+      return training(a,'approve',null,candidate);
+    };
     await training(a,'restore',null,approved);
     const restored=await restoredFrom(approved);
     assert.ok(restored);
-    await training(a,'approve',null,restored.id);
+    await review(restored.id,'cinco unidades');
     const queued=await training(a,'submit','Corregir el mínimo mayorista a seis unidades.',restored.id);
     const replacement=queued.find(x=>x.status==='queued'&&x.replaces_id===restored.id);
     assert.ok(replacement);
     assert.equal((await workerTraining('claim'))?.id,replacement.id);
     await workerTraining('complete',replacement.id,JSON.stringify({reply:'Propuesta.',
       proposal:'El mínimo mayorista de perfumes es de seis unidades.'}));
-    await training(a,'approve',null,replacement.id);
+    await review(replacement.id,'seis unidades');
     assert.equal(find(await training(a,'list'),restored.id)?.status,'superseded');
     await training(a,'restore',null,restored.id);
     const again=await restoredFrom(restored.id);
     assert.ok(again);
-    assert.equal(find(await training(a,'approve',null,again.id),again.id)?.status,'approved');
+    assert.equal(find(await review(again.id,'cinco unidades'),again.id)?.status,'approved');
   });
   await record([12], 'legacy_import_sql_idempotence', async()=>{
     const faq=[{question:'¿Abren los lunes?',answer:'Sí, los lunes.'},
@@ -617,13 +629,21 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     await rpc(a,'ai_document_source_manage',{p_action:'grant',p_document:id,p_version:version,p_destination:'atencion'});
     const job=await service.from('knowledge_index_jobs').insert({user_id:ownerA,document_id:id,version_id:version,
       reason:'reindex',status:'completed'}).select('id').single();
-    assert.ok(!job.error);
+    if(job.error) {
+      const error=new Error('index_fixture_failed');
+      if(/^[A-Z0-9]{5,8}$/.test(job.error.code??'')) error.dbCode=job.error.code;
+      error.kind='index_job_fixture';throw error;
+    }
     const vector=(axis)=>JSON.stringify(Array.from({length:384},(_,i)=>i===axis?1:0));
     const chunk=await service.from('knowledge_chunks').insert({user_id:ownerA,document_id:id,version_id:version,
       job_id:job.data.id,chunk_index:0,content:'Verificar el comprobante de garantía.',
       content_hash:createHash('sha256').update('Verificar el comprobante de garantía.').digest('hex'),
       embedding:vector(0),embedding_model:'isolated-fixture'});
-    assert.ok(!chunk.error);
+    if(chunk.error) {
+      const error=new Error('chunk_fixture_failed');
+      if(/^[A-Z0-9]{5,8}$/.test(chunk.error.code??'')) error.dbCode=chunk.error.code;
+      error.kind='chunk_fixture';throw error;
+    }
     const select=(question,embedding=null,owner=ownerA)=>rpc(service,'ai_skill_select',
       {p_owner:owner,p_destination:'atencion',p_question:question,p_embedding:embedding});
     assert.equal((await select('Necesito garantía'))[0]?.version_id,version);
