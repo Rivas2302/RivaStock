@@ -63,7 +63,7 @@ function Write-RivaUtf8Atomic {
   $encoding = New-Object System.Text.UTF8Encoding($false)
   [System.IO.File]::WriteAllText($temporary, $Content, $encoding)
   if (Test-Path -LiteralPath $Path -PathType Leaf) {
-    [System.IO.File]::Replace($temporary, $Path, $null)
+    [System.IO.File]::Replace($temporary, $Path, [NullString]::Value)
   } else {
     [System.IO.File]::Move($temporary, $Path)
   }
@@ -170,7 +170,7 @@ function Restore-RivaDockerConfigFromJournal {
     $bytes = [Convert]::FromBase64String($journal.original_base64)
     $temporary = $expectedPath + '.' + [guid]::NewGuid().ToString('N') + '.restore'
     [System.IO.File]::WriteAllBytes($temporary, $bytes)
-    if (Test-Path -LiteralPath $expectedPath -PathType Leaf) { [System.IO.File]::Replace($temporary, $expectedPath, $null) }
+    if (Test-Path -LiteralPath $expectedPath -PathType Leaf) { [System.IO.File]::Replace($temporary, $expectedPath, [NullString]::Value) }
     else { [System.IO.File]::Move($temporary, $expectedPath) }
   } elseif (Test-Path -LiteralPath $expectedPath -PathType Leaf) {
     Remove-Item -LiteralPath $expectedPath -Force
