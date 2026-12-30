@@ -580,7 +580,13 @@ NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});
       try {await rm(join(dir,'luna-home'),{recursive:true,force:true});}
       catch {environment.cleanup='auth_cleanup_failed';environment.local_directory=dir;}
       if(attempted) {
-        try{await supabaseLifecycle(['--workdir',dir,'stop','--project-id',id,'--no-backup','--yes'],cliEnv,180000);stopped=true;}catch{
+        try{await supabaseLifecycle(['--workdir',dir,'stop','--project-id',id,'--no-backup','--yes'],cliEnv,180000);stopped=true;}catch(error){
+          const cleanupDiagnostic=error.diagnostic??{};
+          try {
+            const trace=JSON.parse(await readFile(join(dir,'docker-proxy-trace.json'),'utf8'));
+            if(Array.isArray(trace)) cleanupDiagnostic.docker_proxy=trace;
+          } catch {}
+          environment.diagnostic={...environment.diagnostic,cleanup:cleanupDiagnostic};
           try {
             cleanupOwnedProject(network,nonce,id);
             stopped=true;
