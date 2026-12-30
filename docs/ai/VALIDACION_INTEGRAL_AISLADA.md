@@ -114,7 +114,15 @@ Desde PowerShell, ejecutar el lanzador de esta rama. Se crea un clon nuevo fuera
 .\scripts\windows\close-ai-isolated.ps1
 ```
 
-Se requiere Git, Node.js 24 con npm, Docker Desktop iniciado en modo Linux y una sesión autorizada de Codex Bridge. La sesión debe existir en `%USERPROFILE%\.rivastock-ai-bridge\codex\auth.json` o en el directorio indicado por `AI_BRIDGE_CODEX_HOME`. El lanzador comprueba el contexto local de Docker y la sesión, clona la rama, comprueba el commit base, instala las dependencias con el lockfile y Chromium y ejecuta el validador en un proceso con variables de entorno limitadas. Supabase CLI se ejecuta desde npm. La preparación puede descargar dependencias e imágenes. Luna utiliza la sesión autorizada y puede consumir cuota.
+Para validar el arreglo Docker sin repetir las respuestas reales de Luna que ya aprobó Kevin, usar el clon independiente y omitir únicamente la batería del proveedor:
+
+```powershell
+.\scripts\windows\close-ai-isolated.ps1 -SkipLuna
+```
+
+Este modo conserva el preflight de Docker local, Supabase descartable, los 100 recorridos parciales, navegador y programador. No requiere `auth.json` ni hace llamadas a Luna. El código 2 sigue indicando que los recorridos disponibles pasaron, pero la aceptación integral permanece pendiente.
+
+Se requiere Git, Node.js 24 con npm y Docker Desktop iniciado en modo Linux. Una sesión autorizada de Codex Bridge solo es necesaria sin `-SkipLuna`. Cuando se usa Luna, la sesión debe existir en `%USERPROFILE%\.rivastock-ai-bridge\codex\auth.json` o en el directorio indicado por `AI_BRIDGE_CODEX_HOME`. El lanzador comprueba el contexto local de Docker y, si corresponde, la sesión, clona la rama, comprueba el commit base, instala las dependencias con el lockfile y Chromium y ejecuta el validador en un proceso con variables de entorno limitadas. Supabase CLI se ejecuta desde npm. La preparación puede descargar dependencias e imágenes. Luna utiliza la sesión autorizada y puede consumir cuota.
 
 Para elegir un destino nuevo fuera de otro repositorio o comprobar solamente el entorno
 
@@ -147,14 +155,16 @@ Resultado del programador en la [CI 52671606232](https://github.com/Rivas2302/Ri
 
 El informe de Windows aportado por Kevin registra `nonlocal_port_binding`. La red de Supabase tenía la opción de loopback, pero Docker Desktop podía publicar el mapeo en todas las interfaces. La causa se acotó al valor predeterminado del daemon para redes nuevas y al comportamiento de publicación de Docker Desktop. La solución documentada por Docker y probada como alternativa para Supabase usa `default-network-opts` en vez de confiar solo en la opción de una red individual.
 
-El lanzador temporal de `scripts/windows/validate-ai-integral.ps1` comprueba el valor mediante una red vacía sin publicar puertos. Si hace falta, guarda y combina el `daemon.json`, comprueba que no haya contenedores activos antes de reiniciar Docker, verifica el valor efectivo y restaura el archivo original al finalizar. El ejecutor mantiene la verificación estricta de cada `HostIp`. Se añadieron pruebas para configuración inválida, preservación de valores existentes y rechazo de `0.0.0.0`, `[::]`, interfaces externas y direcciones vacías. La CI debe verificar la compatibilidad de PowerShell 5.1 y 7.
+El lanzador temporal de `scripts/windows/validate-ai-integral.ps1` comprueba el valor mediante una red vacía sin publicar puertos. Si hace falta, guarda y combina el `daemon.json`, comprueba que no haya contenedores activos antes de reiniciar Docker, verifica el valor efectivo y restaura el archivo original al finalizar. El ejecutor mantiene la verificación estricta de cada `HostIp`. Se añadieron pruebas para configuración inválida, preservación de valores existentes y rechazo de `0.0.0.0`, `[::]`, interfaces externas y direcciones vacías. La CI `52744616928` verificó PowerShell 5.1.
 
 Kevin informó desde Windows 23/23 respuestas de Luna aprobadas, 41/41 pruebas de memoria offline aprobadas, cero fallos críticos y cero respuestas vacías. No se repiten esas baterías. Siguen pendientes la confirmación de la corrección en su Docker Desktop y la aceptación integral. Si se bloquea el reinicio por contenedores activos, no inicia Supabase ni modifica la configuración.
 
-La CI `52743235149` pasó seis trabajos y falló el trabajo de aplicación Windows en la regresión de PowerShell 5.1. La prueba reveló que la salida de un arreglo JSON vacío se enumeraba como `$null`, por lo que `bridge: []` no se rechazaba. Se preserva ahora el arreglo al leer propiedades JSON y el caso fallido se incluye en el mensaje de regresión. La repetición de CI sobre esta corrección sigue pendiente. Ningún trabajo de CI inicia la validación integral en la PC de Kevin ni establece un enlace público de Docker.
+La CI `52743235149` pasó seis trabajos y falló el trabajo de aplicación Windows en la regresión de PowerShell 5.1. La prueba reveló que la salida de un arreglo JSON vacío se enumeraba como `$null`, por lo que `bridge: []` no se rechazaba. Se preserva ahora el arreglo al leer propiedades JSON y el caso fallido se incluye en el mensaje de regresión. La repetición y su resultado se documentan en el apartado siguiente. Ningún trabajo de CI inicia la validación integral en la PC de Kevin ni establece un enlace público de Docker.
 
 ### Resultado de la repetición del 30 de diciembre
 
 La [CI 52744616928](https://github.com/Rivas2302/RivaStock/actions/runs/52744616928) terminó con 7/7 trabajos aprobados sobre `5eeafcc457d09b7b1719c81b3b2429a73ce3d70d`. La prueba de configuración corrió en Windows PowerShell 5.1 y rechazó el arreglo vacío. La suite de aplicación aprobó pruebas, lint, controles de aislamiento, build y presupuesto de rendimiento en Windows y Linux. Supabase aislado informó 100 recorridos parciales, navegador y programador descartable aprobados, con `integral_acceptance: false`.
 
 El primer trabajo de navegador Windows tuvo un único timeout al mostrar la región de una propuesta comercial en móvil. El reintento de ese trabajo aprobó. Se registra como fallo no reproducido, no como evidencia integral. Esta CI no ejecutó Docker Desktop de la PC de Kevin. Todavía falta comprobar allí que la configuración temporal quede efectiva, que cada puerto de Supabase se enlace a localhost y que el lanzador restaure `daemon.json`. Las 23 respuestas de Luna y los 41 casos offline de memoria permanecen como evidencia aportada por Kevin y no se repitieron.
+
+El lanzador independiente expone ahora `-SkipLuna` y no exige credenciales del proveedor al usarlo. La validación de Windows recomendada es `.\scripts\windows\close-ai-isolated.ps1 -SkipLuna`, desde un checkout que contenga el script. Crea una copia nueva, omite solo Luna y ejecuta el resto de las verificaciones aisladas. Docker Desktop real aún requiere esa ejecución desde Windows.

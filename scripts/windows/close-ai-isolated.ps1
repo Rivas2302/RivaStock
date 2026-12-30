@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
   [string]$Destination,
-  [switch]$CheckOnly
+  [switch]$CheckOnly,
+  [switch]$SkipLuna
 )
 
 # Run from any directory. A new clone is retained for inspection and private reports
@@ -34,7 +35,7 @@ try {
   if ([string]::IsNullOrWhiteSpace($codexHome)) {
     $codexHome = Join-Path $env:USERPROFILE '.rivastock-ai-bridge\codex'
   }
-  if (-not $CheckOnly -and -not (Test-Path -LiteralPath (Join-Path $codexHome 'auth.json') -PathType Leaf)) {
+  if (-not $CheckOnly -and -not $SkipLuna -and -not (Test-Path -LiteralPath (Join-Path $codexHome 'auth.json') -PathType Leaf)) {
     throw 'Falta la sesión local autorizada de Codex en el directorio del Bridge.'
   }
   if ([string]::IsNullOrWhiteSpace($Destination)) {
@@ -69,6 +70,7 @@ try {
   $script = Join-Path $Destination 'scripts\windows\validate-ai-integral.ps1'
   $start.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $script + '"'
   if ($CheckOnly) { $start.Arguments += ' -CheckOnly' }
+  if ($SkipLuna) { $start.Arguments += ' -SkipLuna' }
   $start.EnvironmentVariables.Clear()
   foreach ($key in @('PATH','SystemRoot','ComSpec','PATHEXT','HOME','USERPROFILE','TEMP','TMP',
     'LOCALAPPDATA','APPDATA','AI_BRIDGE_CODEX_HOME','CODEX_CLI_PATH')) {
