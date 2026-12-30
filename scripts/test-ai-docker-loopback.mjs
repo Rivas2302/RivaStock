@@ -70,9 +70,17 @@ test('proxy forwards through a local socket and blocks bypass routes before reac
   });
   daemon.on('connection',socket=>{daemonSockets.add(socket);socket.on('close',()=>daemonSockets.delete(socket));});
   daemon.on('upgrade',(req,socket,head)=>{
-    seen.push({path:req.url,body:head.toString()});
-    socket.write('HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: tcp\r\n\r\nready');
+    let body=head;
+    const length=Number(req.headers['content-length']??0);
+    const finish=()=>{
+      if(body.length<length) return;
+      socket.removeListener('data',receive);
+      seen.push({path:req.url,body:body.subarray(0,length).toString()});
+      socket.write('HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: tcp\r\n\r\nready');
+    };
+    const receive=chunk=>{body=Buffer.concat([body,chunk]);finish();};
     socket.on('error',()=>{});
+    if(body.length>=length) finish(); else socket.on('data',receive);
   });
   let proxy;
   try {
