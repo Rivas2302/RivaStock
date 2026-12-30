@@ -109,6 +109,7 @@ export async function listenDockerLoopbackProxy(socketPath, upstream, network) {
       });
       response.on('error', reject);
     });
+    request.setTimeout(30000, () => request.destroy(new Error('docker_inspect_timeout')));
     request.on('error', reject); request.end();
   });
   const server = createServer((req, res) => {

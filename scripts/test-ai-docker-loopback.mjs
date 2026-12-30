@@ -13,6 +13,7 @@ function call(socketPath, method, path, body) {
       let data='';res.setEncoding('utf8');res.on('data',chunk=>data+=chunk);
       res.on('end',()=>resolve({status:res.statusCode,body:data}));
     });
+    req.setTimeout(8000,()=>req.destroy(new Error('docker_proxy_test_timeout:'+path)));
     req.on('error',reject);req.end(body);
   });
 }
@@ -43,12 +44,13 @@ test('create binds every port explicitly and rejects unsafe or ambiguous request
   assert.doesNotThrow(()=>loopbackCreate({HostConfig:{NetworkMode:network.id}},network));
 });
 
-test('proxy forwards through a local socket and blocks bypass routes before reaching the daemon',async t=>{
+test('proxy forwards through a local socket and blocks bypass routes before reaching the daemon',{timeout:30000},async t=>{
   const dir=await mkdtemp(join(tmpdir(),'riva-proxy-test-'));
   const name='riva-test-'+randomUUID();
   const socket=process.platform==='win32'?'\\\\.\\pipe\\'+name:join(dir,'docker.sock');
   const endpoint=process.platform==='win32'?'npipe:////./pipe/'+name:'unix://'+socket;
   const seen=[];
+  const daemonSockets=new Set();
   let reportedIp='127.0.0.1';
   const containerId='a'.repeat(64);
   const execId='c'.repeat(64);
@@ -66,6 +68,7 @@ test('proxy forwards through a local socket and blocks bypass routes before reac
       else {res.writeHead(201);res.end('{}');}
     });
   });
+  daemon.on('connection',socket=>{daemonSockets.add(socket);socket.on('close',()=>daemonSockets.delete(socket));});
   daemon.on('upgrade',(req,socket,head)=>{
     seen.push({path:req.url,body:head.toString()});
     socket.write('HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: tcp\r\n\r\nready');
@@ -102,7 +105,8 @@ test('proxy forwards through a local socket and blocks bypass routes before reac
         socket.on('data',chunk=>{received+=chunk.toString();check();});
         socket.on('error',reject);check();
       });
-      req.on('error',reject);req.end(body);
+      req.setTimeout(8000,()=>req.destroy(new Error('docker_proxy_test_timeout:'+path)));
+    req.on('error',reject);req.end(body);
     });
     assert.ok(seen.some(item=>item.path.includes('/exec/'+execId+'/start') && item.body.includes('Detach')));
     const filter=encodeURIComponent(JSON.stringify({label:['com.supabase.cli.project='+network.project]}));
@@ -119,6 +123,7 @@ test('proxy forwards through a local socket and blocks bypass routes before reac
     assert.ok(!seen.some(item=>/foreign|services\/create|plugins\/create/.test(item.path)));
   } finally {
     if(proxy) await proxy.close();
+    for (const socket of daemonSockets) socket.destroy();
     if (daemon.listening) await new Promise(resolve=>daemon.close(resolve));
     await rm(dir,{recursive:true,force:true});
   }
