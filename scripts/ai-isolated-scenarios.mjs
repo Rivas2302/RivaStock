@@ -736,9 +736,13 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
   await record([39], 'hidden_public_price_in_worker_context_sql', async()=>{
     assert.ok(memoryFixture);
     const {device,connection}=memoryFixture;
-    const config=await service.from('catalog_config').insert({user_id:ownerB,slug:'aislado-'+randomUUID(),
+    const config=await service.from('catalog_config').insert({user_id:ownerB,slug:'aislado-'+randomUUID().replaceAll('-',''),
       enabled:true,show_prices:false});
-    assert.ok(!config.error);
+    if(config.error) {
+      const error=new Error('catalog_config_fixture_failed');
+      if(/^[A-Z0-9]{5,8}$/.test(config.error.code??'')) error.dbCode=config.error.code;
+      throw error;
+    }
     const product=await b.from('products').insert({user_id:ownerB,name:'Auricular reservado secreto',
       sale_price:73891,stock:2,show_in_catalog:true}).select('id').single();
     assert.ok(!product.error);
