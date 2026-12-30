@@ -733,5 +733,26 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     assert.deepEqual(await select('¿Qué cobertura tiene?',vector(1)),[]);
     assert.deepEqual(await select('¿Qué cobertura tiene?',vector(0),ownerB),[]);
   });
+  await record([94], 'marketing_draft_reopen_and_revalidate_sql', async()=>{
+    // This URL is stored as a fixture only. No image is fetched or published.
+    const photo='https://example.invalid/isolated-product.png';
+    const product=await a.from('products').insert({user_id:ownerA,name:'Producto borrador aislado',
+      sale_price:20000,stock:2,image_url:photo}).select('id').single();
+    assert.ok(!product.error);
+    const draft=(client,action,id=null,data=null,revision=null)=>rpc(client,'ai_marketing_draft_manage',
+      {p_action:action,p_id:id,p_data:data,p_revision:revision});
+    const data={product_id:product.data.id,price:20000,photo_url:photo,title:'Producto aislado',caption:'Texto inicial'};
+    const saved=await draft(a,'save',null,data);
+    assert.equal((await draft(a,'get',saved.id)).caption,data.caption);
+    await rejects(b,'ai_marketing_draft_manage',{p_action:'get',p_id:saved.id});
+    await rejects(a,'ai_marketing_draft_manage',{p_action:'save',p_id:saved.id,p_data:data,p_revision:saved.revision+1});
+    const edited=await draft(a,'save',saved.id,{...data,caption:'Texto editado'},saved.revision);
+    assert.equal((await draft(a,'get',saved.id)).caption,'Texto editado');
+    const changed=await a.from('products').update({sale_price:25000}).eq('id',product.data.id);
+    assert.ok(!changed.error);
+    assert.equal((await draft(a,'get',saved.id)).current_price,25000);
+    await rejects(a,'ai_marketing_draft_manage',{p_action:'verify',p_data:data});
+    assert.equal((await draft(a,'delete',saved.id,null,edited.revision)).ok,true);
+  });
   return [...checks.values()];
 }
