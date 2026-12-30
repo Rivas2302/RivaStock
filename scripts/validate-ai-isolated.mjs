@@ -219,9 +219,14 @@ async function applyIsolatedMigrations(network,nonce,project,directory) {
   if(database.length!==1) throw new Error('isolated_database_missing');
   const files=(await readdir(directory)).sort();
   const chunks=['\\set ON_ERROR_STOP on\n\\set VERBOSITY verbose\n'];
+  const positions=[];
+  let line=3;
   for(const file of files) {
     if(!/^\d+_[a-zA-Z0-9_]+\.sql$/.test(file)) throw new Error('unexpected_migration');
-    chunks.push(`\\echo RIVA_AI_MIGRATION_${file}\n`,await readFile(join(directory,file),'utf8'),'\n');
+    const sql=await readFile(join(directory,file),'utf8');
+    positions.push({file,start:line+1});
+    chunks.push(`\\echo RIVA_AI_MIGRATION_${file}\n`,sql,'\n');
+    line+=2+(sql.match(/\n/g)?.length??0);
   }
   const result=spawnSync('docker',['exec','-i',database[0],'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{
     input:chunks.join(''),encoding:'utf8',env:safeEnv(),windowsHide:true,timeout:600000,maxBuffer:32*1024*1024});
@@ -229,8 +234,17 @@ async function applyIsolatedMigrations(network,nonce,project,directory) {
     const error=new Error('isolated_migration_failed');
     const markers=[...(result.stdout??'').matchAll(/RIVA_AI_MIGRATION_(\d+_[a-zA-Z0-9_]+\.sql)/g)];
     const state=(result.stderr??'').match(/ERROR:\s+([A-Z0-9]{5}):/)?.[1];
+    const errorLine=(result.stderr??'').match(/<stdin>:(\d+):\s*ERROR:\s+[A-Z0-9]{5}:([^\r\n]*)/);
+    const localLine=errorLine?Number(errorLine[1]):null;
+    const position=localLine?positions.findLast(p=>p.start<=localLine):null;
+    const detail=errorLine?.[2]??'';
+    const kind=[[/unterminated dollar.quoted/i,'unterminated_dollar'],[/unterminated quoted/i,'unterminated_quote'],
+      [/syntax error at end of input/i,'unexpected_end'],[/syntax error at or near/i,'syntax_near'],
+      [/cannot insert multiple commands/i,'multiple_commands'],[/syntax error/i,'syntax']].find(([re])=>re.test(detail))?.[1];
+    const token=detail.match(/at or near ["']([^"'\r\n]{1,80})["']/i)?.[1];
     error.diagnostic={operation:'psql_migrations',...(markers.length?{last_migration:markers.at(-1)[1]}:{}),
-      ...(state?{sqlstate:state}:{})};
+      ...(state?{sqlstate:state}:{}),...(position?{line:localLine-position.start+1}:{}),
+      ...(kind?{kind}:{}),...(token?{token_sha256:createHash('sha256').update(token).digest('hex').slice(0,16)}:{})};
     throw error;
   }
 }
