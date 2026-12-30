@@ -52,6 +52,7 @@ test('proxy forwards through a local socket and blocks bypass routes before reac
   const seen=[];
   const daemonSockets=new Set();
   let reportedIp='127.0.0.1';
+  let pendingWait=null;
   const containerId='a'.repeat(64);
   const execId='c'.repeat(64);
   const network={id:'b'.repeat(64),name:'riva-ai-1234',project:'riva-ai-0123456789abcdef'};
@@ -64,7 +65,11 @@ test('proxy forwards through a local socket and blocks bypass routes before reac
       else if(req.url.includes('/containers/') && req.url.endsWith('/exec')) {res.writeHead(201);res.end(JSON.stringify({Id:execId}));}
       else if(req.url.includes('/containers/') && req.url.endsWith('/json')) res.end(JSON.stringify({Id:containerId,
         NetworkSettings:{Networks:{test:{NetworkID:network.id}},Ports:{'80/tcp':[{HostIp:reportedIp,HostPort:'8080'}]}}}));
-      else if(req.url.includes('/start') || req.url.includes('/stop')) {res.writeHead(204);res.end();}
+      else if(req.url.includes('/wait')) {pendingWait=res;res.writeHead(200,{'content-type':'application/json'});res.flushHeaders();}
+      else if(req.url.includes('/start') || req.url.includes('/stop')) {
+        if(pendingWait) {pendingWait.end('{"StatusCode":0}');pendingWait=null;}
+        res.writeHead(204);res.end();
+      }
       else {res.writeHead(201);res.end('{}');}
     });
   });
@@ -97,7 +102,18 @@ test('proxy forwards through a local socket and blocks bypass routes before reac
     assert.equal(created.status,201);
     assert.equal(JSON.parse(seen[0].body).HostConfig.PortBindings['80/tcp'][0].HostIp,'127.0.0.1');
     assert.equal((await call(proxySocket,'GET','/v1.47/version')).status,201);
+    // Docker CLI registers a wait before starting the container. Its headers
+    // must arrive while the response body is still pending.
+    const waitBody=await new Promise((resolve,reject)=>{
+      const req=request({socketPath:proxySocket,method:'POST',path:'/v1.47/containers/'+containerId+'/wait'},res=>{
+        const body=new Promise((done,fail)=>{let data='';res.on('data',part=>data+=part);res.on('end',()=>done(data));res.on('error',fail);});
+        resolve({body});
+      });
+      req.setTimeout(8000,()=>req.destroy(new Error('wait_headers_timeout')));
+      req.on('error',reject);req.end();
+    });
     assert.equal((await call(proxySocket,'POST','/v1.47/containers/'+containerId+'/start')).status,204);
+    assert.equal(await waitBody.body,'{"StatusCode":0}');
     reportedIp='0.0.0.0';
     assert.equal((await call(proxySocket,'POST','/v1.47/containers/'+containerId+'/start')).status,502);
     assert.ok(seen.some(item=>item.path.includes('/stop?t=0')));

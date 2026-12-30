@@ -164,6 +164,9 @@ export async function listenDockerLoopbackProxy(socketPath, upstream, network, t
           || /^\/containers\/[^/]+\/exec$/.test(p));
         if (!track || response.statusCode < 200 || response.statusCode >= 300) {
           res.writeHead(response.statusCode ?? 502, response.headers);
+          // Docker's wait endpoint sends headers before the container starts,
+          // then holds the body until exit. Forward the headers immediately.
+          res.flushHeaders();
           response.pipe(res);
           return;
         }
