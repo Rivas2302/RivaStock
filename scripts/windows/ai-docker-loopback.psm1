@@ -4,11 +4,19 @@ function Get-RivaJsonPropertyValue {
   param([Parameter(Mandatory)][AllowNull()]$Target, [Parameter(Mandatory)][string]$Name)
   if ($null -eq $Target) { return $null }
   if ($Target -is [System.Collections.IDictionary]) {
-    if ($Target.Contains($Name)) { return $Target[$Name] }
+    if ($Target.Contains($Name)) {
+      $value = $Target[$Name]
+      if ($value -is [array]) { return ,$value }
+      return $value
+    }
     return $null
   }
   $property = $Target.PSObject.Properties[$Name]
-  if ($null -ne $property) { return $property.Value }
+  if ($null -ne $property) {
+    $value = $property.Value
+    if ($value -is [array]) { return ,$value }
+    return $value
+  }
   return $null
 }
 

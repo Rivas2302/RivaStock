@@ -20,7 +20,7 @@ foreach ($invalid in @('{', '[]', '"invalid"', '{"default-network-opts":"invalid
   $rejected = $false
   try { $null = ConvertTo-RivaLoopbackDaemonConfig -Content $invalid }
   catch { $rejected = $_.Exception.Message -eq 'docker_daemon_config_invalid' }
-  if (-not $rejected) { throw 'Docker loopback configuration regression: reject malformed config' }
+  if (-not $rejected) { throw ('Docker loopback configuration regression: reject malformed config ' + $invalid) }
 }
 
 Write-Output 'Windows Docker loopback configuration checks passed.'

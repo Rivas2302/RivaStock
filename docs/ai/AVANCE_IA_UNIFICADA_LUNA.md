@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 13456)
+Total output lines: 362
+
 # Continuidad de IA unificada
 
 ## 2026-12-28 · U0–U8 · desarrollo local y rama independiente
@@ -160,63 +163,7 @@ La migración posterior `20261228232000_ai_automation_sales_permission.sql` vuel
 
 ## 2026-12-29 · Confirmación comercial con PostgreSQL
 
-Se reutilizó la base desechable de pruebas comerciales en los recorridos Playwright de acciones. La tarjeta real solicita la confirmación y la ruta de prueba ejecuta la función SQL de la migración sobre PostgreSQL WASM. Los recorridos comprueban la creación única de un presupuesto y el rechazo de un precio cambiado. La interfaz HTTP y la autenticación siguen interceptadas. Falta ejecutar esta revisión en GitHub y verificar el flujo con Supabase aislado.
-
-## 2026-12-29 · Presupuesto de herramientas
-
-El [workflow 38](https://github.com/Rivas2302/RivaStock/actions/runs/52513847985) aprobó los seis trabajos de Windows y Linux para la revisión anterior al último control de Ventas. La ejecución del flujo de confirmación con PostgreSQL está en el workflow 40.
-
-Bridge 2.4.23 limita las llamadas de herramientas por turno a 24, con cuatro simultáneas y una ventana de 180 segundos. Libera el cupo aunque falle una llamada. La búsqueda semántica del canal tiene un plazo de 1,2 segundos antes de continuar sin vector. Pasaron 53 pruebas dirigidas y el typecheck local. Falta validar esta revisión en CI.
-
-## 2026-12-29 · Vencimiento de enseñanzas
-
-Una propuesta puede aprobarse con fecha y hora opcionales. La interfaz convierte la hora del dispositivo a UTC. La expiración queda vinculada a la revisión aprobada. Las reglas vencidas dejan de incluirse en las respuestas aunque la limpieza programada todavía no haya ocurrido.
-
-La limpieza supersede la enseñanza y reutiliza las invalidaciones existentes para sugerencias y envíos pendientes. Se comprueba el vencimiento antes de reclamar un envío y antes de marcar una sugerencia como lista. La tarea de pg_cron es opcional y las operaciones relevantes también realizan la limpieza al acceder. Los mensajes ya entregados no se pueden retirar.
-
-La prueba PostgreSQL WASM y las pruebas de interfaz dirigidas pasaron. La ejecución en Supabase aislado con pg_cron y la validación de navegador de esta revisión siguen pendientes.
-
-## 2026-12-29 · Entregas de resultado desconocido
-
-La conciliación de imágenes de catálogo exige que la respuesta del proveedor incluya la URL de la imagen correspondiente. Si el catálogo cambió o el proveedor no devuelve evidencia comparable, la entrega permanece incierta para revisión. Se añadieron pruebas del despacho y de la selección de candidatos sin enviar mensajes reales.
-
-El workflow 42 detectó un fallo de carga inicial del navegador en Windows. Se configuró la precarga de las entradas de prueba de Vite y se deshabilitó HMR para esos recorridos. La nueva ejecución de CI debe confirmar el ajuste.
-
-## 2026-12-29 · Errores de escritura y fotos de catálogo
-
-La búsqueda exacta conserva prioridad. Cuando no encuentra resultados, puede corregir una sola palabra alfabética si existe una única corrección compatible en el catálogo del negocio. Los códigos de modelo se mantienen exactos. La búsqueda alternativa se omite en catálogos de más de 5.000 productos elegibles.
-
-La respuesta avisa si faltan fotos o si el comercio no permite compartirlas. La prueba SQL local cubre correcciones ambiguas, códigos, políticas y permisos de imágenes. Falta validar el recorrido completo con servicios reales.
-
-## 2026-12-29 · Políticas y sesiones
-
-Bridge 2.4.24 solicita confirmación del comercio cuando dos fuentes describen plazos explícitos distintos para la misma política y unidad. La detección se limita a formulaciones sin condiciones adicionales. Las contradicciones semánticas más complejas requieren evaluación con el modelo real.
-
-Se agregaron pruebas de cambio de cuenta y cierre de sesión mientras hay consultas de perfil pendientes. La respuesta anterior no restablece el perfil. El [workflow 43](https://github.com/Rivas2302/RivaStock/actions/runs/52517326773) aprobó los seis trabajos de Windows y Linux tras ajustar la carga de fixtures.
-
-## 2026-12-29 · Trabajador y catálogo en PostgreSQL
-
-`npm run test:ai-worker-postgres` conecta el ciclo del Bridge con las funciones y disparadores de identidad del catálogo sobre PostgreSQL WASM. Comprueba una respuesta válida, una variante cruzada rechazada y una modificación de precio antes de completar y antes de despachar. El transporte, la recuperación inicial y Luna son sustitutos de prueba.
-
-El [workflow 44](https://github.com/Rivas2302/RivaStock/actions/runs/52517985906) aprobó los seis trabajos. La revisión posterior incorpora controles de políticas y sesiones. La nueva prueba conjunta y las regresiones dirigidas se verificaron localmente y requieren su propia CI. Los 100 escenarios siguen pendientes de aceptación integral con servicios reales.
-
-El evaluador semántico separa las respuestas del proveedor de los controles deterministas para evitar atribuir a Luna resultados que no generó. El modelo local autenticado de RivaStock sigue sin estar disponible en este entorno.
-
-## 2026-12-29 · Medición de tokens
-
-Bridge 2.4.25 incorpora al registro del turno los contadores que entrega el SDK para entrada, caché, salida y razonamiento. Los contadores ausentes o inválidos se omiten. Las pruebas dirigidas y la compilación de tipos aprobaron con datos de prueba. Falta medir con Luna real.
-
-## 2026-12-29 · Recopilación de evidencia
-
-Se ejecutó el recopilador de referencias de los 100 escenarios. Aprobaron 37 suites con 242 pruebas y se midió la cola sintética. Cinco rutas de navegador o configuración quedan para Playwright en CI. El informe conserva los estados integrales pendientes y la huella del árbol evaluado. Las suites usan un entorno temporal sin credenciales de usuario.
-
-## 2026-12-29 · Suite general reproducible
-
-Se corrigió la dependencia de variables locales de Supabase al iniciar Vitest. La suite completa sin variables externas aprobó 1.608 pruebas Vitest y 24 pruebas Node. Una prueba adicional verifica la configuración sintética. Los seis trabajos del workflow 48 aprobaron. La aceptación integral sigue pendiente de Luna, Supabase aislado y los canales reales.
-
-## 2026-12-29 · Integración del parche de Astra
-
-Se leyó íntegramente `VALIDACION_LUNA_ea58db7.md` y se aplicó su parche sobre la punta `ea58db7`. Los archivos originales coincidieron con sus SHA-256. Se integraron las 44 pruebas y se verificaron los seis recorridos del trabajador con transporte e inferencia de prueba.
+Se reutilizó la base desechable de pruebas comerciales en los recorridos Playwright de acciones. La tarjeta real solicita la confirmación y la ruta de prueba ejecuta la función SQL de la migración sobre PostgreSQL WASM. Los recorridos comprueban la creación única de un presupuesto y el rechazo de un precio cambiado. La interfaz HTTP y la autenticación siguen interceptada…1456 tokens truncated…vos originales coincidieron con sus SHA-256. Se integraron las 44 pruebas y se verificaron los seis recorridos del trabajador con transporte e inferencia de prueba.
 
 La revisión adicional encontró frases como «Hay cinco disponibles del S20» que exponían cantidades sin mencionar stock. Se añadieron controles y regresiones para esas variantes. Bridge 2.4.26. La prueba real se bloqueó por ausencia del directorio autorizado del Bridge y resolución DNS fallida del proveedor. El procedimiento Windows está en `tools/rivastock-ai-bridge/windows/validate-luna.ps1`.
 
@@ -355,7 +302,8 @@ La [CI 52671606232](https://github.com/Rivas2302/RivaStock/actions/runs/52671606
 - `scripts/windows/validate-ai-integral.ps1` importa `ai-docker-loopback.psm1`. El módulo prueba el valor efectivo creando y eliminando una red vacía sin publicar puertos. Si no está restringido, preserva los bytes del `daemon.json`, añade solo el valor loopback para redes bridge nuevas y reinicia Docker Desktop cuando no hay contenedores activos ni políticas de reinicio que pudieran reactivarlos.
 - La configuración original se restaura tras la ejecución. El journal de recuperación se guarda solo durante el cambio temporal. Si se interrumpe el proceso, la siguiente ejecución intenta recuperar el archivo y comprueba su huella antes de restaurarlo. El validador Node mantiene su rechazo estricto de cualquier `HostIp` distinto de `127.0.0.1` o `::1`.
 - Se añadieron regresiones de PowerShell para combinar el `daemon.json` sin perder otras opciones y rechazar configuraciones inválidas. Las pruebas Node comprueban los mapeos IPv4 e IPv6, incluido wildcard y dirección vacía.
-- El módulo usa acceso explícito a propiedades JSON opcionales para admitir la configuración vacía habitual bajo `Set-StrictMode`. Este ajuste se incorporó antes de dar por válida la CI Windows.
+- El módulo usa acceso explícito a propiedades JSON opcionales para admitir la configuración vacía habitual bajo `Set-StrictMode`. La CI Windows `52743235149` encontró que PowerShell 5.1 enumeraba un arreglo JSON vacío y lo convertía en `$null`, dejando pasar `bridge: []`. Se corrigió el lector para preservar arreglos vacíos y la regresión ahora informa el caso exacto.
 - En esta máquina Linux, `npm test` aprobó 294 archivos y 1.609 pruebas Vitest, más 24 pruebas Node. `npm run test:ai-isolated-guards` aprobó 15/15. `npm run test:ai-worker-postgres` aprobó 3/3. Lint, control de secretos y `git diff --check` aprobaron.
 - El preflight de `npm run test:ai-isolated -- --check` auditó 251 migraciones y quedó bloqueado por `missing_tools: docker`. No inició Supabase ni evaluó Luna. PowerShell y Docker Desktop no están disponibles en esta máquina, así que la prueba de módulo se reserva a CI Windows y la confirmación final del enlace a la PC de Kevin.
-- U0–U8 continúan sin certificación integral. Los 100 recorridos aislados de CI siguen siendo evidencia parcial y conservan `integral_status: pending`. La tarea siguiente consiste en verificar la sintaxis y los casos del módulo con PowerShell 5.1 en CI, corregir cualquier fallo y guardar esta corrección en la misma rama.
+- El resto de los trabajos de `52743235149` pasó, incluidos Supabase aislado, navegador, trabajadores, build y suites generales. El trabajo de aplicación Windows falló únicamente en la regresión de PowerShell descrita arriba. La nueva ejecución debe verificar el arreglo con Windows PowerShell 5.1.
+- U0–U8 continúan sin certificación integral. Los 100 recorridos aislados de CI siguen siendo evidencia parcial y conservan `integral_status: pending`. Docker Desktop real y la ejecución completa del lanzador en la PC de Kevin también continúan pendientes.
