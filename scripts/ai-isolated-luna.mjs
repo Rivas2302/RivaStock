@@ -19,9 +19,12 @@ export async function runIsolatedLuna({service,client,owner,worker,home,directed
   }
   try {
     await checked(service.from('omni_settings').upsert({owner_uid:owner,suggestions_enabled:true,
-      auto_reply_enabled:false,agent_full_stock:true,agent_multimedia_enabled:false,agent_text_model:'codex-luna'}));
+      auto_reply_enabled:false,agent_full_stock:true,agent_share_images:true,agent_multimedia_enabled:false,agent_text_model:'codex-luna'}));
     await checked(client.rpc('ai_unified_attention_manage',{p_enabled:true}));
-    await checked(client.from('products').insert({user_id:owner,name:'Auricular S20 Rosa',sale_price:21900,stock:3}));
+    // Synthetic catalog locator only: the isolated transport never fetches or sends this image.
+    const fixturePhoto='https://riva-ai-isolated-fixture.supabase.co/storage/v1/object/public/fixtures/s20-rosa.png';
+    const product=await checked(client.from('products').insert({user_id:owner,name:'Auricular S20 Rosa',
+      sale_price:21900,stock:3,image_url:fixturePhoto}).select('id').single());
     const profile='riva-ai-'+randomUUID();
     await checked(service.from('omni_profiles').insert({owner_uid:owner,profile_id:profile}));
     const connection=await checked(service.from('omni_connections').insert({owner_uid:owner,profile_id:profile,
@@ -37,7 +40,7 @@ export async function runIsolatedLuna({service,client,owner,worker,home,directed
     ]));
     const suggestion=await checked(service.from('omni_suggestions').insert({owner_uid:owner,conversation_id:chat.id,
       version:1,available_at:new Date(now-1000).toISOString()}).select('id').single());
-    let finished=false,providerCalls=0,completedAnswer=null,claimed=false;
+    let finished=false,providerCalls=0,completedAnswer=null,claimed=false,fixturePhotoVisible=false;
     const started=performance.now(), calls=[];
     let turnTiming=null;
     if(directed) {
@@ -55,10 +58,13 @@ export async function runIsolatedLuna({service,client,owner,worker,home,directed
         else if(['training_claim','simulation_claim','teaching_media_claim'].includes(body.action)) data=null;
         else if(body.action==='memory_v2_read') data=await rpc('ai_conversation_compact',
           {p_action:'read',p_owner:owner,p_worker:worker,p_suggestion:body.id});
-        else if(body.action==='context') data=await rpc('omni_suggestion_context_v2',{
+        else if(body.action==='context') {
+          data=await rpc('omni_suggestion_context_v2',{
           p_owner:owner,p_worker:worker,p_id:body.id,p_payload:{embedding:body.embedding,model:body.model,
             catalog_protocol:body.catalog_protocol,question:body.question,original_question:body.original_question,
             unified_protocol:body.unified_protocol}});
+          fixturePhotoVisible=Array.isArray(data?.products)&&data.products.some(p=>p.id===product.id&&p.imageUrl===fixturePhoto);
+        }
         else if(['claim','complete','fail'].includes(body.action)){
           if(body.action==='claim' && claimed) data=null;
           else {
@@ -106,7 +112,10 @@ export async function runIsolatedLuna({service,client,owner,worker,home,directed
     const stored=await checked(service.from('omni_suggestions').select('status,answer').eq('id',suggestion.id).single());
     if(!finished||providerCalls<1||stored.status!=='ready'||stored.answer!==completedAnswer
       || !/\b(?:foto|imagen)\b/i.test(stored.answer??'') || !/s20/i.test(stored.answer??''))
-      return {status:'failed',scope:'worker_sql_luna_photo_context'};
+      return {status:'failed',scope:'worker_sql_luna_photo_context',reason:'worker_expected_output_not_met',
+        diagnostics:{claimed,finished,provider_calls:providerCalls,fixture_photo_visible:fixturePhotoVisible,
+          stored_ready:stored.status==='ready',persisted_answer_matches:stored.answer===completedAnswer,
+          mentions_photo:/\b(?:foto|imagen)\b/i.test(stored.answer??''),mentions_product:/s20/i.test(stored.answer??'')}};
     if(directed && (providerCalls!==1||!claimed||calls[0]?.model!=='gpt-6-luna'||calls[0]?.effort!=='xhigh'))
       return {status:'failed',scope:'worker_sql_luna_photo_context',reason:'unexpected_provider_configuration'};
     return {status:'passed_isolated_flow',scope:'worker_sql_luna_photo_context',
