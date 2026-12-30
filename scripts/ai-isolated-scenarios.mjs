@@ -257,6 +257,34 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     assert.equal(await compact('read'),null);
     memoryFixture={device,connection};
   });
+  await record([25,26], 'linked_customer_preference_forget_and_expiry_sql', async()=>{
+    assert.ok(memoryFixture);
+    const {connection}=memoryFixture;
+    const created=await service.from('customers').insert({user_id:ownerB,name:'Cliente memoria aislado',
+      name_lower:'cliente memoria aislado'}).select('id').single();
+    assert.ok(!created.error);
+    const conversation=await service.from('omni_conversations').insert({owner_uid:ownerB,connection_id:connection,
+      external_id:randomUUID(),control:'human',version:1}).select('id').single();
+    assert.ok(!conversation.error);
+    const customer=created.data.id, chat=conversation.data.id;
+    const manage=(action,key=null,value=null)=>rpc(b,'ai_customer_preferences_manage',
+      {p_action:action,p_customer:customer,p_key:key,p_value:value});
+    const read=()=>rpc(service,'ai_customer_preferences_read',{p_owner:ownerB,p_conversation:chat});
+    await manage('enable');
+    await manage('set','color','azul');
+    assert.deepEqual(await read(),[]);
+    const link=await rpc(b,'omni_crm_propose',{p_conversation:chat,p_kind:'link',p_customer:customer});
+    assert.equal(await rpc(b,'omni_crm_confirm',{p_id:link.id}),customer);
+    assert.deepEqual(await read(),[{key:'color',value:'azul'}]);
+    await manage('forget','color');
+    assert.deepEqual(await read(),[]);
+    await manage('set','entrega','retiro');
+    const expiry=await service.from('ai_customer_preferences').update({expires_at:'2000-01-01T00:00:00Z'})
+      .eq('owner_uid',ownerB).eq('customer_id',customer).eq('key','entrega');
+    assert.ok(!expiry.error);
+    assert.deepEqual(await read(),[]);
+    await rejects(a,'ai_customer_preferences_manage',{p_action:'set',p_customer:customer,p_key:'color',p_value:'rojo'});
+  });
   await record([78,79,80,82,83,84], 'suggestion_queue_sql_with_synthetic_workers', async()=>{
     assert.ok(memoryFixture);
     const {device,connection}=memoryFixture;
@@ -336,8 +364,8 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     assert.ok(!products.error&&products.data[0]);
     const product=products.data[0].id;
     const params={customer_id:customer.data.id,items:[{product_id:product,quantity:1}],valid_days:15};
-    const propose=()=>rpc(service,'ai_agent_commercial_propose',{p_owner:ownerA,p_worker:worker,
-      p_job:turn.job.id,p_chat:turn.chat_id,p_action:'quote.create',p_params:params});
+    const propose=(action='quote.create')=>rpc(service,'ai_agent_commercial_propose',{p_owner:ownerA,p_worker:worker,
+      p_job:turn.job.id,p_chat:turn.chat_id,p_action:action,p_params:params});
     const confirm=id=>rpc(a,'ai_action_confirm',{p_request_id:id});
     const first=await propose();
     const changed=await a.from('products').update({sale_price:23000}).eq('id',product);
@@ -356,6 +384,13 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     const quote=await service.from('quotes').select('id,total').eq('id',saved.id).single();
     assert.ok(!quote.error);
     assert.equal(Number(quote.data.total),23000);
+    const order=await propose('order.create');
+    const savedOrder=await confirm(order.request_id);
+    assert.equal(savedOrder.ok,true);
+    assert.deepEqual(await confirm(order.request_id),savedOrder);
+    const originalOrder=await service.from('orders').select('id,total').eq('id',savedOrder.id).single();
+    assert.ok(!originalOrder.error);
+    assert.equal(Number(originalOrder.data.total),23000);
     const next=await propose();
     const paused=(await profile('pause',agent.id,null,agent.revision)).profiles.find(x=>x.id===agent.id);
     assert.equal(paused.status,'paused');
@@ -363,6 +398,9 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     const unchanged=await service.from('quotes').select('id,total').eq('id',saved.id).single();
     assert.ok(!unchanged.error);
     assert.deepEqual(unchanged.data,quote.data);
+    const unchangedOrder=await service.from('orders').select('id,total').eq('id',savedOrder.id).single();
+    assert.ok(!unchangedOrder.error);
+    assert.deepEqual(unchangedOrder.data,originalOrder.data);
   });
   await record([95,98], 'automation_configuration_sql', async()=>{
     const manage=(action,id=null,data=null,revision=null)=>rpc(a,'ai_internal_automation_manage',
