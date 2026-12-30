@@ -8,6 +8,8 @@ Después de restringir la red, el ejecutor aplica las copias SQL en orden median
 
 Los datos de prueba se crean con permisos explícitos de fixture en la instancia descartable. Las comprobaciones de acceso de usuarios usan sus sesiones autenticadas y conservan las políticas de las migraciones. El permiso del servicio para escribir fixtures no acredita los permisos de producción.
 
+La migración aditiva `20261229000200_products_authenticated_access.sql` concede al rol autenticado las operaciones sobre productos que requieren los recorridos de stock. Las políticas de filas y los disparadores siguen activos. La migración quedó en la rama de trabajo y requiere revisión antes de cualquier despliegue.
+
 ## Preparación en Windows
 
 Usar una copia limpia de `feat/ia-unificada-luna` con Node 24, npm, Docker Desktop en modo Linux y Git. Docker debe usar un contexto local. El script verifica la rama remota e instala las dependencias y Chromium. La CLI de Supabase queda fijada en npm y puede descargar imágenes durante la preparación. Para Luna se requiere una sesión autorizada del Codex Bridge con `auth.json` local. Si se usa otra ubicación, establecer `AI_BRIDGE_CODEX_HOME`.

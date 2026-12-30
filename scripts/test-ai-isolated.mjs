@@ -99,3 +99,10 @@ test('fresh isolated quote migration drops the incompatible text default before 
   assert.ok(isolated.indexOf('ALTER COLUMN client_id DROP DEFAULT')<isolated.indexOf('ALTER COLUMN client_id TYPE uuid'));
   assert.doesNotMatch(source,/ALTER COLUMN client_id DROP DEFAULT/);
 });
+
+test('product Data API grants retain row-level security and exclude anonymous access',async()=>{
+  const sql=await readFile(join(root,'supabase','migrations','20261229000200_products_authenticated_access.sql'),'utf8');
+  assert.match(sql,/ALTER TABLE public\.products ENABLE ROW LEVEL SECURITY/i);
+  assert.match(sql,/GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\.products TO authenticated/i);
+  assert.doesNotMatch(sql,/TO\s+(?:anon|PUBLIC)/i);
+});

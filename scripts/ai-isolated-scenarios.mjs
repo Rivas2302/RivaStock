@@ -87,6 +87,8 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     }
     const own=await a.from('products').select('user_id').eq('name','S20 aislado');
     const foreign=await a.from('products').select('id').eq('user_id',ownerB);
+    const forged=await a.from('products').insert({user_id:ownerB,name:'Producto ajeno',sale_price:1,stock:1});
+    assert.ok(forged.error,'A tenant must not write another tenant’s products');
     assert.ok(!own.error&&!foreign.error);
     assert.ok(own.data.length>0 && own.data.every(p=>p.user_id===ownerA));
     assert.equal(foreign.data.length,0);
