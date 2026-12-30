@@ -248,3 +248,9 @@ Los 100 estados integrales permanecen pendientes. Falta ejecutar y revisar Luna 
 La [CI 52656758182](https://github.com/Rivas2302/RivaStock/actions/runs/52656758182), sobre `24e24251a5faf8e9a1f12b11b0edd21cb52dff74`, añadió evidencia parcial para 34 mediante el contexto SQL del trabajador. El límite incluye el precio igual al presupuesto y excluye el superior. El aviso de búsqueda sin filtrar se elimina del contexto cuando hay un presupuesto explícito. La regresión usa datos ficticios y PostgreSQL local.
 
 Quedan sin recorrido aislado registrado 13–20, 36, 39, 43, 47, 49, 52, 58–60, 77, 81 y 85–94. Son 71 recorridos parciales y 100 aceptaciones integrales pendientes.
+
+## 2026-12-29 · Reapertura de borrador comercial
+
+La [CI 52658038421](https://github.com/Rivas2302/RivaStock/actions/runs/52658038421) aprobó los siete trabajos sobre `5b68bc7b9d74ef71e901c383b3d0fea377a34aed`. El escenario 94 suma evidencia parcial de reapertura, edición, aislamiento entre negocios y rechazo de precio obsoleto mediante RPC de Supabase local. La imagen ficticia no se descarga ni se publica.
+
+Son 72 recorridos parciales. Quedan sin recorrido aislado registrado 13–20, 36, 39, 43, 47, 49, 52, 58–60, 77, 81 y 85–93. Los 100 conservan la aceptación integral pendiente.

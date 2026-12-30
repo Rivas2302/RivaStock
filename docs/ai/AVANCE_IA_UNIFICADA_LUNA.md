@@ -312,3 +312,11 @@ La CI detectó incompatibilidades al inicializar el historial desde cero. Se aju
 Se verificó el límite inclusivo del presupuesto en el contexto SQL del trabajador. Se corrigió un aviso de búsqueda que podía incluir productos anteriores al filtro. La migración es aditiva y quedó solo en la rama de trabajo.
 
 La [CI 52656758182](https://github.com/Rivas2302/RivaStock/actions/runs/52656758182) aprobó el trabajo de Supabase aislado sobre `24e24251a5faf8e9a1f12b11b0edd21cb52dff74` con 71 recorridos parciales. La matriz y el procedimiento de cierre detallan las 29 rutas sin evidencia aislada y la validación integral pendiente. No se ejecutó Luna real ni se modificaron entornos compartidos.
+
+## 2026-12-29 · Borradores y validación de plataformas
+
+La [CI 52658038421](https://github.com/Rivas2302/RivaStock/actions/runs/52658038421) aprobó sus siete trabajos sobre `5b68bc7b9d74ef71e901c383b3d0fea377a34aed`. Incluye aplicación, Bridge y navegador en Windows y Linux, además de Supabase aislado en Linux.
+
+Se verificó la reapertura y edición de un borrador comercial, el rechazo entre negocios y la revalidación del precio cambiado mediante RPC reales de Supabase. La URL de imagen es un dato ficticio y no se descarga ni publica. La prueba financiera omitió por error la cadena previa de funciones de IA; se ajustó su fixture para excluir el envoltorio de catálogo que ya se prueba en Supabase aislado. La suite general local y la CI de ambas plataformas aprobaron.
+
+Hay 72 recorridos aislados parciales y 28 sin recorrido aislado registrado. Los 100 siguen pendientes de aceptación integral. Falta Luna real y el procedimiento completo en Windows con Docker Desktop, además de los recorridos de canal y programador aislados. No se modificaron entornos compartidos ni se enviaron mensajes a clientes.

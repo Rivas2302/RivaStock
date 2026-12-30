@@ -81,3 +81,9 @@ Para cerrar quedan los recorridos de referencias conversacionales reales, presup
 La [CI 52656758182](https://github.com/Rivas2302/RivaStock/actions/runs/52656758182) verificó en Supabase aislado el código de `24e24251a5faf8e9a1f12b11b0edd21cb52dff74`. Aprobaron 71 recorridos parciales y Chromium. La migración aditiva `20261229000600_ai_catalog_budget_notice.sql` evita que un aviso de búsqueda anterior al filtro incluya productos fuera del presupuesto. Se comprobó el límite inclusivo y la eliminación del aviso mediante la regresión SQL y el contexto real del trabajador.
 
 Los 29 escenarios sin recorrido aislado registrado son 13–20, 36, 39, 43, 47, 49, 52, 58–60, 77, 81 y 85–94. La aceptación integral de los 100 sigue pendiente.
+
+## 2026-12-29 · Resultado actualizado
+
+La [CI 52658038421](https://github.com/Rivas2302/RivaStock/actions/runs/52658038421) aprobó 7/7 trabajos sobre `5b68bc7b9d74ef71e901c383b3d0fea377a34aed`. Se añadieron comprobaciones de reapertura y revalidación de borradores comerciales en Supabase local. Son 72 recorridos parciales. Quedan sin recorrido aislado registrado 13–20, 36, 39, 43, 47, 49, 52, 58–60, 77, 81 y 85–93.
+
+La aplicación y el Bridge pasaron en Windows y Linux. Todavía falta ejecutar el procedimiento completo en Windows con Docker Desktop y Luna real. La aceptación integral de los 100 escenarios sigue pendiente.
