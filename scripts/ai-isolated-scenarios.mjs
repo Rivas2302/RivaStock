@@ -33,7 +33,8 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
       const line=error.stack?.match(/ai-isolated-scenarios\.mjs:(\d+):\d+/)?.[1];
       for(const id of ids) checks.set(id,{number:id,scope,status:'failed',reason,
         ...(line?{line:Number(line)}:{}),...(error.dbCode?{sqlstate:error.dbCode}:{}),
-        ...(error.kind?{kind:error.kind}:{}),...(error.object?{object:error.object}:{})});
+        ...(error.kind?{kind:error.kind}:error.code==='ERR_MODULE_NOT_FOUND'?{kind:'bridge_dependency_missing'}:{}),
+        ...(error.object?{object:error.object}:{})});
     }
   };
   const training=(client,action,text=null,id=null)=>rpc(client,'omni_training_manage',

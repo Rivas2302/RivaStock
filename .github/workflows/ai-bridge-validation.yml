@@ -50,6 +50,8 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --no-audit --no-fund
+      - name: Install isolated Bridge dependencies
+        run: npm --prefix tools/rivastock-ai-bridge ci --no-audit --no-fund
       - name: Install isolated browser
         run: npx playwright install --with-deps chromium
       - name: Verify disposable Supabase SQL and browser flows without provider or channels

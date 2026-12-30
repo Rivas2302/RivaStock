@@ -113,3 +113,16 @@ test('product policy grants only the collaborator columns it reads', async () =>
   assert.doesNotMatch(sql,/\bTO\s+(?:anon|PUBLIC)\s*;/i);
   assert.doesNotMatch(sql,/DISABLE ROW LEVEL SECURITY/i);
 });
+
+test('catalog search retains two-character model IDs without adding ordinary short words', async () => {
+  const {PGlite}=await import('@electric-sql/pglite');
+  const db=new PGlite();
+  try {
+    // The normalization fixture only covers the ASCII input in this regression.
+    await db.exec("CREATE FUNCTION omni_agent_normalize(text) RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT lower($1) $$");
+    const sql=await readFile(new URL('../supabase/migrations/20261229000400_catalog_short_model_terms.sql',import.meta.url),'utf8');
+    await db.exec(sql);
+    const {rows}=await db.query('SELECT omni_agent_terms($1) terms',['cuanto sale el P9 9P S20 de 9']);
+    assert.deepEqual(rows[0].terms,['9p','p9','s20']);
+  } finally {await db.close();}
+});
