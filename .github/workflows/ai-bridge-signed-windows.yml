@@ -1,0 +1,57 @@
+name: AI Bridge signed Windows lifecycle
+
+on:
+  push:
+    branches: [feat/ia-unificada-luna]
+    paths:
+      - 'scripts/test-ai-bridge-signed-lifecycle.mjs'
+      - 'scripts/fixtures/ai-bridge-windows-transport.mjs'
+      - '.github/workflows/ai-bridge-signed-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  signed-lifecycle:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Fetch candidate and pinned baseline without submodules
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git init .
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '[:space:]')
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-recurse-submodules --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA" 9642728167cfaec08c5e5de7cf86a21d39dd6b6f
+          git -c advice.detachedHead=false checkout --detach --no-recurse-submodules "$GITHUB_SHA"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Require clean Windows startup folders on disposable runner
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $startup = [Environment]::GetFolderPath('Startup')
+          $programs = [Environment]::GetFolderPath('Programs')
+          if (!$startup -or !$programs) { throw 'Windows known folders unavailable' }
+          if ((Test-Path (Join-Path $startup 'RivaStock AI Bridge.lnk')) -or
+              (Test-Path (Join-Path $programs 'RivaStock AI Bridge - Desinstalar.lnk'))) {
+            throw 'Existing Bridge shortcuts found; refusing to modify them'
+          }
+      - name: Rehearse signed packages and recovery without production access
+        shell: powershell
+        run: |
+          node scripts/test-ai-bridge-signed-lifecycle.mjs --github-hosted
+          if ($LASTEXITCODE -ne 0) { throw 'Signed Windows lifecycle failed' }
+      - name: Confirm startup cleanup
+        if: always()
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $startup = [Environment]::GetFolderPath('Startup')
+          $programs = [Environment]::GetFolderPath('Programs')
+          if ((Test-Path (Join-Path $startup 'RivaStock AI Bridge.lnk')) -or
+              (Test-Path (Join-Path $programs 'RivaStock AI Bridge - Desinstalar.lnk'))) {
+            throw 'Bridge shortcuts remain on the disposable runner'
+          }

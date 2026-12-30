@@ -1,5 +1,10 @@
 # IA unificada · Validación local
 
+## Evidencia de actualización aislada · 30/12/2026
+
+Astra verificó, según informó el usuario, la actualización incremental en Supabase aislado del commit `77a21ba`. Referencia privada `6b014ef6-0ccf-484f-ab5a-61459e7eb106.json`. No se repitió la batería ni se inspeccionó el JSON original en esta sesión. La certificación Windows del paquete firmado se registra por separado en el procedimiento de cierre.
+
+
 ## Controles de versión · 30/12/2026
 
 Astra comunicó la aprobación dirigida de `f5a2d5d` con Luna real `xhigh`, recuperación de tarea, reversión de enseñanza, aislamiento y limpieza. Informe privado `8e19be06-9e32-4136-b6e0-56e99dcfc8b7.json`, no disponible para inspección directa aquí. Latencia total de un turno de 9.770 ms.

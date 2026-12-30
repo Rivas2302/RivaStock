@@ -1,5 +1,11 @@
 # Cierre de IA unificada para producción
 
+## Actualización aislada de Supabase · 30/12/2026
+
+El usuario informó que Astra verificó el informe privado `6b014ef6-0ccf-484f-ab5a-61459e7eb106.json`, correspondiente a `77a21ba`, con actualización incremental desde la versión anterior aprobada en Supabase aislado. El JSON no estuvo disponible para inspección directa en esta sesión. Se conserva la evidencia dirigida anterior sin repetirla.
+
+El ensayo de Windows del paquete firmado se ejecuta por separado en un runner Windows descartable de GitHub. Usa el empaquetador y las versiones reales del Bridge, con una clave Ed25519 de prueba efímera y un transporte local simulado. Su resultado debe comprobarse en la ejecución de GitHub Actions. La certificación del artefacto definitivo exige además cotejar su firma con la clave pública de confianza y verificar la huella del paquete autorizado. Una firma de prueba no acredita la clave de distribución. Ver [procedimiento de respaldo y despliegue](PROCEDIMIENTO_RESPALDO_DESPLIEGUE_LUNA.md).
+
 ## Controles operativos de la candidata · 30/12/2026
 
 Astra verificó el informe privado `8e19be06-9e32-4136-b6e0-56e99dcfc8b7.json` para `f5a2d5d`. El usuario comunicó aprobación de Luna real en `xhigh`, recuperación de tarea, reversión de enseñanza, aislamiento y limpieza. El turno informado tardó 9.770 ms. El JSON original no estuvo disponible en esta sesión. Es una muestra de latencia, sin estimación de p95. Se conserva la evidencia anterior de 23/23 respuestas reales, un control determinista, 41/41 pruebas de memoria offline y 100/100 recorridos aislados. No se repitieron esas baterías.

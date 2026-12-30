@@ -3,6 +3,16 @@ name: AI Bridge release validation
 on:
   push:
     branches: [feat/ia-unificada-luna]
+    paths-ignore:
+      - 'docs/ai/AVANCE_IA_UNIFICADA_LUNA.md'
+      - 'docs/ai/CIERRE_PRODUCCION_IA_UNIFICADA_LUNA.md'
+      - 'docs/ai/MATRIZ_ACEPTACION_IA_UNIFICADA_LUNA.md'
+      - 'docs/ai/VALIDACION_IA_UNIFICADA_LUNA.md'
+      - 'docs/ai/PROCEDIMIENTO_RESPALDO_DESPLIEGUE_LUNA.md'
+      - 'scripts/test-ai-bridge-signed-lifecycle.mjs'
+      - 'scripts/fixtures/ai-bridge-windows-transport.mjs'
+      - '.github/workflows/ai-bridge-validation.yml'
+      - '.github/workflows/ai-bridge-signed-windows.yml'
   pull_request:
     branches: [main]
     paths:

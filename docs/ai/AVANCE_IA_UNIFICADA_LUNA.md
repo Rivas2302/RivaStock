@@ -1,5 +1,10 @@
 # Continuidad de IA unificada
 
+## Evidencia de actualización aislada · 30/12/2026
+
+Astra verificó, según informó el usuario, la actualización incremental en Supabase aislado del commit `77a21ba`. Referencia privada `6b014ef6-0ccf-484f-ab5a-61459e7eb106.json`. No se repitió la batería ni se inspeccionó el JSON original en esta sesión. La certificación Windows del paquete firmado se registra por separado en el procedimiento de cierre.
+
+
 ## 30/12/2026 · controles operativos de versión
 
 Se consolidó el informe de Astra de `f5a2d5d` comunicado por el usuario y sus 9.770 ms de latencia en un turno. El supervisor real pasó cuatro ensayos locales con paquetes y trabajadores sintéticos. La comparación Git verificó 219 migraciones intactas y 32 adiciones. Pasaron las pruebas del verificador SQL y de rechazo del trabajador sin protocolo. Se preparó el ensayo incremental aislado `--run --version-closure`. Su ejecución local se bloqueó por falta de Docker. El cierre operativo requiere el ensayo real de base y la validación del artefacto Windows firmado. Ver [guía de cierre](CIERRE_PRODUCCION_IA_UNIFICADA_LUNA.md). No se fusionó ni desplegó.
