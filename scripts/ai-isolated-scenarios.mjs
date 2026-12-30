@@ -576,7 +576,7 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
       assert.equal((await runs(weekly.id)).length,1);
     } finally {await update({active:false});}
   });
-  await record([6,9], 'teaching_replacement_and_restore_sql_with_synthetic_proposal', async()=>{
+  await record([6,9,66], 'teaching_replacement_and_restore_sql_with_synthetic_proposal', async()=>{
     assert.ok(approved);
     const restoredFrom=async(id)=>{
       const {data,error}=await service.from('omni_agent_training_turns').select('id,status')
@@ -607,10 +607,45 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
       proposal:'El mínimo mayorista de perfumes es de seis unidades.'}));
     await review(replacement.id,'seis unidades');
     assert.equal(find(await training(a,'list'),restored.id)?.status,'superseded');
+    const rules=await rpc(service,'ai_teaching_rules',{p_owner:ownerA,p_destination:'atencion'});
+    assert.ok(rules.some(x=>x.includes('seis unidades')));
+    assert.ok(!rules.some(x=>x.includes('cinco unidades')));
     await training(a,'restore',null,restored.id);
     const again=await restoredFrom(restored.id);
     assert.ok(again);
     assert.equal(find(await review(again.id,'cinco unidades'),again.id)?.status,'approved');
+  });
+  await record([74], 'delegation_read_and_revocation_sql', async()=>{
+    const profile=(action,id=null,data=null,revision=null)=>rpc(a,'ai_agent_profile_manage',
+      {p_action:action,p_id:id,p_data:data,p_revision:revision});
+    const config={name:'Delegador aislado',goal:'Consultar al agente autorizado',destination:'atencion',
+      model:'gpt-6-luna',effort:'xhigh',tools:[]};
+    let caller=(await profile('create',null,config)).profiles.find(x=>x.name===config.name);
+    let target=(await profile('create',null,{...config,name:'Destino de consulta',destination:'ventas'}))
+      .profiles.find(x=>x.name==='Destino de consulta');
+    target=(await profile('activate',target.id,null,target.revision)).profiles.find(x=>x.id===target.id);
+    await rpc(a,'ai_agent_delegation_manage',{p_profile:caller.id,p_revision:caller.revision,p_targets:[target.id]});
+    caller=(await profile('list')).profiles.find(x=>x.id===caller.id);
+    caller=(await profile('activate',caller.id,null,caller.revision)).profiles.find(x=>x.id===caller.id);
+    const send=chat=>rpc(a,'ai_send_chat_message',{p_idempotency_key:randomUUID(),p_provider:'codex',
+      p_input:'Consultá al agente autorizado',p_model_id:'gpt-6-luna',p_reasoning_effort:'xhigh',p_chat_id:chat});
+    const initial=await send(null);
+    await rpc(a,'ai_cancel_job',{p_job_id:initial.job.id});
+    await rpc(a,'ai_chat_agent_manage',{p_chat:initial.chat_id,p_profile:caller.id,p_change:true});
+    const turn=await send(initial.chat_id);
+    const claimed=await rpc(service,'ai_bridge_worker',{p_action:'claim',p_owner_uid:ownerA,p_worker_id:worker});
+    assert.equal(claimed?.id,turn.job.id);
+    const list=()=>rpc(service,'ai_agent_delegate_list',{p_owner:ownerA,p_worker:worker,p_job:turn.job.id});
+    const context=stamp=>rpc(service,'ai_agent_delegate_context',{p_owner:ownerA,p_worker:worker,
+      p_job:turn.job.id,p_target:target.id,p_stamp:stamp});
+    assert.deepEqual((await list()).map(x=>x.id),[target.id]);
+    const first=await context(null);
+    assert.deepEqual(await context(first.stamp),first);
+    await rejects(service,'ai_agent_delegate_context',{p_owner:ownerA,p_worker:worker,p_job:turn.job.id,
+      p_target:target.id,p_stamp:'stale'});
+    await rpc(a,'ai_agent_delegation_manage',{p_profile:caller.id,p_revision:caller.revision,p_targets:[]});
+    await rejects(service,'ai_agent_delegate_context',{p_owner:ownerA,p_worker:worker,p_job:turn.job.id,
+      p_target:target.id,p_stamp:first.stamp});
   });
   await record([12], 'legacy_import_sql_idempotence', async()=>{
     const faq=[{question:'¿Abren los lunes?',answer:'Sí, los lunes.'},
