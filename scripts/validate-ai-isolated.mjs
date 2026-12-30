@@ -237,6 +237,33 @@ function verifyPublicationCanary(network,nonce,image,env) {
     }
   }
 }
+// Emergency cleanup after a failed CLI stop. Only resources bearing the
+// unguessable project label and attached to our verified network are eligible.
+function cleanupOwnedProject(network,nonce,project) {
+  const info=ownedNetwork(network,nonce);
+  const label='com.supabase.cli.project='+project;
+  const ids=command('docker',['ps','--all','--quiet','--no-trunc','--filter','label='+label]).trim().split(/\s+/).filter(Boolean);
+  const verified=[];
+  for(const id of ids) {
+    if(!/^[a-f0-9]{64}$/.test(id)) throw new Error('cleanup_container_unverified');
+    const item=JSON.parse(command('docker',['inspect',id,'--format','{{json .}}']));
+    const networks=Object.entries(item.NetworkSettings?.Networks??{});
+    if(item.Id!==id || item.Config?.Labels?.['com.supabase.cli.project']!==project
+      || ![network,info.Name].includes(item.HostConfig?.NetworkMode)
+      || networks.some(([name,value])=>name!==info.Name || (value.NetworkID && value.NetworkID!==network))) {
+      throw new Error('cleanup_container_unverified');
+    }
+    verified.push(id);
+  }
+  const volumeNames=command('docker',['volume','ls','--quiet','--filter','label='+label]).trim().split(/\s+/).filter(Boolean);
+  for(const name of volumeNames) {
+    if(!/^[a-zA-Z0-9_.-]+$/.test(name) || !name.includes(project)) throw new Error('cleanup_volume_unverified');
+    const volume=JSON.parse(command('docker',['volume','inspect',name,'--format','{{json .}}']));
+    if(volume.Name!==name || volume.Labels?.['com.supabase.cli.project']!==project) throw new Error('cleanup_volume_unverified');
+  }
+  for(const id of verified) command('docker',['rm','--force',id]);
+  for(const name of volumeNames) command('docker',['volume','rm',name]);
+}
 function verifyContainers(id,nonce) {
   const info=ownedNetwork(id,nonce);
   const containers=Object.keys(info.Containers??{});
@@ -554,7 +581,13 @@ NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});
       catch {environment.cleanup='auth_cleanup_failed';environment.local_directory=dir;}
       if(attempted) {
         try{await supabaseLifecycle(['--workdir',dir,'stop','--project-id',id,'--no-backup','--yes'],cliEnv,180000);stopped=true;}catch{
-          environment.cleanup='stop_failed'; environment.local_directory=dir;
+          try {
+            cleanupOwnedProject(network,nonce,id);
+            stopped=true;
+            environment.cleanup='recovered_after_stop_failure';
+          } catch {
+            environment.cleanup='stop_failed'; environment.local_directory=dir;
+          }
         }
       } else stopped=true;
       if(network&&stopped) {
