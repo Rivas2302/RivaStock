@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { setTimeout as wait } from 'node:timers/promises';
 import { join } from 'node:path';
@@ -16,6 +16,10 @@ async function freePort() {
 export async function runIsolatedBrowser({root,origin,anon,email,password,client,second,env}) {
   let server,browser,stage='startup',diagnostic;
   try {
+    stage='prepare_local_ocr';
+    const assets=spawnSync(process.execPath,[join(root,'scripts/copy-tesseract-assets.mjs')],{
+      cwd:root,env,stdio:'ignore',windowsHide:true,timeout:30000});
+    if(assets.error||assets.status!==0) return {status:'blocked',reason:'ocr_assets_unavailable'};
     const {chromium}=await import('@playwright/test');
     const port=await freePort(), web='http://127.0.0.1:'+port;
     server=spawn(process.execPath,[join(root,'node_modules/vite/bin/vite.js'),'--config',

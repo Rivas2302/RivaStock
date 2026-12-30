@@ -51,11 +51,11 @@ try {
     $ancestor = $ancestor.Parent
   }
   $null = New-Item -ItemType Directory -Path ([IO.Path]::GetDirectoryName($Destination)) -Force
-  Invoke-RequiredCommand $git @('clone','--no-checkout','--single-branch','--no-tags','--branch',$branch,$repository,$Destination)
+  Invoke-RequiredCommand $git @('clone','--no-checkout','--no-recurse-submodules','--single-branch','--no-tags','--branch',$branch,$repository,$Destination)
   $hooks = Join-Path $Destination '.git\ai-empty-hooks'
   $null = New-Item -ItemType Directory -Path $hooks
   Invoke-RequiredCommand $git @('-C',$Destination,'merge-base','--is-ancestor',$baseline,('origin/' + $branch))
-  Invoke-RequiredCommand $git @('-c',('core.hooksPath=' + $hooks),'-C',$Destination,'checkout',$branch)
+  Invoke-RequiredCommand $git @('-c',('core.hooksPath=' + $hooks),'-C',$Destination,'checkout','--no-recurse-submodules',$branch)
   $dirty = & $git -C $Destination status --porcelain
   if ($LASTEXITCODE -ne 0 -or $dirty) { throw 'La copia nueva no está limpia.' }
   Write-Host ('Copia independiente preparada en ' + $Destination)
