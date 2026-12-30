@@ -306,3 +306,9 @@ La CI detectó incompatibilidades al inicializar el historial desde cero. Se aju
 - La prueba de enseñanza encontró SQLSTATE 42702 al reclamar una simulación. Se corrigió con una migración aditiva y una regresión en PostgreSQL WASM. También se verificaron cambios de mínimo mayorista y revocación de delegación.
 - Los 100 escenarios siguen pendientes de aceptación integral. Los 30 sin recorrido aislado registrado y las limitaciones de los 70 parciales están detallados en [la matriz](MATRIZ_ACEPTACION_IA_UNIFICADA_LUNA.md) y [el procedimiento](VALIDACION_INTEGRAL_AISLADA.md). La batería de Luna real no se ejecutó en este entorno por falta de sesión autorizada y Docker local.
 - No se modificaron main, producción ni staging compartido. No se enviaron mensajes a clientes.
+
+## 2026-12-29 · Presupuesto y avisos de catálogo
+
+Se verificó el límite inclusivo del presupuesto en el contexto SQL del trabajador. Se corrigió un aviso de búsqueda que podía incluir productos anteriores al filtro. La migración es aditiva y quedó solo en la rama de trabajo.
+
+La [CI 52656758182](https://github.com/Rivas2302/RivaStock/actions/runs/52656758182) aprobó el trabajo de Supabase aislado sobre `24e24251a5faf8e9a1f12b11b0edd21cb52dff74` con 71 recorridos parciales. La matriz y el procedimiento de cierre detallan las 29 rutas sin evidencia aislada y la validación integral pendiente. No se ejecutó Luna real ni se modificaron entornos compartidos.

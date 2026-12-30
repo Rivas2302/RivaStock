@@ -75,3 +75,9 @@ El procedimiento instala las dependencias fijadas y Chromium, crea Supabase desc
 El código de salida 1 indica bloqueo o fallo. El código 2 indica que los recorridos solicitados terminaron y aún falta aceptación integral. La batería semántica contempla 23 consultas al proveedor y un control determinista, además del turno del trabajador aislado. Puede consumir cuota de Luna. Revisar las respuestas y métricas privadas antes de registrar evidencia.
 
 Para cerrar quedan los recorridos de referencias conversacionales reales, presupuestos y continuación de catálogo, políticas y búsqueda con tiempos reales, sesiones y roles, concurrencia y recuperación del trabajador, medios privados, y un canal de prueba sin destinatarios reales. También se requiere verificar el calendario con el programador real y revisar la entrega de las acciones y automatizaciones. El aislamiento bloquea los destinos externos del Supabase local. La inferencia solicitada a Luna es la única excepción prevista para el proveedor. No activar canales de clientes ni usar credenciales de producción.
+
+## Presupuesto de catálogo
+
+La [CI 52656758182](https://github.com/Rivas2302/RivaStock/actions/runs/52656758182) verificó en Supabase aislado el código de `24e24251a5faf8e9a1f12b11b0edd21cb52dff74`. Aprobaron 71 recorridos parciales y Chromium. La migración aditiva `20261229000600_ai_catalog_budget_notice.sql` evita que un aviso de búsqueda anterior al filtro incluya productos fuera del presupuesto. Se comprobó el límite inclusivo y la eliminación del aviso mediante la regresión SQL y el contexto real del trabajador.
+
+Los 29 escenarios sin recorrido aislado registrado son 13–20, 36, 39, 43, 47, 49, 52, 58–60, 77, 81 y 85–94. La aceptación integral de los 100 sigue pendiente.

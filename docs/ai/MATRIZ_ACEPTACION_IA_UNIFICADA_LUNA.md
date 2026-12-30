@@ -242,3 +242,9 @@ La [CI 52654496071](https://github.com/Rivas2302/RivaStock/actions/runs/52654496
 Los escenarios con evidencia parcial son 1–12, 21–33, 35, 37–38, 40–42, 44–46, 48, 50–51, 53–57, 61–76, 78–80, 82–84 y 95–100. Los escenarios sin recorrido aislado registrado son 13–20, 34, 36, 39, 43, 47, 49, 52, 58–60, 77, 81 y 85–94. La evidencia de permisos y delegación usa usuarios ficticios. La selección semántica de Skills usa vectores sintéticos. La validación del trabajador usa transporte local sin despacho.
 
 Los 100 estados integrales permanecen pendientes. Falta ejecutar y revisar Luna real, el procedimiento completo en Windows y los recorridos de canal y programador aislados. Consultar [el procedimiento de cierre](VALIDACION_INTEGRAL_AISLADA.md).
+
+## 2026-12-29 · Límite de presupuesto
+
+La [CI 52656758182](https://github.com/Rivas2302/RivaStock/actions/runs/52656758182), sobre `24e24251a5faf8e9a1f12b11b0edd21cb52dff74`, añadió evidencia parcial para 34 mediante el contexto SQL del trabajador. El límite incluye el precio igual al presupuesto y excluye el superior. El aviso de búsqueda sin filtrar se elimina del contexto cuando hay un presupuesto explícito. La regresión usa datos ficticios y PostgreSQL local.
+
+Quedan sin recorrido aislado registrado 13–20, 36, 39, 43, 47, 49, 52, 58–60, 77, 81 y 85–94. Son 71 recorridos parciales y 100 aceptaciones integrales pendientes.
