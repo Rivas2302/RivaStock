@@ -571,5 +571,59 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
       assert.equal((await runs(weekly.id)).length,1);
     } finally {await update({active:false});}
   });
+  await record([6,9], 'teaching_replacement_and_restore_sql_with_synthetic_proposal', async()=>{
+    assert.ok(approved);
+    const restored=(await training(a,'restore',null,approved)).find(x=>x.restored_from_id===approved&&x.status==='proposed');
+    assert.ok(restored);
+    await training(a,'approve',null,restored.id);
+    const queued=await training(a,'submit','Corregir el mínimo mayorista a seis unidades.',restored.id);
+    const replacement=queued.find(x=>x.status==='queued'&&x.replaces_id===restored.id);
+    assert.ok(replacement);
+    assert.equal((await workerTraining('claim'))?.id,replacement.id);
+    await workerTraining('complete',replacement.id,JSON.stringify({reply:'Propuesta.',
+      proposal:'El mínimo mayorista de perfumes es de seis unidades.'}));
+    await training(a,'approve',null,replacement.id);
+    assert.equal(find(await training(a,'list'),restored.id)?.status,'superseded');
+    const again=(await training(a,'restore',null,restored.id)).find(x=>x.restored_from_id===restored.id&&x.status==='proposed');
+    assert.ok(again);
+    assert.equal(find(await training(a,'approve',null,again.id),again.id)?.status,'approved');
+  });
+  await record([12], 'legacy_import_sql_idempotence', async()=>{
+    const faq=[{question:'¿Abren los lunes?',answer:'Sí, los lunes.'},
+      {question:'¿Abren los lunes?',answer:'Sí, los lunes.'},
+      {question:'¿Hay envío?',answer:'Sí.'},{question:'¿Hay envío?',answer:'No.'}];
+    const saved=await service.from('omni_settings').update({agent_faq:faq}).eq('owner_uid',ownerB);
+    assert.ok(!saved.error);
+    const preview=()=>rpc(b,'ai_legacy_import_preview');
+    const rows=(await preview()).filter(x=>x.origin==='faq');
+    assert.deepEqual(rows.map(x=>x.state),['review','duplicate','conflict','conflict']);
+    await rejects(b,'ai_legacy_import_apply',{p_keys:[rows[0].key,rows[2].key]});
+    const apply=()=>rpc(b,'ai_legacy_import_apply',{p_keys:[rows[0].key]});
+    assert.equal((await apply()).length,1);
+    assert.deepEqual(await apply(),[]);
+    assert.equal((await preview()).find(x=>x.key===rows[0].key)?.state,'already_imported');
+    assert.ok(!(await rpc(a,'ai_legacy_import_preview')).some(x=>x.question===faq[0].question));
+  });
+  await record([44,45,46,50], 'skill_selection_with_synthetic_vectors', async()=>{
+    assert.ok(document);
+    const {id,version}=document;
+    await rpc(a,'ai_document_source_manage',{p_action:'grant',p_document:id,p_version:version,p_destination:'atencion'});
+    const job=await service.from('knowledge_index_jobs').insert({user_id:ownerA,document_id:id,version_id:version,
+      reason:'reindex',status:'completed'}).select('id').single();
+    assert.ok(!job.error);
+    const vector=(axis)=>JSON.stringify(Array.from({length:384},(_,i)=>i===axis?1:0));
+    const chunk=await service.from('knowledge_chunks').insert({user_id:ownerA,document_id:id,version_id:version,
+      job_id:job.data.id,chunk_index:0,content:'Verificar el comprobante de garantía.',
+      content_hash:createHash('sha256').update('Verificar el comprobante de garantía.').digest('hex'),
+      embedding:vector(0),embedding_model:'isolated-fixture'});
+    assert.ok(!chunk.error);
+    const select=(question,embedding=null,owner=ownerA)=>rpc(service,'ai_skill_select',
+      {p_owner:owner,p_destination:'atencion',p_question:question,p_embedding:embedding});
+    assert.equal((await select('Necesito garantía'))[0]?.version_id,version);
+    assert.equal((await select('¿Qué cobertura tiene?',vector(0)))[0]?.version_id,version);
+    assert.deepEqual(await select('¿Qué horario tienen?',vector(1)),[]);
+    assert.deepEqual(await select('¿Qué cobertura tiene?',vector(1)),[]);
+    assert.deepEqual(await select('¿Qué cobertura tiene?',vector(0),ownerB),[]);
+  });
   return [...checks.values()];
 }
