@@ -733,6 +733,40 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     assert.deepEqual(await select('¿Qué cobertura tiene?',vector(1)),[]);
     assert.deepEqual(await select('¿Qué cobertura tiene?',vector(0),ownerB),[]);
   });
+  await record([39], 'hidden_public_price_in_worker_context_sql', async()=>{
+    assert.ok(memoryFixture);
+    const {device,connection}=memoryFixture;
+    const config=await service.from('catalog_config').insert({user_id:ownerB,slug:'aislado-'+randomUUID(),
+      enabled:true,show_prices:false});
+    assert.ok(!config.error);
+    const product=await b.from('products').insert({user_id:ownerB,name:'Auricular reservado secreto',
+      sale_price:73891,stock:2,show_in_catalog:true}).select('id').single();
+    assert.ok(!product.error);
+    const settings=await service.from('omni_settings').update({suggestions_enabled:true,agent_full_stock:false})
+      .eq('owner_uid',ownerB);
+    assert.ok(!settings.error);
+    const chat=await service.from('omni_conversations').insert({owner_uid:ownerB,connection_id:connection,
+      external_id:randomUUID(),control:'suggest',version:1}).select('id').single();
+    assert.ok(!chat.error);
+    const question='¿Cuánto sale el Auricular reservado secreto?';
+    const message=await service.from('omni_messages').insert({owner_uid:ownerB,conversation_id:chat.data.id,
+      external_id:randomUUID(),direction:'incoming',status:'received',body:question,
+      occurred_at:new Date().toISOString(),updated_at:new Date().toISOString()});
+    assert.ok(!message.error);
+    const suggestion=await service.from('omni_suggestions').insert({owner_uid:ownerB,
+      conversation_id:chat.data.id,version:1,available_at:new Date().toISOString()}).select('id').single();
+    assert.ok(!suggestion.error);
+    const claimed=await rpc(service,'omni_suggestion_worker',{p_action:'claim',p_owner:ownerB,p_worker:device});
+    assert.equal(claimed?.id,suggestion.data.id);
+    const context=await rpc(service,'omni_suggestion_context_v2',{p_owner:ownerB,p_worker:device,
+      p_id:suggestion.data.id,p_payload:{question,original_question:question,unified_protocol:2,catalog_protocol:1}});
+    const visible=context.products.find(x=>x.id===product.data.id);
+    assert.ok(visible);
+    assert.equal(visible.price,null);
+    assert.ok(!JSON.stringify(context.products).includes('73891'));
+    const retired=await service.from('omni_suggestions').update({status:'invalid'}).eq('id',suggestion.data.id);
+    assert.ok(!retired.error);
+  });
   await record([94], 'marketing_draft_reopen_and_revalidate_sql', async()=>{
     // This URL is stored as a fixture only. No image is fetched or published.
     const photo='https://example.invalid/isolated-product.png';
