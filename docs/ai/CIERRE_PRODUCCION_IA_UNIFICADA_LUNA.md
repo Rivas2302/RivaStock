@@ -1,5 +1,38 @@
 # Cierre de IA unificada para producción
 
+## Controles operativos de la candidata · 30/12/2026
+
+Astra verificó el informe privado `8e19be06-9e32-4136-b6e0-56e99dcfc8b7.json` para `f5a2d5d`. El usuario comunicó aprobación de Luna real en `xhigh`, recuperación de tarea, reversión de enseñanza, aislamiento y limpieza. El turno informado tardó 9.770 ms. El JSON original no estuvo disponible en esta sesión. Es una muestra de latencia, sin estimación de p95. Se conserva la evidencia anterior de 23/23 respuestas reales, un control determinista, 41/41 pruebas de memoria offline y 100/100 recorridos aislados. No se repitieron esas baterías.
+
+| Control | Evidencia y alcance |
+| --- | --- |
+| Actualización y reversión del supervisor | Cuatro pruebas locales ejecutaron el supervisor, la verificación Ed25519, la preparación del paquete y procesos reales. Usaron paquetes y trabajadores sintéticos, sin acceso a servicios externos. Cubren actualización sana con drenaje, fallo tras activación con vuelta a la versión anterior, desconexión y activación interrumpida. No acreditan instalación de Windows ni un paquete de distribución firmado. |
+| Historial de migraciones | La comparación del árbol Git contra `9642728167cfaec08c5e5de7cf86a21d39dd6b6f` encontró 219 definiciones intactas y 32 nuevas en orden. Huella del manifiesto candidato `be0a97a83a74202f2361d5c133866e9d32000f18b12cddf0c9b1be3622b61ef9`. La referencia es código de main, no una comprobación de la versión desplegada. |
+| Datos y permisos | La prueba del verificador SQL en PostgreSQL local con esquema sintético detectó pérdida de datos y cruces entre negocios. Se preparó un ensayo incremental en Supabase descartable desde la base fijada, con datos de dos negocios y lectura posterior bajo el rol anterior. Docker no está disponible aquí, por lo que el ensayo completo queda pendiente. |
+| Compatibilidad de trabajadores | La regresión SQL local comprobó que un trabajador sin protocolo de revisión no reclama el cambio de Skill preparado. No demuestra instalación del Bridge anterior en Windows. |
+
+### Ensayo dirigido de versiones
+
+Desde un clon completo y limpio de la rama de trabajo, con Node, dependencias instaladas y Docker disponible, ejecutar en Windows o Linux
+
+```powershell
+node scripts/ai-version-migration-plan.mjs
+node --import tsx --test scripts/test-ai-version-closure.mjs scripts/test-ai-version-migration-plan.mjs scripts/test-ai-version-probe-pg.mjs scripts/test-ai-change-preflight.mjs
+node --import tsx scripts/validate-ai-isolated.mjs --run --version-closure
+$LASTEXITCODE
+```
+
+El último comando usa exclusivamente la instancia descartable y las copias neutralizadas de migraciones del lanzador existente. No solicita Luna ni ejecuta los 100 recorridos. Requiere la historia Git de la referencia fijada. Revisar `version_closure`, `environment` y limpieza en el informe privado bajo `~/.rivastock-ai-bridge/validation/integral`. Código 0 acredita el ensayo dirigido de base y limpieza, 2 indica entorno bloqueado y 1 indica fallo. La ejecución aquí devolvió 2 por falta de Docker. Los ensayos locales no sustituyen una restauración de respaldo, una instalación firmada de Windows ni una reversión de publicación.
+
+### Preparación de publicación y recuperación
+
+La candidata queda preparada para revisión y ensayo, con autorización de publicación pendiente. Antes de promover, confirmar la versión realmente desplegada y comparar su esquema y artefactos con la referencia fijada. Si difieren, recalcular el ensayo desde esa versión. Verificar el ensayo incremental aislado y una instalación nueva con el paquete de distribución firmado en Windows, su reinicio y desinstalación cuando exista ese artefacto. Conservar el instalador anterior compatible y su firma.
+
+Antes de cualquier migración autorizada, confirmar el destino y ejecutar `npm run backup:db -- --with-storage` según AGENTS.md. Exigir `verification: "passed"` de base y Storage, conservar el respaldo fuera del repositorio y verificar su restauración en una instancia aislada. Ensayar lectura y permisos de la versión compatible sobre el esquema nuevo, y verificar las capacidades del trabajador. Conservar registros y huellas de los artefactos.
+
+Ante una actualización fallida durante la activación, el supervisor conserva la versión anterior y recupera la activación pendiente. Después de confirmar una versión, la recuperación de publicación exige un artefacto firmado compatible y un procedimiento de reversión autorizado. Pausar los flujos afectados, detener trabajos nuevos, reconciliar tareas y entregas ambiguas y mantener atención humana. Conservar las migraciones aditivas, los datos y la auditoría. No restaurar sobre ventas posteriores. Reactivar solo después de verificar permisos, versiones y salud. No se realizaron acciones en producción, main ni staging compartido.
+
+
 ## Consolidación y ejecución dirigida · 30/12/2026
 
 Astra verificó los informes locales y comunicó 24/24 casos semánticos aprobados. Son 23/23 respuestas reales de GPT-6 Luna en `xhigh` y 1/1 control determinista. Se informaron cero fallos críticos, respuestas vacías o errores del proveedor y 23 muestras de latencia y tokens. Astra también confirmó que el informe Windows corresponde al árbol de `0df9dce` y aprueba los 100 recorridos aislados. Esta sesión recibió los resultados comunicados, sin los JSON originales ni sus valores individuales.

@@ -13,6 +13,7 @@ import { runIsolatedScenarios } from './ai-isolated-scenarios.mjs';
 import { auditIsolatedMigrations, copyIsolatedMigrations } from './ai-isolated-safety.mjs';
 import { localDockerSocket, startDockerLoopbackProxy } from './ai-docker-loopback-proxy.mjs';
 import { runBoundedProcess } from './ai-isolated-process.mjs';
+import { versionMigrationPlan, versionProbeSql } from './ai-version-migration-plan.mjs';
 
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const cliEntry=join(root,'node_modules','supabase','dist','supabase.js');
@@ -310,11 +311,23 @@ ip6tables -w -C OUTPUT -j RIVA_AI_EGRESS`;
 }
 // psql preserves PostgreSQL's quoting rules for the full historical SQL.
 // Run only inside the verified disposable database container, after egress is blocked.
-async function applyIsolatedMigrations(network,nonce,project,directory) {
+function isolatedDatabase(network,nonce,project) {
   const {containers}=verifyContainers(network,nonce);
   const database=containers.filter(id=>command('docker',['inspect',id,'--format','{{.Name}}']).trim()===`/supabase_db_${project}`);
   if(database.length!==1) throw new Error('isolated_database_missing');
-  const files=(await readdir(directory)).sort();
+  return database[0];
+}
+function runIsolatedProbe(network,nonce,project,sql) {
+  const database=isolatedDatabase(network,nonce,project);
+  const result=spawnSync('docker',['exec','-i',database,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{
+    input:sql,encoding:'utf8',env:safeEnv(),windowsHide:true,timeout:120000,maxBuffer:4*1024*1024});
+  if(result.error||result.status!==0) throw new Error('isolated_version_probe_failed');
+}
+async function applyIsolatedMigrations(network,nonce,project,directory,selectedFiles=null) {
+  const database=isolatedDatabase(network,nonce,project);
+  const available=(await readdir(directory)).sort();
+  const files=selectedFiles??available;
+  if(files.some(file=>!available.includes(file))) throw new Error('migration_selection_missing');
   const chunks=['\\set ON_ERROR_STOP on\n\\set VERBOSITY verbose\n'];
   const positions=[];
   let line=3;
@@ -325,7 +338,7 @@ async function applyIsolatedMigrations(network,nonce,project,directory) {
     chunks.push(`\\echo RIVA_AI_MIGRATION_${file}\n`,sql,'\n');
     line+=2+(sql.match(/\n/g)?.length??0);
   }
-  const result=spawnSync('docker',['exec','-i',database[0],'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{
+  const result=spawnSync('docker',['exec','-i',database,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{
     input:chunks.join(''),encoding:'utf8',env:safeEnv(),windowsHide:true,timeout:600000,maxBuffer:32*1024*1024});
   if(result.error||result.status!==0) {
     const error=new Error('isolated_migration_failed');
@@ -467,11 +480,12 @@ async function runLocal(workdir,port,nonce,{luna,browser,closure,cliEnv,lunaHome
   }
   return {checks,workerLuna,browserFlow,scheduler};
 }
-export async function validateIsolated({run=false,luna=false,browser=false,closure=false,outputDirectory}={}) {
+export async function validateIsolated({run=false,luna=false,browser=false,closure=false,versionClosure=false,outputDirectory}={}) {
   diagnosticPhase='matrix';
   const matrix=parseMatrix(await readFile(join(root,'docs/ai/MATRIZ_ACEPTACION_IA_UNIFICADA_LUNA.md'),'utf8'));
   diagnosticPhase='migration_audit';
   const migrationCount=await auditIsolatedMigrations(join(root,'supabase/migrations'));
+  const versionPlan=versionClosure?versionMigrationPlan(root):null;
   diagnosticPhase='preflight';
   const tree=sourceTree(), readiness=preflight();
   if(closure&&readiness.ready) {
@@ -490,6 +504,9 @@ export async function validateIsolated({run=false,luna=false,browser=false,closu
   let browserFlow={status:'not_requested'};
   let scheduler={status:'not_requested'};
   let directedClosure={status:closure?'blocked':'not_requested',...(closure?{reason:readiness.reason??'isolated_environment_not_ready'}:{})};
+  let versionResult={status:versionClosure?'blocked':'not_requested',...(versionClosure?{
+    baseline:versionPlan.baseline,unchanged:versionPlan.baseline_files.length,
+    added:versionPlan.added_files.length,manifest_sha256:versionPlan.sha256}:{} )};
   if(run&&readiness.ready) {
     diagnosticPhase='workspace';
     if(command('git',['-C',root,'status','--porcelain']).trim()) throw new Error('working_tree_not_clean');
@@ -572,21 +589,39 @@ NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});
       diagnosticPhase='container_bindings';
       restrictContainers(network,nonce,guardImage);
       diagnosticPhase='migration_apply';
-      await applyIsolatedMigrations(network,nonce,id,join(dir,'isolated-migrations'));
-      diagnosticPhase='local_scenarios';
-      const lunaHome=(luna||closure)?await prepareLunaHome(dir):null;
-      const local=await runLocal(dir,p[0],nonce,{luna,browser,closure,cliEnv,lunaHome});
-      const checks=local.checks;
-      workerLuna=local.workerLuna;
-      browserFlow=local.browserFlow;
-      scheduler=local.scheduler;
-      if(closure) directedClosure=local.directedClosure;
-      for(const check of checks) results.set(check.number,check);
+      const migrationsDir=join(dir,'isolated-migrations');
+      let lunaHome=null;
+      if(versionClosure) {
+        await applyIsolatedMigrations(network,nonce,id,migrationsDir,versionPlan.baseline_files);
+        diagnosticPhase='version_fixture';
+        const ids=Array.from({length:4},()=>randomUUID());
+        runIsolatedProbe(network,nonce,id,versionProbeSql(...ids,'seed'));
+        diagnosticPhase='version_upgrade';
+        await applyIsolatedMigrations(network,nonce,id,migrationsDir,
+          [...versionPlan.added_files,'20990101000000_riva_ai_isolated_guard.sql']);
+        diagnosticPhase='version_compatibility';
+        runIsolatedProbe(network,nonce,id,versionProbeSql(...ids,'check'));
+        versionResult={...versionResult,status:'passed_isolated_flow',scope:'baseline_upgrade_with_tenant_data_and_legacy_reads',
+          release_rollback:'schema_retained_forward_compatible_reads_only'};
+        browserFlow={status:'reused_evidence'};scheduler={status:'reused_evidence'};
+      } else {
+        await applyIsolatedMigrations(network,nonce,id,migrationsDir);
+        diagnosticPhase='local_scenarios';
+        lunaHome=(luna||closure)?await prepareLunaHome(dir):null;
+        const local=await runLocal(dir,p[0],nonce,{luna,browser,closure,cliEnv,lunaHome});
+        const checks=local.checks;
+        workerLuna=local.workerLuna;
+        browserFlow=local.browserFlow;
+        scheduler=local.scheduler;
+        if(closure) directedClosure=local.directedClosure;
+        for(const check of checks) results.set(check.number,check);
+      }
       environment={status:'completed',ready:true};
       if(luna&&lunaHome) provider=await runPrivateAttention(lunaHome,outputDirectory);
       else if(luna) provider={status:'blocked',reason:'local_auth_file_missing'};
     } catch(error) {
       environment={status:'blocked',reason:/^[a-z_]+(?::[a-z]+)?$/.test(error.message)?error.message:'isolated_setup_failed'};
+      if(versionClosure) versionResult={...versionResult,status:'failed',stage:diagnosticPhase};
       if(error.diagnostic) environment.diagnostic=error.diagnostic;
       try {
         const trace=JSON.parse(await readFile(join(dir,'docker-proxy-trace.json'),'utf8'));
@@ -625,22 +660,25 @@ NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});
     }
   }
   if(luna&&provider.status==='not_requested') provider={status:'blocked',reason:'isolated_environment_not_ready'};
-  const scenarios=(closure?[]:matrix.scenarios).map(({number,name})=>({
+  const scenarios=(closure||versionClosure?[]:matrix.scenarios).map(({number,name})=>({
     number,name,isolated:results.get(number)??{number,status:'blocked',reason:blockedReason(number)},
     integral_status:'pending'
   }));
   return {schema:1,source_tree:tree,isolated_migrations_checked:migrationCount,environment,provider,
-    worker_luna:workerLuna,browser:browserFlow,scheduler,directed_closure:directedClosure,integral_acceptance:false,scenarios};
+    worker_luna:workerLuna,browser:browserFlow,scheduler,directed_closure:directedClosure,version_closure:versionResult,
+    integral_acceptance:false,scenarios};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
   const args=process.argv.slice(2);
-  if(args.some(a=>!['--run','--luna','--browser','--check','--closure'].includes(a)) || (args.includes('--check')&&args.includes('--run'))
-    || ((args.includes('--luna')||args.includes('--browser')||args.includes('--closure'))&&!args.includes('--run'))
-    || (args.includes('--closure')&&(args.includes('--luna')||args.includes('--browser')))) {
-    process.stderr.write('Uso: node --import tsx scripts/validate-ai-isolated.mjs [--check | --run [--luna] [--browser] | --run --closure]\n');process.exit(2);
+  if(args.some(a=>!['--run','--luna','--browser','--check','--closure','--version-closure'].includes(a)) || (args.includes('--check')&&args.includes('--run'))
+    || ((args.includes('--luna')||args.includes('--browser')||args.includes('--closure')||args.includes('--version-closure'))&&!args.includes('--run'))
+    || (args.includes('--closure')&&(args.includes('--luna')||args.includes('--browser')))
+    || (args.includes('--version-closure')&&(args.includes('--closure')||args.includes('--luna')||args.includes('--browser')))) {
+    process.stderr.write('Uso: node --import tsx scripts/validate-ai-isolated.mjs [--check | --run [--luna] [--browser] | --run --closure | --run --version-closure]\n');process.exit(2);
   }
   try {
-    const out=await validateIsolated({run:args.includes('--run'),luna:args.includes('--luna'),browser:args.includes('--browser'),closure:args.includes('--closure')});
+    const out=await validateIsolated({run:args.includes('--run'),luna:args.includes('--luna'),browser:args.includes('--browser'),
+      closure:args.includes('--closure'),versionClosure:args.includes('--version-closure')});
     diagnosticPhase='report';
     const dir=join(homedir(),'.rivastock-ai-bridge','validation','integral');
     if(!outsideRepo(dir)) throw new Error('output_must_be_outside_repository');
@@ -651,7 +689,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
     process.stdout.write(JSON.stringify({report:file,environment:out.environment.status,
       reason:out.environment.reason??null,missing:out.environment.missing??[],migrations:out.isolated_migrations_checked,provider:out.provider.status,
       worker_luna:out.worker_luna.status,browser:out.browser.status,scheduler:out.scheduler.status,scenarios:out.scenarios.length,isolated:counts,
-      directed_closure:out.directed_closure.status,integral_acceptance:false},null,2)+'\n');
+      directed_closure:out.directed_closure.status,version_closure:out.version_closure,integral_acceptance:false},null,2)+'\n');
     if(args.includes('--check')&&!out.environment.ready) process.exitCode=1;
     if(args.includes('--run') && (out.environment.status!=='completed'||out.environment.cleanup||out.scenarios.some(s=>s.isolated.status==='failed')
       || (args.includes('--luna')&&out.worker_luna.status!=='passed_isolated_flow')
@@ -659,7 +697,9 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
       || (args.includes('--browser')&&out.browser.status!=='passed_isolated_flow'))) process.exitCode=1;
     if(args.includes('--closure')&&out.directed_closure.status!=='passed_directed_checks')
       process.exitCode=out.directed_closure.status==='blocked'?2:1;
-    if(args.includes('--run') && !args.includes('--closure') && !process.exitCode && out.scenarios.some(s=>s.integral_status==='pending')) process.exitCode=2;
+    if(args.includes('--run') && !args.includes('--closure') && !args.includes('--version-closure') && !process.exitCode && out.scenarios.some(s=>s.integral_status==='pending')) process.exitCode=2;
+    if(args.includes('--version-closure') && (out.version_closure.status!=='passed_isolated_flow'||out.environment.cleanup))
+      process.exitCode=out.version_closure.status==='blocked'?2:1;
     if(args.includes('--luna')&&out.provider.status!=='attention_24_passed') process.exitCode=1;
   } catch(error) {
     process.stderr.write('Validación bloqueada: '+(/^[a-z_]+(?::[a-z]+)?$/.test(error.message)?error.message:'validation_failed')+'\n');

@@ -1,5 +1,10 @@
 # Continuidad de IA unificada
 
+## 30/12/2026 · controles operativos de versión
+
+Se consolidó el informe de Astra de `f5a2d5d` comunicado por el usuario y sus 9.770 ms de latencia en un turno. El supervisor real pasó cuatro ensayos locales con paquetes y trabajadores sintéticos. La comparación Git verificó 219 migraciones intactas y 32 adiciones. Pasaron las pruebas del verificador SQL y de rechazo del trabajador sin protocolo. Se preparó el ensayo incremental aislado `--run --version-closure`. Su ejecución local se bloqueó por falta de Docker. El cierre operativo requiere el ensayo real de base y la validación del artefacto Windows firmado. Ver [guía de cierre](CIERRE_PRODUCCION_IA_UNIFICADA_LUNA.md). No se fusionó ni desplegó.
+
+
 ## 2026-12-28 · U0–U8 · desarrollo local y rama independiente
 
 Base remota verificada `9642728167cfaec08c5e5de7cf86a21d39dd6b6f`. Copia de trabajo `/workspace/scratch/32b574fe2d4f/RivaStock`. Rama `feat/ia-unificada-luna` en GitHub. El usuario autorizó subir esta rama y prohibió fusionar con main o desplegar. No se realizaron despliegues ni activaciones.

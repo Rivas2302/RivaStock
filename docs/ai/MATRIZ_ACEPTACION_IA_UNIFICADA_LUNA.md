@@ -1,5 +1,10 @@
 # Matriz de aceptación del plan
 
+## Evidencia operativa adicional · 30/12/2026
+
+El usuario comunicó la validación dirigida de Astra para `f5a2d5d` y el informe privado `8e19be06-9e32-4136-b6e0-56e99dcfc8b7.json`. Recuperación de tarea y reversión de enseñanza aprobadas, con Luna real, aislamiento y limpieza. Se agregaron cuatro ensayos locales del supervisor con artefactos sintéticos, comparación del historial de migraciones y comprobación SQL de permisos y datos con esquema sintético. El ensayo incremental real y el instalador Windows firmado siguen pendientes. Ver [guía de cierre](CIERRE_PRODUCCION_IA_UNIFICADA_LUNA.md). Esta evidencia no cambia los estados integrales de la matriz.
+
+
 ## Evidencia de Astra y cierre dirigido · 30/12/2026
 
 Astra confirmó 100/100 recorridos aislados en el árbol de `0df9dce`, 251 migraciones verificadas y 24/24 casos semánticos aprobados. El resultado semántico incluye 23 respuestas reales de Luna `xhigh` y un control determinista. Se informaron 23 muestras de latencia y tokens, sin fallos críticos, respuestas vacías ni errores del proveedor. Los 41 casos de memoria offline se conservan como evidencia independiente.

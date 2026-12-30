@@ -1,5 +1,12 @@
 # IA unificada · Validación local
 
+## Controles de versión · 30/12/2026
+
+Astra comunicó la aprobación dirigida de `f5a2d5d` con Luna real `xhigh`, recuperación de tarea, reversión de enseñanza, aislamiento y limpieza. Informe privado `8e19be06-9e32-4136-b6e0-56e99dcfc8b7.json`, no disponible para inspección directa aquí. Latencia total de un turno de 9.770 ms.
+
+Se aprobaron cuatro ensayos del supervisor real con paquetes y trabajadores sintéticos, tres controles del plan de migración, un control del verificador SQL en PostgreSQL con esquema sintético y la regresión de protocolo del trabajador. Se verificaron 219 migraciones sin cambios y 32 nuevas respecto de la referencia fijada. El ensayo incremental en Supabase quedó bloqueado por falta de Docker. No se repitieron las baterías aprobadas ni se verificó aquí un instalador Windows firmado. Detalles y procedimiento en [guía de cierre](CIERRE_PRODUCCION_IA_UNIFICADA_LUNA.md).
+
+
 ## Consolidación Windows · 30/12/2026
 
 Kevin informó para `0df9dce` 100/100 escenarios aislados, 251 migraciones verificadas, navegador y programador aprobados, sin fallos de limpieza y con Docker intacto. El informe local indicado es `65b48694-9ecb-42d6-8acb-fa3919cd646e.json`. No se pudo inspeccionar su contenido desde este entorno. Se conserva la evidencia previa informada de 23/23 respuestas reales de Luna y 41/41 pruebas de memoria offline, sin repetirlas.

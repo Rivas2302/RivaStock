@@ -126,6 +126,8 @@ test('models and destination Skills require current, isolated, reviewed regressi
  await assert.rejects(change('create',null,'skill',salePayload,['¿Tiene garantía?']),/Versión no autorizada/);
  await db.query("INSERT INTO ai_document_source_grants VALUES ($1,$2,$3,'ventas')",[own,doc,ver]);
  c=await change('create',null,'skill',salePayload,['¿Tiene garantía?']);
+ // A pre-upgrade worker must not claim a staged change it cannot evaluate.
+ assert.equal(await q("SELECT ai_teaching_simulation_worker('claim',$1,$2,NULL,NULL) x",[own,worker]),null);
  job=await workerCall('claim');await finish(job.id,'Resultado antiguo',1,'atencion');
  assert.equal(await q('SELECT error_code x FROM ai_teaching_simulations WHERE id=$1',[job.id]),'destination_protocol');
  await change('cancel',c.id);
