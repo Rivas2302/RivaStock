@@ -456,6 +456,10 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
       external_id:randomUUID(),control:'suggest',version:1}).select('id').single();
     assert.ok(!chat.error);
     const question='Quiero productos PresupuestoTest hasta $12000';
+    const message=await service.from('omni_messages').insert({owner_uid:ownerA,conversation_id:chat.data.id,
+      external_id:randomUUID(),direction:'incoming',status:'received',body:question,
+      occurred_at:new Date().toISOString(),updated_at:new Date().toISOString()});
+    assert.ok(!message.error);
     const suggestion=await service.from('omni_suggestions').insert({owner_uid:ownerA,conversation_id:chat.data.id,
       version:1,available_at:new Date().toISOString()}).select('id').single();
     assert.ok(!suggestion.error);
