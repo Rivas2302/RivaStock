@@ -1,7 +1,7 @@
 // Rehearse actual packed Bridge versions with an ephemeral signing key.
 // Windows startup shortcuts are touched only on a GitHub-hosted disposable runner.
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, verify } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -20,7 +20,7 @@ if(hosted&&(process.platform!=='win32'||process.env.GITHUB_ACTIONS!=='true'
 if(!hosted&&!process.argv.includes('--local')) throw new Error('explicit_test_mode_required');
 
 const json=async p=>{try{return JSON.parse(await readFile(p,'utf8'));}catch{return null;}};
-const wait=async(fn,ms=600000)=>{
+const wait=async(fn,ms=360000)=>{
   const end=Date.now()+ms;
   while(Date.now()<end){const value=await fn();if(value)return value;await delay(500);}
   throw new Error('lifecycle_timeout');
@@ -123,7 +123,10 @@ try{
     phase='windows_startup';
     startupConfigured=true;configureStartup('install');
     const wscript=join(windowsEnv.WINDIR,'System32','wscript.exe');
-    stage('wscript_start',wscript,['//B','//NoLogo',join(root,'launcher','start.vbs')],{env:process.env,stdio:'ignore'});
+    const starter=spawn(wscript,['//B','//NoLogo',join(root,'launcher','start.vbs')],
+      {env:process.env,stdio:'ignore',detached:true,windowsHide:true});
+    await new Promise((resolve,reject)=>{starter.once('spawn',resolve);starter.once('error',reject);});
+    starter.unref();
   }
   await writeFile(join(state,'session-sentinel'),'preserve');
   if(!hosted) {supervisor=runSupervisor(root,state);supervisor.catch(()=>{});}
@@ -131,10 +134,10 @@ try{
   const pointer=()=>json(join(root,'active.json'));
   const history=()=>json(join(state,'update-history.json'));
   const connected=version=>wait(async()=>{const s=await status();return s?.state==='connected'&&s.version===version;},120000);
-  phase='initial_connect';
+  phase='initial_connect';console.log('Windows startup configured; waiting for previous worker.');
   await connected('2.4.2');
   assert.ok((await events(data)).some(e=>e.version==='2.4.2'&&e.action==='worker_start'));
-  phase='rollback';
+  phase='rollback';console.log('Previous worker connected; testing rollback.');
   await writeFile(join(data,'fail-candidate'),'test');
   await sendControl('update',undefined,state);
   await wait(async()=>{const h=await history(),p=await pointer(),s=await status();
@@ -143,14 +146,14 @@ try{
       && (await events(data)).some(e=>e.version==='2.4.31'&&e.action==='worker_start')
       &&(await events(data)).filter(e=>e.version==='2.4.2'&&e.action==='worker_start').length>=2;});
   await rm(join(data,'fail-candidate'));
-  phase='update';
+  phase='update';console.log('Rollback confirmed; testing signed update.');
   await sendControl('update',undefined,state);
   await wait(async()=>{const h=await history(),p=await pointer();return h?.some(e=>e.version==='2.4.31'&&e.result==='installed')
     &&p?.current==='2.4.31'&&p.previous==='2.4.2'&&p.pending===null;});
   await sendControl('restart',undefined,state);
   await connected('2.4.31');
   assert.ok((await events(data)).some(e=>e.version==='2.4.31'&&e.action==='worker_heartbeat'));
-  phase='cleanup';
+  phase='cleanup';console.log('Update and restart confirmed; cleaning up.');
   if(startupConfigured) {configureStartup('remove');startupConfigured=false;}
   await uninstall('--confirm-uninstall',false,root,state,false);installed=false;
   if(supervisor){await supervisor;supervisor=null;}
@@ -164,6 +167,10 @@ try{
   console.log(JSON.stringify(result,null,2));
 } catch(error) {
   console.error('Signed Bridge rehearsal failed at '+phase+' ('+(error.code??(/^[a-zA-Z0-9_]+$/.test(error.message)?error.message:error.name))+').');
+  const status=await json(join(state,'status.json')),pointer=await json(join(root,'active.json'));
+  const seen=await events(data);
+  console.error(JSON.stringify({phase,status:status?.state??null,version:status?.version??null,
+    active:pointer?.current??null,events:seen.reduce((a,e)=>{const k=e.version+':'+e.action;a[k]=(a[k]??0)+1;return a;},{})}));
   process.exitCode=1;
 } finally {
   if(startupConfigured) {
@@ -173,7 +180,15 @@ try{
         join(root,'launcher','configure-startup.ps1'),'-Mode','remove','-LauncherRoot',root],{env:windowsEnv});
     } catch {console.error('Windows startup cleanup failed.');process.exitCode=1;}
   }
-  if(installed) await uninstall('--confirm-uninstall',false,root,state,false).catch(()=>{});
+  if(installed) {
+    if(existsSync(join(state,'supervisor.lock'))) {
+      await sendControl('stop',undefined,state).catch(()=>{});
+      const deadline=Date.now()+45000;
+      while(existsSync(join(state,'supervisor.lock'))&&Date.now()<deadline) await delay(500);
+    }
+    if(!existsSync(join(state,'supervisor.lock'))) await uninstall('--confirm-uninstall',false,root,state,false).catch(()=>{});
+    else {console.error('Supervisor did not stop within the cleanup deadline.');process.exitCode=1;}
+  }
   if(supervisor) {await sendControl('stop',undefined,state).catch(()=>{});await Promise.race([supervisor.catch(()=>{}),delay(15000)]);}
   process.chdir(repo);
   await rm(temp,{recursive:true,force:true,maxRetries:5,retryDelay:500}).catch(()=>{
