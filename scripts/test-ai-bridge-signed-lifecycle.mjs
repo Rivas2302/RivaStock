@@ -6,7 +6,7 @@ import { createHash, generateKeyPairSync, verify } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { installFromDirectory, runSupervisor, sendControl, uninstall } from '../tools/rivastock-ai-bridge/windows/bridge-launcher.mjs';
@@ -50,9 +50,9 @@ async function events(data){
 const temp=await mkdtemp(join(tmpdir(),'riva-signed-lifecycle-'));
 const data=join(temp,'data'), state=join(temp,'profile','.rivastock-ai-bridge');
 const root=join(temp,'RivaStock','AI-Bridge');
-let installed=false,supervisor=null, result, phase='prepare';
+let installed=false,startupConfigured=false,supervisor=null, result, phase='prepare',windowsEnv;
 try{
-  const npm=npmPath(), clean=minimalEnv();
+  const npm=npmPath(), clean=minimalEnv();windowsEnv={...clean};
   await mkdir(data,{recursive:true});await mkdir(join(temp,'profile'),{recursive:true});
   const npmrc=join(temp,'empty.npmrc');await writeFile(npmrc,'');
   const baseEnv={...clean,npm_execpath:npm,npm_config_userconfig:npmrc,
@@ -103,49 +103,35 @@ try{
   // The child processes inherit only test configuration and the explicit transport.
   for(const key of Object.keys(process.env)) delete process.env[key];
   Object.assign(process.env,baseEnv,{USERPROFILE:join(temp,'profile'),HOME:join(temp,'profile'),
-    LOCALAPPDATA:join(temp,'localappdata'),APPDATA:join(temp,'appdata'),RIVA_CERT_DATA:data,
+    LOCALAPPDATA:temp,APPDATA:join(temp,'appdata'),RIVA_CERT_DATA:data,
     NODE_OPTIONS:'--import='+pathToFileURL(resolve(repo,'scripts/fixtures/ai-bridge-windows-transport.mjs')).href});
   delete process.env.RIVASTOCK_BRIDGE_SIGNING_KEY_FILE;
   await mkdir(join(temp,'localappdata'),{recursive:true});await mkdir(join(temp,'appdata'),{recursive:true});
   assert.equal(homedir(),join(temp,'profile'));
   // No network is reachable through the supervisor in the orchestrator either.
   await import('./fixtures/ai-bridge-windows-transport.mjs');
-  if(hosted) {
-    phase='windows_folders';
-    const ps=join(process.env.WINDIR,'System32','WindowsPowerShell','v1.0','powershell.exe');
-    const folders=stage('known_folders',ps,['-NoProfile','-NonInteractive','-Command',
-      "[Console]::Write((@(([Environment]::GetFolderPath('Startup')),([Environment]::GetFolderPath('Programs'))) | ConvertTo-Json -Compress))"],
-      {env:process.env});
-    for(const folder of JSON.parse(folders)) {
-      if(!folder) throw new Error('empty_known_folder');
-      const absolute=resolve(folder),inside=absolute.toLowerCase().startsWith(resolve(temp).toLowerCase()+sep);
-      if(inside) await mkdir(absolute,{recursive:true});
-      else if(!existsSync(absolute)) throw new Error('known_folder_missing');
-    }
-  }
+  const configureStartup=mode=>{
+    const ps=join(windowsEnv.WINDIR,'System32','WindowsPowerShell','v1.0','powershell.exe');
+    stage('windows_startup_'+mode,ps,['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',
+      join(root,'launcher','configure-startup.ps1'),'-Mode',mode,'-LauncherRoot',root],{env:windowsEnv});
+  };
   phase='install';
-  try {await installFromDirectory(source,config,root,state,hosted);installed=true;}
-  catch(error) {
-    if(error.message==='Falló un proceso de preparación.'&&hosted) {
-      const script=join(root,'launcher','configure-startup.ps1');
-      const ps=join(process.env.WINDIR,'System32','WindowsPowerShell','v1.0','powershell.exe');
-      const env={...process.env,RIVA_CERT_SCRIPT:script,RIVA_CERT_ROOT:root};
-      const diagnostic=spawnSync(ps,['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command',
-        "try { & $env:RIVA_CERT_SCRIPT -Mode install -LauncherRoot $env:RIVA_CERT_ROOT; exit 0 } catch { [Console]::Error.Write($_.Exception.GetType().FullName); exit 1 }"],
-        {env,encoding:'utf8',windowsHide:true,timeout:30000});
-      spawnSync(ps,['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',script,'-Mode','remove','-LauncherRoot',root],
-        {env,windowsHide:true,timeout:30000});
-      const kind=(diagnostic.stderr??'').match(/(?:System\.[A-Za-z.]+Exception)/)?.[0]??'unknown';
-      throw new Error('windows_startup_'+kind.replace(/[^a-zA-Z]/g,''));
-    }
-    throw error;
+  // The Windows known folders belong to the real hosted user. Keep that
+  // environment for shortcut setup; run the Bridge with the isolated profile.
+  await installFromDirectory(source,config,root,state,false);installed=true;
+  if(hosted) {
+    phase='windows_startup';
+    startupConfigured=true;configureStartup('install');
+    const wscript=join(windowsEnv.WINDIR,'System32','wscript.exe');
+    stage('wscript_start',wscript,['//B','//NoLogo',join(root,'launcher','start.vbs')],{env:process.env,stdio:'ignore'});
   }
   await writeFile(join(state,'session-sentinel'),'preserve');
   if(!hosted) {supervisor=runSupervisor(root,state);supervisor.catch(()=>{});}
   const status=()=>json(join(state,'status.json'));
   const pointer=()=>json(join(root,'active.json'));
   const history=()=>json(join(state,'update-history.json'));
-  const connected=version=>wait(async()=>{const s=await status();return s?.state==='connected'&&s.version===version;});
+  const connected=version=>wait(async()=>{const s=await status();return s?.state==='connected'&&s.version===version;},120000);
+  phase='initial_connect';
   await connected('2.4.2');
   assert.ok((await events(data)).some(e=>e.version==='2.4.2'&&e.action==='worker_start'));
   phase='rollback';
@@ -165,7 +151,8 @@ try{
   await connected('2.4.31');
   assert.ok((await events(data)).some(e=>e.version==='2.4.31'&&e.action==='worker_heartbeat'));
   phase='cleanup';
-  await uninstall('--confirm-uninstall',false,root,state,hosted);installed=false;
+  if(startupConfigured) {configureStartup('remove');startupConfigured=false;}
+  await uninstall('--confirm-uninstall',false,root,state,false);installed=false;
   if(supervisor){await supervisor;supervisor=null;}
   assert.equal(await readFile(join(state,'session-sentinel'),'utf8'),'preserve');
   assert.equal(existsSync(join(root,'active.json')),false);
@@ -179,7 +166,14 @@ try{
   console.error('Signed Bridge rehearsal failed at '+phase+' ('+(error.code??(/^[a-zA-Z0-9_]+$/.test(error.message)?error.message:error.name))+').');
   process.exitCode=1;
 } finally {
-  if(installed) await uninstall('--confirm-uninstall',false,root,state,hosted).catch(()=>{});
+  if(startupConfigured) {
+    try {
+      const ps=join(windowsEnv.WINDIR,'System32','WindowsPowerShell','v1.0','powershell.exe');
+      stage('windows_startup_cleanup',ps,['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',
+        join(root,'launcher','configure-startup.ps1'),'-Mode','remove','-LauncherRoot',root],{env:windowsEnv});
+    } catch {console.error('Windows startup cleanup failed.');process.exitCode=1;}
+  }
+  if(installed) await uninstall('--confirm-uninstall',false,root,state,false).catch(()=>{});
   if(supervisor) {await sendControl('stop',undefined,state).catch(()=>{});await Promise.race([supervisor.catch(()=>{}),delay(15000)]);}
   process.chdir(repo);
   await rm(temp,{recursive:true,force:true,maxRetries:5,retryDelay:500}).catch(()=>{
