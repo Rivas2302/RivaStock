@@ -573,7 +573,13 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
   });
   await record([6,9], 'teaching_replacement_and_restore_sql_with_synthetic_proposal', async()=>{
     assert.ok(approved);
-    const restored=(await training(a,'restore',null,approved)).find(x=>x.restored_from_id===approved&&x.status==='proposed');
+    const restoredFrom=async(id)=>{
+      const {data,error}=await service.from('omni_agent_training_turns').select('id,status')
+        .eq('owner_uid',ownerA).eq('restored_from_id',id).eq('status','proposed').single();
+      assert.ok(!error);return data;
+    };
+    await training(a,'restore',null,approved);
+    const restored=await restoredFrom(approved);
     assert.ok(restored);
     await training(a,'approve',null,restored.id);
     const queued=await training(a,'submit','Corregir el mínimo mayorista a seis unidades.',restored.id);
@@ -584,7 +590,8 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
       proposal:'El mínimo mayorista de perfumes es de seis unidades.'}));
     await training(a,'approve',null,replacement.id);
     assert.equal(find(await training(a,'list'),restored.id)?.status,'superseded');
-    const again=(await training(a,'restore',null,restored.id)).find(x=>x.restored_from_id===restored.id&&x.status==='proposed');
+    await training(a,'restore',null,restored.id);
+    const again=await restoredFrom(restored.id);
     assert.ok(again);
     assert.equal(find(await training(a,'approve',null,again.id),again.id)?.status,'approved');
   });
