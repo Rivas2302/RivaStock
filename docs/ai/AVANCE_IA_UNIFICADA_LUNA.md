@@ -297,3 +297,12 @@ El ejecutor crea una red Docker interna propia y verifica sus contenedores y pue
 Las ocho pruebas locales de aislamiento, el typecheck y el control de secretos aprobaron. El preflight local no pudo iniciar Supabase por falta de Docker. Los 100 escenarios siguen pendientes de aceptación integral. La ejecución real de Windows, Luna y los recorridos funcionales restantes requiere el entorno descrito en [VALIDACION_INTEGRAL_AISLADA.md](VALIDACION_INTEGRAL_AISLADA.md).
 
 La CI detectó incompatibilidades al inicializar el historial desde cero. Se ajustó el valor predeterminado de la copia de la migración 0006 y se preparó la aplicación del SQL con psql dentro del contenedor aislado, después de bloquear su salida. El SQL versionado se conserva intacto. La aceptación integral continúa pendiente.
+
+## 2026-12-29 · Verificación aislada y cierre pendiente
+
+- Se verificó la compatibilidad de la CLI npm de Supabase con Node en Windows y Linux. El procedimiento PowerShell está en `scripts/windows/validate-ai-integral.ps1`.
+- La copia temporal de la migración de ciclo de vida elimina Vault y el cron con llamadas externas antes de iniciar Supabase. Las migraciones originales permanecen intactas. Se bloquea la salida de red de los contenedores antes de aplicar SQL y crear datos ficticios.
+- La [CI 52654496071](https://github.com/Rivas2302/RivaStock/actions/runs/52654496071), sobre `4386214df25ed1add608deef17b788272dd31972`, aprobó los siete trabajos. Supabase y Chromium reales verificaron 70 recorridos parciales. La ejecución de Windows en CI cubrió aplicación, Bridge, navegador y comprobaciones del lanzador. Falta el procedimiento completo con Docker Desktop y Luna en Windows.
+- La prueba de enseñanza encontró SQLSTATE 42702 al reclamar una simulación. Se corrigió con una migración aditiva y una regresión en PostgreSQL WASM. También se verificaron cambios de mínimo mayorista y revocación de delegación.
+- Los 100 escenarios siguen pendientes de aceptación integral. Los 30 sin recorrido aislado registrado y las limitaciones de los 70 parciales están detallados en [la matriz](MATRIZ_ACEPTACION_IA_UNIFICADA_LUNA.md) y [el procedimiento](VALIDACION_INTEGRAL_AISLADA.md). La batería de Luna real no se ejecutó en este entorno por falta de sesión autorizada y Docker local.
+- No se modificaron main, producción ni staging compartido. No se enviaron mensajes a clientes.

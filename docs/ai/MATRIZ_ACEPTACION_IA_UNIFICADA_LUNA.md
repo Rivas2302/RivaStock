@@ -234,3 +234,11 @@ La ejecución del recopilador sobre el árbol `c6d8c3644d33743f750a75b614b55fc36
 ## 2026-12-29 · Preparación de aceptación aislada
 
 `scripts/validate-ai-isolated.mjs` enumera los 100 escenarios y conserva su aceptación pendiente. `scripts/ai-isolated-scenarios.mjs` prepara comprobaciones SQL parciales para enseñanza, permisos, selección de Skills y automatizaciones. Las comprobaciones requieren una instancia descartable y todavía no se ejecutaron en este entorno. `scripts/test-ai-automation-postgres.mjs` ejecuta el SQL del programador con dependencias sintéticas en PostgreSQL WASM. El procedimiento y las brechas figuran en [VALIDACION_INTEGRAL_AISLADA.md](VALIDACION_INTEGRAL_AISLADA.md).
+
+## 2026-12-29 · Supabase y navegador aislados
+
+La [CI 52654496071](https://github.com/Rivas2302/RivaStock/actions/runs/52654496071), sobre `4386214df25ed1add608deef17b788272dd31972`, aprobó 70 recorridos parciales y la prueba de Chromium con Supabase local. Los identificadores y alcances están en `scripts/ai-isolated-scenarios.mjs` y el conjunto exigido por CI en `scripts/ci-ai-isolated.mjs`.
+
+Los escenarios con evidencia parcial son 1–12, 21–33, 35, 37–38, 40–42, 44–46, 48, 50–51, 53–57, 61–76, 78–80, 82–84 y 95–100. Los escenarios sin recorrido aislado registrado son 13–20, 34, 36, 39, 43, 47, 49, 52, 58–60, 77, 81 y 85–94. La evidencia de permisos y delegación usa usuarios ficticios. La selección semántica de Skills usa vectores sintéticos. La validación del trabajador usa transporte local sin despacho.
+
+Los 100 estados integrales permanecen pendientes. Falta ejecutar y revisar Luna real, el procedimiento completo en Windows y los recorridos de canal y programador aislados. Consultar [el procedimiento de cierre](VALIDACION_INTEGRAL_AISLADA.md).

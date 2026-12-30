@@ -51,3 +51,27 @@ El código devuelve 1 si falla una comprobación solicitada o falta infraestruct
 ## Cierre pendiente
 
 Para cerrar la matriz se necesitan recorridos con una sesión real autorizada, persistencia y recuperación tras reinicio, edición y olvido de memoria, revisión de enseñanzas y Skills, acciones confirmadas y delegación con permisos cambiantes. También faltan pruebas de concurrencia y reintentos, adjuntos privados y entrega de la variante correcta en un canal de prueba aislado. El calendario y la recuperación deben comprobarse con el programador real. Registrar por escenario la revisión de código, el alcance y la evidencia sin publicar respuestas ni métricas privadas del proveedor.
+
+## Evidencia de la revisión aislada
+
+La [CI 52654496071](https://github.com/Rivas2302/RivaStock/actions/runs/52654496071) verificó el código de `4386214df25ed1add608deef17b788272dd31972`. El trabajo de Supabase ejecutó 70 recorridos parciales con PostgreSQL y Auth locales y Chromium real. Los siete trabajos de CI aprobaron, incluidos aplicación, Bridge y navegador en Windows y Linux. La ejecución completa del procedimiento PowerShell con Docker Desktop y una sesión real de Luna sigue pendiente en una PC Windows.
+
+Se verificaron la revisión y restauración de enseñanzas, la importación idempotente, el selector de Skills con vectores sintéticos, el aislamiento entre negocios, la memoria persistida, el catálogo, la revalidación del trabajador, la confirmación de acciones y la revocación de la delegación. Las pruebas de automatización usan activación de fixture y llaman al programador SQL directamente. Los datos de prueba y las respuestas del trabajador de enseñanza son sintéticos. No se ejecutó inferencia real en CI.
+
+La migración aditiva `20261229000500_ai_teaching_worker_result_qualification.sql` corrige una referencia ambigua que impedía reclamar simulaciones de enseñanza. Su regresión reproduce el error 42702 y comprueba el resultado corregido en PostgreSQL WASM. Las migraciones aditivas de permisos de productos y búsqueda de modelos cortos también forman parte de la rama. Ninguna fue aplicada a producción.
+
+Los 30 escenarios sin recorrido aislado registrado son 13–20, 34, 36, 39, 43, 47, 49, 52, 58–60, 77, 81 y 85–94. Los 70 restantes tienen evidencia parcial según el alcance registrado en el código del ejecutor. Los 100 mantienen la aceptación integral pendiente.
+
+### Ejecución y cierre en Windows
+
+En una copia limpia y actualizada de la rama, con Git, Node 24 y Docker Desktop en modo Linux, ejecutar desde la raíz
+
+```powershell
+.\scripts\windows\validate-ai-integral.ps1
+```
+
+El procedimiento instala las dependencias fijadas y Chromium, crea Supabase descartable y solicita las pruebas de Luna con una sesión local autorizada. El primer arranque puede descargar imágenes y dependencias. Para comprobar únicamente el entorno, agregar `-CheckOnly`. Para ejecutar sin inferencia, agregar `-SkipLuna`. Los resultados privados quedan fuera del repositorio, bajo `%USERPROFILE%\.rivastock-ai-bridge\validation\integral`. No compartir respuestas ni credenciales.
+
+El código de salida 1 indica bloqueo o fallo. El código 2 indica que los recorridos solicitados terminaron y aún falta aceptación integral. La batería semántica contempla 23 consultas al proveedor y un control determinista, además del turno del trabajador aislado. Puede consumir cuota de Luna. Revisar las respuestas y métricas privadas antes de registrar evidencia.
+
+Para cerrar quedan los recorridos de referencias conversacionales reales, presupuestos y continuación de catálogo, políticas y búsqueda con tiempos reales, sesiones y roles, concurrencia y recuperación del trabajador, medios privados, y un canal de prueba sin destinatarios reales. También se requiere verificar el calendario con el programador real y revisar la entrega de las acciones y automatizaciones. El aislamiento bloquea los destinos externos del Supabase local. La inferencia solicitada a Luna es la única excepción prevista para el proveedor. No activar canales de clientes ni usar credenciales de producción.
