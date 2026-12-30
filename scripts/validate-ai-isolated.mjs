@@ -315,8 +315,19 @@ async function runLocal(workdir,port,nonce,{luna,browser,cliEnv,lunaHome}) {
       user_metadata:{business_name:'Riva AI '+label+' '+nonce}});
     if(created.error||!created.data.user) throw new Error('local_user_creation_failed');
     const owner=created.data.user.id;
-    const plan=await service.from('business_subscriptions').upsert({owner_uid:owner,plan_code:'pro',status:'active'});
-    if(plan.error) throw new Error('local_plan_setup_failed');
+    // Platform tables intentionally have restricted grants. This helper exists
+    // only in the disposable database and cannot be called by client roles.
+    let plan;
+    for(let i=0;i<20;i++) {
+      plan=await service.rpc('riva_ai_isolated_set_plan',{p_owner:owner});
+      if(plan.error?.code!=='PGRST202') break;
+      await new Promise(resolve=>setTimeout(resolve,500));
+    }
+    if(plan.error) {
+      const error=new Error('local_plan_setup_failed');
+      if(/^[A-Z0-9]{5,8}$/.test(plan.error.code??'')) error.diagnostic={sqlstate:plan.error.code};
+      throw error;
+    }
     const client=createClient(origin,anon,options);
     const login=await client.auth.signInWithPassword({email,password});
     if(login.error||login.data.user?.id!==owner) throw new Error('local_login_failed');
@@ -375,7 +386,15 @@ export async function validateIsolated({run=false,luna=false,browser=false,outpu
 ALTER TABLE public.riva_ai_isolated_guard ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.riva_ai_isolated_guard FROM PUBLIC,anon,authenticated;
 GRANT SELECT ON public.riva_ai_isolated_guard TO service_role;
-INSERT INTO public.riva_ai_isolated_guard VALUES ('${nonce}');\n`,{mode:0o600});
+INSERT INTO public.riva_ai_isolated_guard VALUES ('${nonce}');
+CREATE FUNCTION public.riva_ai_isolated_set_plan(p_owner uuid) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  INSERT INTO public.business_subscriptions(owner_uid,plan_code,status) VALUES(p_owner,'pro','active')
+  ON CONFLICT(owner_uid) DO UPDATE SET plan_code='pro',status='active';
+$$;
+REVOKE ALL ON FUNCTION public.riva_ai_isolated_set_plan(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.riva_ai_isolated_set_plan(uuid) TO service_role;
+NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});
       const buildDir=join(dir,'firewall');
       await mkdir(buildDir);
       await writeFile(join(buildDir,'Dockerfile'),'FROM alpine:3.21\nRUN apk add --no-cache iptables\n');

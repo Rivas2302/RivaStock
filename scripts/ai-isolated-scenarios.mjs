@@ -7,7 +7,11 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
   const checks = new Map();
   const rpc = async (client, name, args = {}) => {
     const {data,error}=await client.rpc(name,args);
-    if(error) throw new Error('rpc_failed:' + name);
+    if(error) {
+      const failure=new Error('rpc_failed:' + name);
+      if(/^[A-Z0-9]{5,8}$/.test(error.code??'')) failure.dbCode=error.code;
+      throw failure;
+    }
     return data;
   };
   const rejects = async (client,name,args) => {
@@ -25,7 +29,9 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     } catch(error) {
       const reason=/^rpc_failed:[a-z_]+$/.test(error.message)?error.message
         : error.code==='ERR_ASSERTION'?'assertion_failed':'fixture_or_rpc_failed';
-      for(const id of ids) checks.set(id,{number:id,scope,status:'failed',reason});
+      const line=error.stack?.match(/ai-isolated-scenarios\.mjs:(\d+):\d+/)?.[1];
+      for(const id of ids) checks.set(id,{number:id,scope,status:'failed',reason,
+        ...(line?{line:Number(line)}:{}),...(error.dbCode?{sqlstate:error.dbCode}:{})});
     }
   };
   const training=(client,action,text=null,id=null)=>rpc(client,'omni_training_manage',
