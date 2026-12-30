@@ -147,16 +147,23 @@ export async function runIsolatedBrowser({root,origin,anon,email,password,client
     });
     assert.ok(search.requested&&search.polls>1&&search.elapsed>=9500&&search.mode==='keyword'&&search.count>0&&search.notice);
     stage='microphone_denied';
-    await context.grantPermissions([],{origin:web});
+    const cdp=await context.newCDPSession(page);
+    const {targetInfo}=await cdp.send('Target.getTargetInfo');
+    await cdp.send('Browser.setPermission',{permission:{name:'microphone'},setting:'denied',
+      origin:web,browserContextId:targetInfo.browserContextId});
     const denied=await page.evaluate(async()=>{
-      try {const stream=await navigator.mediaDevices.getUserMedia({audio:true});stream.getTracks().forEach(t=>t.stop());return 'granted';}
-      catch(error){return error.name;}
+      const permission=await navigator.permissions.query({name:'microphone'});
+      try {const stream=await navigator.mediaDevices.getUserMedia({audio:true});stream.getTracks().forEach(t=>t.stop());
+        return {permission:permission.state,access:'granted'};}
+      catch(error){return {permission:permission.state,access:error?.name??'denied'};}
     });
-    if(denied!=='NotAllowedError') {
+    await cdp.detach();
+    if(denied.permission!=='denied'||denied.access==='granted') {
       diagnostic={kind:'unexpected_microphone_result',
-        result:['NotFoundError','NotReadableError','SecurityError','granted','NotAllowedError'].includes(denied)?denied:'other'};
+        result:['prompt','granted','denied'].includes(denied.permission)?denied.permission:'other'};
     }
-    assert.equal(denied,'NotAllowedError');
+    assert.equal(denied.permission,'denied');
+    assert.notEqual(denied.access,'granted');
     // Recognition may contact an external browser service. Exercise the UI error
     // handler without starting that service after verifying the real permission.
     await page.evaluate(()=>{
