@@ -370,3 +370,11 @@ La primera CI de esta revisión detectó que Git convirtió LF a CRLF en Windows
 El recopilador sobre el árbol `0c98a8af2dcab6a416b37399e43cd3a511cb50a5` registró 42 suites aprobadas con 318 pruebas, una medición sintética y cinco rutas reservadas para navegador o configuración. El informe `aceptacion-evidencia-atencion-v3-20261229.json` relaciona la evidencia con los 100 escenarios. Ninguno quedó acreditado integralmente por ese comando.
 
 El [workflow 52581111234](https://github.com/Rivas2302/RivaStock/actions/runs/52581111234) aprobó los seis trabajos de aplicación, Bridge y navegador en Windows y Linux para `aa43e06`. El navegador usa datos y servicios interceptados. No se ejecutó Luna real ni Supabase remoto en esa CI.
+
+## 2026-12-30 · Validación dirigida del cierre
+
+Astra verificó los informes de Windows. El conjunto semántico aprobó 24/24, con 23 respuestas de Luna xhigh y un control determinista. Hay 23 muestras de latencia y tokens, con cero fallos críticos, respuestas vacías o errores del proveedor. Los 100 recorridos aislados corresponden al árbol de `0df9dce`. Los valores individuales de los informes no estuvieron disponibles en esta sesión.
+
+El resumen `scripts/ai-closure-metrics.mjs` consume informes existentes y excluye respuestas y preguntas de su salida. La comparación requiere casos, modelo y esfuerzo coincidentes, además de revisión del entorno. La ejecución `--run --closure` reutiliza el aislamiento existente y omite las baterías aprobadas. Aquí terminó bloqueada antes de iniciar servicios por ausencia de Docker. La auditoría de 251 migraciones no equivale a su aplicación en esta sesión.
+
+Se ejecutaron las pruebas de `scripts/test-ai-closure.mjs` y la regresión del lanzador aislado. La prueba de socket fue omitida por la restricción local de creación de sockets. La ejecución dirigida con Luna, la reversión operativa de versiones y las métricas de carga siguen pendientes. El procedimiento está en [la guía de cierre](CIERRE_PRODUCCION_IA_UNIFICADA_LUNA.md).

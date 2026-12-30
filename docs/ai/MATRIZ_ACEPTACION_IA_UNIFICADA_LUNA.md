@@ -1,5 +1,11 @@
 # Matriz de aceptación del plan
 
+## Evidencia de Astra y cierre dirigido · 30/12/2026
+
+Astra confirmó 100/100 recorridos aislados en el árbol de `0df9dce`, 251 migraciones verificadas y 24/24 casos semánticos aprobados. El resultado semántico incluye 23 respuestas reales de Luna `xhigh` y un control determinista. Se informaron 23 muestras de latencia y tokens, sin fallos críticos, respuestas vacías ni errores del proveedor. Los 41 casos de memoria offline se conservan como evidencia independiente.
+
+El lanzador dirigido `--run --closure` prepara la prueba de recuperación de un trabajador con Luna real y la reversión de una enseñanza en Supabase descartable. La ejecución local quedó bloqueada por ausencia de Docker. Los estados integrales pendientes se mantienen hasta verificar la integración y los requisitos operativos descritos en [la guía de cierre](CIERRE_PRODUCCION_IA_UNIFICADA_LUNA.md).
+
 Los 100 escenarios son el objetivo de aceptación. Las referencias indican pruebas relacionadas y su alcance parcial. El plan exige integración aislada con Luna y el adaptador de canal sin salida. No se autoriza una promoción desde esta matriz.
 
 ## Consolidación Windows · 30/12/2026

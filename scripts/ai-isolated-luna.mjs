@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
 // No channel adapter is present. The transport below can only invoke local RPCs.
-export async function runIsolatedLuna({service,client,owner,worker,home}) {
+export async function runIsolatedLuna({service,client,owner,worker,home,directed=false}) {
   if(!home||!existsSync(home)) return {status:'blocked',reason:'bridge_home_missing'};
   const {runOmnichannelLoop}=await import('../tools/rivastock-ai-bridge/src/omnichannel/loop.ts');
   const {CodexLocalProvider}=await import('../tools/rivastock-ai-bridge/src/providers.ts');
@@ -38,6 +38,15 @@ export async function runIsolatedLuna({service,client,owner,worker,home}) {
     const suggestion=await checked(service.from('omni_suggestions').insert({owner_uid:owner,conversation_id:chat.id,
       version:1,available_at:new Date(now-1000).toISOString()}).select('id').single());
     let finished=false,providerCalls=0,completedAnswer=null,claimed=false;
+    const started=performance.now(), calls=[];
+    let turnTiming=null;
+    if(directed) {
+      // Reclaim a real SQL lease after a simulated worker interruption.
+      const abandoned=await checked(service.rpc('omni_suggestion_worker',
+        {p_action:'claim',p_owner:owner,p_worker:worker}));
+      assert.equal(abandoned?.id,suggestion.id);
+      await checked(service.from('omni_suggestions').update({lease_until:'2000-01-01T00:00:00Z'}).eq('id',suggestion.id));
+    }
     const rpc=async(name,args)=>checked(service.rpc(name,args));
     async function transport(_url,init) {
       const body=JSON.parse(init.body); let data=null;
@@ -70,18 +79,37 @@ export async function runIsolatedLuna({service,client,owner,worker,home}) {
     }
     const deadline=Date.now()+240000;
     await runOmnichannelLoop({endpoint:'http://127.0.0.1/isolated-transport',token:'isolated',workerId:worker,
-      isStopping:()=>finished||Date.now()>deadline,canProcess:()=>true,log:()=>{},
+      isStopping:()=>finished||Date.now()>deadline,canProcess:()=>true,log:message=>{
+        if(!directed||!message.startsWith('Bandeja IA tiempos: ')) return;
+        try {
+          const raw=JSON.parse(message.slice('Bandeja IA tiempos: '.length));
+          const stages=Object.fromEntries(Object.entries(raw.stages_ms??{})
+            .filter(([key,value])=>['memory','embedding','retrieval','generation','inference_queue','provider','complete'].includes(key)
+              &&Number.isFinite(value)&&value>=0));
+          turnTiming={total_ms:Number.isFinite(raw.total_ms)?raw.total_ms:null,stages_ms:stages};
+        } catch {}
+      },
       // No remote model download. This smoke uses keyword retrieval without embeddings.
       runtime:{fetch:transport,embedQuery:async()=>null,wait:()=>wait(20)},
       generateCodex:async({prompt,model,signal,effort})=>{
+        if(directed && (model!=='gpt-6-luna'||effort!=='xhigh')) throw new Error('unexpected_provider_configuration');
         providerCalls++;
-        return (await provider.execute(prompt,signal,'',{model_id:model,reasoning_effort:effort??'xhigh',
-          safe_text_only:true,plain_text:true,codex_security:DEFAULT_CODEX_SECURITY})).output;
+        const began=performance.now();let usage=null;
+        try {
+          return (await provider.execute(prompt,signal,'',{model_id:model,reasoning_effort:effort??'xhigh',
+            safe_text_only:true,plain_text:true,codex_security:DEFAULT_CODEX_SECURITY,
+            ...(directed?{onProviderUsage:value=>{usage=value;}}:{})})).output;
+        } finally {
+          if(directed) calls.push({model,effort:effort??'xhigh',duration_ms:Math.round(performance.now()-began),usage});
+        }
       }});
     const stored=await checked(service.from('omni_suggestions').select('status,answer').eq('id',suggestion.id).single());
     if(!finished||providerCalls<1||stored.status!=='ready'||stored.answer!==completedAnswer
       || !/\b(?:foto|imagen)\b/i.test(stored.answer??'') || !/s20/i.test(stored.answer??''))
       return {status:'failed',scope:'worker_sql_luna_photo_context'};
-    return {status:'passed_isolated_flow',scope:'worker_sql_luna_photo_context'};
+    if(directed && (providerCalls!==1||!claimed||calls[0]?.model!=='gpt-6-luna'||calls[0]?.effort!=='xhigh'))
+      return {status:'failed',scope:'worker_sql_luna_photo_context',reason:'unexpected_provider_configuration'};
+    return {status:'passed_isolated_flow',scope:'worker_sql_luna_photo_context',
+      ...(directed?{expired_lease_recovered:true,elapsed_ms:Math.round(performance.now()-started),turn_timing:turnTiming,provider_calls:calls}:{} )};
   } catch {return {status:'failed',scope:'worker_sql_luna_photo_context',reason:'setup_or_worker_failed'};}
 }

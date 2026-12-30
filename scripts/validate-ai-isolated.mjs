@@ -393,7 +393,7 @@ function blockedReason(n) {
   if(n<=94)return 'browser_private_media_and_draft';
   return 'scheduler_execution_and_recovery';
 }
-async function runLocal(workdir,port,nonce,{luna,browser,cliEnv,lunaHome}) {
+async function runLocal(workdir,port,nonce,{luna,browser,closure,cliEnv,lunaHome}) {
   const status=parseStatus(supabase(['--workdir',workdir,'status','--output','env'],cliEnv));
   const origin=localOrigin(status.API_URL??status.SUPABASE_URL??'');
   if(origin!==`http://127.0.0.1:${port}`) throw new Error('unexpected_api_origin');
@@ -437,6 +437,12 @@ async function runLocal(workdir,port,nonce,{luna,browser,cliEnv,lunaHome}) {
     if(/^[A-Z0-9]{5,8}$/.test(device.error?.code??'')) error.diagnostic={sqlstate:device.error.code};
     throw error;
   }
+  if(closure) {
+    const {runDirectedClosure}=await import('./ai-isolated-closure.mjs');
+    const directedClosure=await runDirectedClosure({service,first,second,worker:device.data.device_id,home:lunaHome});
+    return {checks:[],workerLuna:directedClosure.worker_luna,directedClosure,
+      browserFlow:{status:'reused_evidence'},scheduler:{status:'reused_evidence'}};
+  }
   const checks=await runIsolatedScenarios({a:first.client,b:second.client,service,ownerA:first.owner,ownerB:second.owner,worker:device.data.device_id,origin});
   const {runIsolatedScheduler}=await import('./ai-isolated-scheduler.mjs');
   const scheduler=await runIsolatedScheduler({client:first.client,service,owner:first.owner});
@@ -461,13 +467,21 @@ async function runLocal(workdir,port,nonce,{luna,browser,cliEnv,lunaHome}) {
   }
   return {checks,workerLuna,browserFlow,scheduler};
 }
-export async function validateIsolated({run=false,luna=false,browser=false,outputDirectory}={}) {
+export async function validateIsolated({run=false,luna=false,browser=false,closure=false,outputDirectory}={}) {
   diagnosticPhase='matrix';
   const matrix=parseMatrix(await readFile(join(root,'docs/ai/MATRIZ_ACEPTACION_IA_UNIFICADA_LUNA.md'),'utf8'));
   diagnosticPhase='migration_audit';
   const migrationCount=await auditIsolatedMigrations(join(root,'supabase/migrations'));
   diagnosticPhase='preflight';
   const tree=sourceTree(), readiness=preflight();
+  if(closure&&readiness.ready) {
+    const auth=join(process.env.AI_BRIDGE_CODEX_HOME?.trim()||join(process.env.USERPROFILE||homedir(),
+      '.rivastock-ai-bridge','codex'),'auth.json');
+    try {
+      const stat=await lstat(auth);
+      if(!stat.isFile()||stat.isSymbolicLink()) throw new Error('invalid_auth_file');
+    } catch {readiness.ready=false;readiness.reason='local_auth_file_missing';}
+  }
   const results=new Map();
   let environment={status:readiness.ready?'not_started':'blocked',ready:readiness.ready,
     ...(readiness.reason?{reason:readiness.reason}:{}),...(readiness.missing?{missing:readiness.missing}:{})};
@@ -475,6 +489,7 @@ export async function validateIsolated({run=false,luna=false,browser=false,outpu
   let workerLuna={status:'not_requested'};
   let browserFlow={status:'not_requested'};
   let scheduler={status:'not_requested'};
+  let directedClosure={status:closure?'blocked':'not_requested',...(closure?{reason:readiness.reason??'isolated_environment_not_ready'}:{})};
   if(run&&readiness.ready) {
     diagnosticPhase='workspace';
     if(command('git',['-C',root,'status','--porcelain']).trim()) throw new Error('working_tree_not_clean');
@@ -559,12 +574,13 @@ NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});
       diagnosticPhase='migration_apply';
       await applyIsolatedMigrations(network,nonce,id,join(dir,'isolated-migrations'));
       diagnosticPhase='local_scenarios';
-      const lunaHome=luna?await prepareLunaHome(dir):null;
-      const local=await runLocal(dir,p[0],nonce,{luna,browser,cliEnv,lunaHome});
+      const lunaHome=(luna||closure)?await prepareLunaHome(dir):null;
+      const local=await runLocal(dir,p[0],nonce,{luna,browser,closure,cliEnv,lunaHome});
       const checks=local.checks;
       workerLuna=local.workerLuna;
       browserFlow=local.browserFlow;
       scheduler=local.scheduler;
+      if(closure) directedClosure=local.directedClosure;
       for(const check of checks) results.set(check.number,check);
       environment={status:'completed',ready:true};
       if(luna&&lunaHome) provider=await runPrivateAttention(lunaHome,outputDirectory);
@@ -609,21 +625,22 @@ NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});
     }
   }
   if(luna&&provider.status==='not_requested') provider={status:'blocked',reason:'isolated_environment_not_ready'};
-  const scenarios=matrix.scenarios.map(({number,name})=>({
+  const scenarios=(closure?[]:matrix.scenarios).map(({number,name})=>({
     number,name,isolated:results.get(number)??{number,status:'blocked',reason:blockedReason(number)},
     integral_status:'pending'
   }));
   return {schema:1,source_tree:tree,isolated_migrations_checked:migrationCount,environment,provider,
-    worker_luna:workerLuna,browser:browserFlow,scheduler,integral_acceptance:false,scenarios};
+    worker_luna:workerLuna,browser:browserFlow,scheduler,directed_closure:directedClosure,integral_acceptance:false,scenarios};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
   const args=process.argv.slice(2);
-  if(args.some(a=>!['--run','--luna','--browser','--check'].includes(a)) || (args.includes('--check')&&args.includes('--run'))
-    || ((args.includes('--luna')||args.includes('--browser'))&&!args.includes('--run'))) {
-    process.stderr.write('Uso: node --import tsx scripts/validate-ai-isolated.mjs [--check | --run [--luna] [--browser]]\n');process.exit(2);
+  if(args.some(a=>!['--run','--luna','--browser','--check','--closure'].includes(a)) || (args.includes('--check')&&args.includes('--run'))
+    || ((args.includes('--luna')||args.includes('--browser')||args.includes('--closure'))&&!args.includes('--run'))
+    || (args.includes('--closure')&&(args.includes('--luna')||args.includes('--browser')))) {
+    process.stderr.write('Uso: node --import tsx scripts/validate-ai-isolated.mjs [--check | --run [--luna] [--browser] | --run --closure]\n');process.exit(2);
   }
   try {
-    const out=await validateIsolated({run:args.includes('--run'),luna:args.includes('--luna'),browser:args.includes('--browser')});
+    const out=await validateIsolated({run:args.includes('--run'),luna:args.includes('--luna'),browser:args.includes('--browser'),closure:args.includes('--closure')});
     diagnosticPhase='report';
     const dir=join(homedir(),'.rivastock-ai-bridge','validation','integral');
     if(!outsideRepo(dir)) throw new Error('output_must_be_outside_repository');
@@ -633,13 +650,16 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
     const counts={}; for(const s of out.scenarios) counts[s.isolated.status]=(counts[s.isolated.status]??0)+1;
     process.stdout.write(JSON.stringify({report:file,environment:out.environment.status,
       reason:out.environment.reason??null,missing:out.environment.missing??[],migrations:out.isolated_migrations_checked,provider:out.provider.status,
-      worker_luna:out.worker_luna.status,browser:out.browser.status,scheduler:out.scheduler.status,scenarios:out.scenarios.length,isolated:counts,integral_acceptance:false},null,2)+'\n');
+      worker_luna:out.worker_luna.status,browser:out.browser.status,scheduler:out.scheduler.status,scenarios:out.scenarios.length,isolated:counts,
+      directed_closure:out.directed_closure.status,integral_acceptance:false},null,2)+'\n');
     if(args.includes('--check')&&!out.environment.ready) process.exitCode=1;
     if(args.includes('--run') && (out.environment.status!=='completed'||out.environment.cleanup||out.scenarios.some(s=>s.isolated.status==='failed')
       || (args.includes('--luna')&&out.worker_luna.status!=='passed_isolated_flow')
       || out.scheduler.status==='failed'
       || (args.includes('--browser')&&out.browser.status!=='passed_isolated_flow'))) process.exitCode=1;
-    if(args.includes('--run') && !process.exitCode && out.scenarios.some(s=>s.integral_status==='pending')) process.exitCode=2;
+    if(args.includes('--closure')&&out.directed_closure.status!=='passed_directed_checks')
+      process.exitCode=out.directed_closure.status==='blocked'?2:1;
+    if(args.includes('--run') && !args.includes('--closure') && !process.exitCode && out.scenarios.some(s=>s.integral_status==='pending')) process.exitCode=2;
     if(args.includes('--luna')&&out.provider.status!=='attention_24_passed') process.exitCode=1;
   } catch(error) {
     process.stderr.write('Validación bloqueada: '+(/^[a-z_]+(?::[a-z]+)?$/.test(error.message)?error.message:'validation_failed')+'\n');

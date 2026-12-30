@@ -1,6 +1,41 @@
 # Cierre de IA unificada para producción
 
-## Estado al 30/12/2026
+## Consolidación y ejecución dirigida · 30/12/2026
+
+Astra verificó los informes locales y comunicó 24/24 casos semánticos aprobados. Son 23/23 respuestas reales de GPT-6 Luna en `xhigh` y 1/1 control determinista. Se informaron cero fallos críticos, respuestas vacías o errores del proveedor y 23 muestras de latencia y tokens. Astra también confirmó que el informe Windows corresponde al árbol de `0df9dce` y aprueba los 100 recorridos aislados. Esta sesión recibió los resultados comunicados, sin los JSON originales ni sus valores individuales.
+
+La ejecución dirigida usa `--run --closure`. Reutiliza las evidencias anteriores y omite la batería semántica, memoria offline, los 100 recorridos, navegador y programador. Dentro de la instancia descartable comprueba una recuperación de arrendamiento del trabajador con una respuesta real de Luna, y la restauración de una enseñanza con control entre negocios. La simulación de revisión de enseñanza es una fixture SQL y queda identificada como tal. El transporte de bandeja está limitado a RPC locales sin envío a canales. La inferencia se solicita una sola vez para ese recorrido, en Luna `xhigh`.
+
+La ejecución local del lanzador quedó bloqueada antes de iniciar servicios por `missing_tools: docker`. Se auditaron 251 migraciones sin aplicarlas en esta máquina. No hubo llamadas a Luna ni se repitieron baterías. Las seis pruebas nuevas del resumen y los controles de bloqueo aprobaron. La regresión del ejecutor aislado tuvo 21 aprobadas y una omitida por la restricción de sockets del entorno. La ejecución dirigida real sigue pendiente.
+
+### Ejecución dirigida en Windows
+
+Usar una copia independiente y limpia de `feat/ia-unificada-luna` con las dependencias del proyecto y Bridge instaladas, Docker Desktop disponible y la sesión autorizada del Bridge. No modificar la configuración global de Docker. Desde la raíz de esa copia
+
+```powershell
+node --import tsx scripts/validate-ai-isolated.mjs --run --closure
+$LASTEXITCODE
+```
+
+El lanzador conserva la comprobación de red y puertos locales, la neutralización de migraciones externas en la copia aislada, el bloqueo de destinos externos y la limpieza. Guarda un informe privado bajo `~/.rivastock-ai-bridge/validation/integral`. El código 0 acredita solo los controles dirigidos, el 2 indica bloqueo y el 1 indica fallo. Un fallo de limpieza invalida la ejecución. Revisar `directed_closure`, `worker_luna`, las etapas y los tokens disponibles antes de evaluar el cierre. La prueba no acredita la publicación ni la reversión de una versión desplegada.
+
+Para resumir las 23 muestras existentes sin inferencia adicional, usar el archivo `semantic-24.json` original. El segundo argumento opcional es un informe de base con los mismos casos y configuración. Sustituir las rutas por las de los informes privados existentes.
+
+```powershell
+node scripts/ai-closure-metrics.mjs "C:\ruta-privada\semantic-24.json"
+```
+
+La salida excluye respuestas y preguntas. Informa cantidad de muestras, p50 y p95 de turno y proveedor, y tokens disponibles. Una comparación exige revisar además equipo, carga y condiciones. Los informes semánticos no contienen cola, despacho ni correcciones por cada 100 respuestas. Para cerrar U5 se necesitan trazas integradas comparables con carga y una base equivalente. Un solo recorrido dirigido no establece un p95 estable.
+
+### Criterios todavía abiertos
+
+La calidad semántica supera el objetivo comunicado del 95 % en esta muestra. Revisar la rúbrica y la naturalidad en los originales y comprobar si ya existen las repeticiones críticas previstas. No repetir los 24 casos por defecto. Para la integración U8 aún se necesita contrastar la muestra de interfaz y servidor, roles, memoria persistente, permisos y acciones con el Bridge real en el entorno aislado. El recorrido dirigido cubre una parte de esa composición y la recuperación de un arrendamiento.
+
+La reversión de una enseñanza y la recuperación de una tarea son controles diferentes de una reversión de versión. Para la entrega, ensayar en copias aisladas la instalación nueva y la actualización desde la versión anterior con y sin datos. Conservar un respaldo verificado, comprobar la lectura de datos tras volver a una versión compatible, el rechazo de workers incompatibles y el mantenimiento de permisos y auditoría. Registrar versiones, resultado y procedimiento de recuperación. El ensayo operativo de publicación y reversión sigue pendiente.
+
+Quedan por contrastar las mediciones de experiencia humana, los tamaños y accesibilidad previstos en el plan, y las trazas de rendimiento por etapa y carga. Reutilizar CI y evidencias Windows para cada punto ya cubierto. La autorización de fusión, publicación y activación permanece pendiente.
+
+## Registro previo a la confirmación de Astra
 
 Candidata evaluada `0df9dce7466b3cb19b502c766dd35ffe0b0548d6`, rama `feat/ia-unificada-luna`. La documentación de cierre posterior no modifica código ejecutable. No hay autorización de fusión, publicación, migración ni activación. Estado de publicación y activación pendiente.
 
@@ -17,7 +52,7 @@ Candidata evaluada `0df9dce7466b3cb19b502c766dd35ffe0b0548d6`, rama `feat/ia-uni
 
 El informe local comunicado se identifica como `65b48694-9ecb-42d6-8acb-fa3919cd646e.json`. Su contenido no estuvo disponible en esta sesión. Los resultados Windows se registran como informados por el usuario, sin verificar directamente el JSON, sus detalles ni su huella. Conservar el original privado y, si se requiere auditoría, incorporar una versión desidentificada o una referencia verificable a la revisión, comandos y resultados. No publicar datos de clientes, credenciales ni respuestas privadas.
 
-## Requisitos de aceptación aún sin evidencia suficiente
+### Requisitos identificados en el registro previo
 
 Los puntos siguientes corresponden al plan U0–U8, secciones 4 a 6. Se aprovecha toda evidencia válida. Una comprobación nueva se limita a la dimensión que falte después de revisar el informe original.
 

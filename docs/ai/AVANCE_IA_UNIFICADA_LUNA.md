@@ -381,3 +381,11 @@ La [CI 52796181582](https://github.com/Rivas2302/RivaStock/actions/runs/52796181
 Kevin informó la ejecución Windows de `0df9dce` con 100/100 escenarios aislados, 251 migraciones verificadas, navegador y programador aprobados, limpieza correcta y Docker intacto. Se conservan los 23/23 resultados reales de Luna y 41/41 de memoria offline comunicados anteriormente. El informe local indicado no estuvo disponible para lectura directa. No se repitieron pruebas aprobadas.
 
 Se revisaron la matriz y los requisitos del plan. La [guía de cierre](CIERRE_PRODUCCION_IA_UNIFICADA_LUNA.md) distingue la integración aún por acreditar, las métricas y los controles de actualización y recuperación que requieren contrastar evidencia. Incluye el orden de publicación y reversión, sujeto a autorización. No hubo fusión, despliegue, cambios en entornos compartidos ni mensajes a clientes.
+
+## 2026-12-30 · Cierre dirigido y evidencia de Astra
+
+Astra confirmó 24/24 casos semánticos, con 23 respuestas reales de Luna xhigh, un control determinista y 23 muestras de latencia y tokens. No informó fallos críticos, respuestas vacías ni errores del proveedor. Confirmó también el árbol de `0df9dce` para los 100 recorridos aislados aprobados. Se conserva la evidencia de 41 pruebas de memoria offline.
+
+Se preparó `--run --closure` para comprobar recuperación de un trabajador con Luna y reversión de enseñanza en la base descartable, sin repetir las baterías aprobadas. También se agregó un resumen local de métricas de informes existentes. El preflight local auditó 251 migraciones y quedó bloqueado por Docker ausente. No se ejecutó Luna ni se inició Supabase. Las pruebas dirigidas del lanzador y el resumen pasaron, con un control de socket omitido por el entorno.
+
+La [guía de cierre](CIERRE_PRODUCCION_IA_UNIFICADA_LUNA.md) identifica la integración, métricas y ensayo operativo pendientes. No se modificó código de producto, main, producción ni staging compartido. No se enviaron mensajes a clientes.
