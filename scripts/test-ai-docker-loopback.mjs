@@ -114,6 +114,8 @@ test('proxy forwards through a local socket and blocks bypass routes before reac
     });
     assert.equal((await call(proxySocket,'POST','/v1.47/containers/'+containerId+'/start')).status,204);
     assert.equal(await waitBody.body,'{"StatusCode":0}');
+    assert.equal((await call(proxySocket,'POST','/v1.47/containers/'+containerId.slice(0,12)+'/stop')).status,204);
+    assert.ok(seen.some(item=>item.path.includes('/containers/'+containerId+'/stop')));
     reportedIp='0.0.0.0';
     assert.equal((await call(proxySocket,'POST','/v1.47/containers/'+containerId+'/start')).status,502);
     assert.ok(seen.some(item=>item.path.includes('/stop?t=0')));

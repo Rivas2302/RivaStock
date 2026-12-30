@@ -101,6 +101,14 @@ export async function listenDockerLoopbackProxy(socketPath, upstream, network, t
   const execs = new Set();
   const volumes = new Set();
   const pathOf = raw => raw.split('?')[0].replace(/^\/v\d+\.\d+(?=\/)/, '');
+  // Docker CLI's default ps formatter returns 12-character IDs. Resolve only
+  // unique IDs created by this proxy and send the full ID to the daemon.
+  const canonicalPath = raw => raw.replace(/(\/(containers|exec)\/)([a-f0-9]{12,63})(?=\/|\?|$)/g, (match, prefix, kind, short) => {
+    const known=kind==='containers'?containers:execs;
+    if(known.has(short)) return match;
+    const matches=[...known].filter(id=>/^[a-f0-9]{64}$/.test(id) && id.startsWith(short));
+    return matches.length===1?prefix+matches[0]:match;
+  });
   const authorized = (method, raw) => {
     if (method === 'GET' || method === 'HEAD') return true;
     const p = pathOf(raw);
@@ -127,6 +135,7 @@ export async function listenDockerLoopbackProxy(socketPath, upstream, network, t
     request.on('error', reject); request.end();
   });
   const server = createServer((req, res) => {
+    req.url=canonicalPath(req.url);
     record(req.method, req.url, 'received');
     res.once('finish', () => record(req.method, req.url, res.statusCode));
     const kind = route(req.method, req.url);
@@ -249,6 +258,7 @@ export async function listenDockerLoopbackProxy(socketPath, upstream, network, t
   });
   server.on('connect', (_req, socket) => socket.destroy());
   server.on('upgrade', (req, socket, head) => {
+    req.url=canonicalPath(req.url);
     record(req.method, req.url, 'upgrade');
     if (route(req.method, req.url) !== 'forward' || !authorized(req.method, req.url) || !/^\/v\d+\.\d+\/(?:containers\/[^/]+\/attach|exec\/[^/]+\/start)(?:\?|$)/.test(req.url)) {
       socket.destroy(); return;
