@@ -7,7 +7,7 @@
     "test:ai-acceptance-evidence": "node scripts/collect-ai-acceptance-evidence.mjs",
     "test:ai-worker-postgres": "node --import tsx --test scripts/test-ai-worker-postgres.mjs scripts/test-ai-price-context.mjs scripts/test-ai-automation-postgres.mjs",
     "test:ai-isolated": "node --import tsx scripts/validate-ai-isolated.mjs",
-    "test:ai-isolated-guards": "node --import tsx --test scripts/test-ai-isolated.mjs scripts/test-ai-teaching-worker-qualification.mjs",
+    "test:ai-isolated-guards": "node --import tsx --test scripts/test-ai-isolated.mjs scripts/test-ai-teaching-worker-qualification.mjs scripts/test-ai-budget-notice.mjs",
     "predev": "node scripts/copy-tesseract-assets.mjs && node scripts/package-facebook-extension.mjs && node scripts/package-ai-bridge.mjs",
     "prebuild": "node scripts/check-no-secrets.mjs && node scripts/copy-tesseract-assets.mjs && node scripts/package-facebook-extension.mjs && node scripts/package-ai-bridge.mjs",
     "package:ai-bridge": "node scripts/package-ai-bridge.mjs",

@@ -447,10 +447,9 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
       const {data,error}=await a.from('products').insert({user_id:ownerA,name,sale_price:price,stock:2}).select('id').single();
       assert.ok(!error);products.push(data.id);
     }
-    const profile='riva-budget-'+randomUUID();
-    const p=await service.from('omni_profiles').insert({owner_uid:ownerA,profile_id:profile});
+    const p=await service.from('omni_profiles').select('profile_id').eq('owner_uid',ownerA).single();
     assert.ok(!p.error);
-    const connection=await service.from('omni_connections').insert({owner_uid:ownerA,profile_id:profile,
+    const connection=await service.from('omni_connections').insert({owner_uid:ownerA,profile_id:p.data.profile_id,
       account_id:randomUUID(),channel:'whatsapp',status:'disconnected'}).select('id').single();
     assert.ok(!connection.error);
     const chat=await service.from('omni_conversations').insert({owner_uid:ownerA,connection_id:connection.data.id,
@@ -466,6 +465,7 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
       p_payload:{question,original_question:question,unified_protocol:2,catalog_protocol:1}});
     const ids=context.products.map(x=>x.id);
     assert.ok(ids.includes(products[0])&&ids.includes(products[1])&&!ids.includes(products[2]));
+    assert.ok(!context.task_state?.search_notice,'The unfiltered catalog notice must not expose over-budget products');
     const retired=await service.from('omni_suggestions').update({status:'invalid'}).eq('id',suggestion.data.id);
     assert.ok(!retired.error);
   });
