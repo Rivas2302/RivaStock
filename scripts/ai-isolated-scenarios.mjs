@@ -736,7 +736,7 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
   await record([39], 'hidden_public_price_in_worker_context_sql', async()=>{
     assert.ok(memoryFixture);
     const {device,connection}=memoryFixture;
-    const config=await service.from('catalog_config').insert({user_id:ownerB,slug:'aislado-'+randomUUID().replaceAll('-',''),
+    const config=await b.from('catalog_config').insert({user_id:ownerB,slug:'aislado-'+randomUUID().replaceAll('-',''),
       enabled:true,show_prices:false});
     if(config.error) {
       const error=new Error('catalog_config_fixture_failed');
