@@ -15,9 +15,8 @@ foreach ($name in @('ProgramData', 'ALLUSERSPROFILE', 'SystemDrive', 'WINDIR')) 
 try {
   foreach ($name in $savedEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $null, 'Process') }
   Initialize-RivaDockerWindowsEnvironment
-  $common = [Environment]::GetFolderPath([System.Environment+SpecialFolder]::CommonApplicationData)
-  Assert-RivaEqual -Expected $common -Actual $env:ProgramData -Name 'restore ProgramData in child process'
-  Assert-RivaEqual -Expected $common -Actual $env:ALLUSERSPROFILE -Name 'restore ALLUSERSPROFILE in child process'
+  Assert-RivaEqual -Expected $true -Actual ([IO.Directory]::Exists($env:ProgramData)) -Name 'restore existing ProgramData in child process'
+  Assert-RivaEqual -Expected $env:ProgramData -Actual $env:ALLUSERSPROFILE -Name 'restore ALLUSERSPROFILE in child process'
   $env:ProgramData = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
   $rejected = $false
   try { Initialize-RivaDockerWindowsEnvironment } catch { $rejected = $_.Exception.Message -eq 'windows_programdata_unavailable' }

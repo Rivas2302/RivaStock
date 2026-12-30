@@ -367,3 +367,5 @@ La [CI 52671606232](https://github.com/Rivas2302/RivaStock/actions/runs/52671606
 La captura de Windows informó que Docker Desktop no pudo resolver la carpeta conocida `ProgramData`. El lanzador filtraba `ProgramData` y `ALLUSERSPROFILE` al iniciar el validador. Se preservan estas variables del sistema y se recuperan desde la carpeta conocida de Windows si faltan. El validador se detiene antes de modificar Docker cuando la carpeta no se puede resolver o no existe. El cambio afecta solo al entorno de los procesos de validación.
 
 Se agregó una regresión de PowerShell que simula el entorno filtrado y comprueba el rechazo de una ruta inexistente. La causa del cierre de Docker en la PC aún requiere confirmación. No se modificaron la instalación de Windows ni los datos de Docker.
+
+La CI `52774657981` reveló que PowerShell 5.1 también puede devolver vacía la carpeta conocida de .NET si faltan las variables. Se incorporó una consulta de solo lectura a la ubicación registrada de Windows como alternativa y se mantuvo la comprobación de existencia. La nueva CI debe confirmar la regresión.
