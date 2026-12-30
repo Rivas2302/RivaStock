@@ -8,11 +8,22 @@ El informe de actualización incremental de Supabase aislado `6b014ef6-0ccf-484f
 
 ## Certificación del Bridge
 
-El primer ensayo Windows detectó que el worker podía mantener abierto el IPC tras rechazar el inicio y bloquear la reversión. Se corrigió el cierre del IPC y pasó la regresión del worker real en Linux. La certificación Windows de la corrección requiere una nueva ejecución aprobada.
+El primer ensayo Windows detectó que el worker podía mantener abierto el IPC tras rechazar el inicio y bloquear la reversión. Se corrigió el cierre del IPC. La regresión del worker real y el chequeo de tipos aprobaron en Linux. La [ejecución Windows 52826191966](https://github.com/Rivas2302/RivaStock/actions/runs/52826191966) aprobó sobre `8d5bc88`. El ensayo instaló 2.4.2, revirtió tras el fallo de inicio de 2.4.31, reintentó la actualización firmada, reinició y desinstaló conservando el estado. También comprobó la limpieza de accesos de inicio. No accedió a producción.
+
+El SHA-256 del paquete de prueba firmado fue `0642e65546a7e69719efa61c1cfcf939f7e50b7e2724e384ac718b8bae12a4ae`. La clave fue efímera y el transporte estuvo simulado. El SHA identifica solo ese paquete de prueba.
 
 El workflow `ai-bridge-signed-windows.yml` ejecuta el ensayo dirigido en Windows hospedado y descartable. Instala el paquete anterior real de la referencia `9642728`, prueba la actualización firmada a 2.4.31, fuerza un fallo de inicio para comprobar la reversión, reintenta, reinicia y desinstala conservando el estado local. Comprueba los accesos de inicio y su limpieza. El transporte y el vínculo son de prueba y no llaman a servicios reales.
 
 La firma de este ensayo usa una clave efímera de prueba. Para aprobar el artefacto de distribución, verificar por separado su manifiesto Ed25519 con la clave pública de confianza del propietario, su versión, tamaño y SHA-256. Conservar el artefacto anterior firmado y su manifiesto en un lugar restringido. No copiar claves privadas al repositorio ni a los informes. No publicar paquetes de prueba.
+
+Con los archivos definitivos obtenidos por el canal autorizado, ejecutar el verificador sin acceso a producción. La clave pública debe proceder de una fuente de confianza independiente del paquete.
+
+```powershell
+node scripts/verify-ai-bridge-release.mjs "C:\ruta-privada\rivastock-ai-bridge-manifest.json" "C:\ruta-privada\rivastock-ai-bridge-2.4.31.tgz" "C:\ruta-de-confianza\bridge-public-key.pem" 2.4.31
+$LASTEXITCODE
+```
+
+El código 0 valida la firma, el tamaño, SHA-256, identidad, versión y clave pública incluida. El código 1 indica fallo y el 2 un uso incorrecto. Guardar la huella del artefacto autorizado. El verificador no instala ni publica.
 
 ## Antes de una publicación autorizada
 

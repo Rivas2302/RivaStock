@@ -1,5 +1,12 @@
 # Continuidad de IA unificada
 
+## Certificación Windows dirigida · 30/12/2026
+
+La ejecución [52826191966](https://github.com/Rivas2302/RivaStock/actions/runs/52826191966) aprobó el ciclo del Bridge sobre `8d5bc88` en Windows hospedado. Incluyó instalación de la versión anterior, fallo de inicio y reversión, actualización firmada, reinicio, desinstalación conservando estado y limpieza. La clave fue efímera de prueba y el transporte fue local. El fallo de IPC corregido solo afecta la salida tras un inicio fallido.
+
+Astra verificó, según informó el usuario, la actualización incremental de Supabase en `77a21ba` mediante el informe privado `6b014ef6-0ccf-484f-ab5a-61459e7eb106.json`. No se repitieron las baterías aprobadas. El artefacto de distribución requiere verificación contra la clave pública autorizada y el respaldo requiere una restauración aislada antes de publicar. Ver [procedimiento](PROCEDIMIENTO_RESPALDO_DESPLIEGUE_LUNA.md).
+
+
 ## Evidencia de actualización aislada · 30/12/2026
 
 Astra verificó, según informó el usuario, la actualización incremental en Supabase aislado del commit `77a21ba`. Referencia privada `6b014ef6-0ccf-484f-ab5a-61459e7eb106.json`. No se repitió la batería ni se inspeccionó el JSON original en esta sesión. La certificación Windows del paquete firmado se registra por separado en el procedimiento de cierre.

@@ -1,5 +1,11 @@
 # Cierre de IA unificada para producción
 
+## Certificación Windows y respaldo · 30/12/2026
+
+[Windows 52826191966](https://github.com/Rivas2302/RivaStock/actions/runs/52826191966) aprobó en `8d5bc88` la instalación de 2.4.2, reversión tras inicio fallido de 2.4.31, actualización firmada, reinicio, desinstalación con estado conservado y limpieza. Se usó el empaquetador real con clave efímera de prueba y transporte local simulado. La corrección se limita al cierre del IPC tras un fallo de inicio. La regresión y el chequeo de tipos aprobaron localmente.
+
+La actualización incremental de Supabase de `77a21ba` fue aprobada según el informe de Astra comunicado por el usuario. No se repitieron las baterías. Queda verificar el artefacto definitivo con la clave pública de distribución y completar el respaldo y su restauración aislada antes de una publicación autorizada. Ver [procedimiento de respaldo y despliegue](PROCEDIMIENTO_RESPALDO_DESPLIEGUE_LUNA.md).
+
 ## Actualización aislada de Supabase · 30/12/2026
 
 El usuario informó que Astra verificó el informe privado `6b014ef6-0ccf-484f-ab5a-61459e7eb106.json`, correspondiente a `77a21ba`, con actualización incremental desde la versión anterior aprobada en Supabase aislado. El JSON no estuvo disponible para inspección directa en esta sesión. Se conserva la evidencia dirigida anterior sin repetirla.
