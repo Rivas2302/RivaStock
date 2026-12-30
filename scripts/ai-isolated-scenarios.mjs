@@ -527,6 +527,9 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     const unchangedOrder=await service.from('orders').select('id,total').eq('id',savedOrder.id).single();
     assert.ok(!unchangedOrder.error);
     assert.deepEqual(unchangedOrder.data,originalOrder.data);
+    const finished=await rpc(service,'ai_bridge_finish_chat_job',{p_owner:ownerA,p_worker_id:worker,
+      p_job_id:turn.job.id,p_success:false,p_error:'Fin de la prueba aislada'});
+    assert.equal(finished.status,'failed');
   });
   await record([95,98], 'automation_configuration_sql', async()=>{
     const manage=(action,id=null,data=null,revision=null)=>rpc(a,'ai_internal_automation_manage',
