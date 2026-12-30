@@ -1,5 +1,11 @@
 # IA unificada · Validación local
 
+## Consolidación Windows · 30/12/2026
+
+Kevin informó para `0df9dce` 100/100 escenarios aislados, 251 migraciones verificadas, navegador y programador aprobados, sin fallos de limpieza y con Docker intacto. El informe local indicado es `65b48694-9ecb-42d6-8acb-fa3919cd646e.json`. No se pudo inspeccionar su contenido desde este entorno. Se conserva la evidencia previa informada de 23/23 respuestas reales de Luna y 41/41 pruebas de memoria offline, sin repetirlas.
+
+Estas evidencias tienen alcances diferentes. La ejecución aislada no acredita por sí sola la composición integral de interfaz, servidor, Bridge y Luna. Las métricas de calidad, rendimiento y experiencia se deben contrastar con sus registros originales antes de pedir pruebas adicionales. Los requisitos restantes y el procedimiento de publicación y reversión están en [CIERRE_PRODUCCION_IA_UNIFICADA_LUNA.md](CIERRE_PRODUCCION_IA_UNIFICADA_LUNA.md). No se ejecutaron despliegues ni migraciones en entornos compartidos.
+
 ## Alcance
 
 La referencia remota verificada el 28 de diciembre de 2026 es `9642728167cfaec08c5e5de7cf86a21d39dd6b6f`. El trabajo está en una copia aislada. No se accedió a la carpeta Windows original, al prototipo `64177b7`, a staging ni a producción. Los resultados SQL usan PostgreSQL WASM con datos sintéticos. Las pruebas del proveedor usan dobles.

@@ -1,6 +1,16 @@
 # Matriz de aceptación del plan
 
-Los 100 escenarios son el objetivo de aceptación. Una referencia indica una prueba local relacionada, con datos sintéticos. La cobertura es parcial y no acredita el recorrido integral con Luna, Supabase y un canal real. Los escenarios sin referencia requieren una prueba específica. No se autoriza promover esta revisión como validada en staging.
+Los 100 escenarios son el objetivo de aceptación. Las referencias indican pruebas relacionadas y su alcance parcial. El plan exige integración aislada con Luna y el adaptador de canal sin salida. No se autoriza una promoción desde esta matriz.
+
+## Consolidación Windows · 30/12/2026
+
+Para el código `0df9dce`, Kevin informó 100/100 escenarios aislados, 251 migraciones verificadas, navegador y programador aprobados, limpieza sin fallos y Docker intacto. Se conservan además los 23/23 resultados de Luna real y 41/41 de memoria offline informados previamente. No se repitieron esas baterías. El JSON local `65b48694-9ecb-42d6-8acb-fa3919cd646e.json` no estuvo disponible para inspección directa en esta sesión.
+
+La columna Estado integral conserva pendiente donde falta evidencia de integración según el plan. Los 100 escenarios aislados no implican 100 recorridos completos con el modelo y el servidor. No se requiere un canal real con envíos a clientes. Los requisitos restantes y el cierre mínimo están en [CIERRE_PRODUCCION_IA_UNIFICADA_LUNA.md](CIERRE_PRODUCCION_IA_UNIFICADA_LUNA.md).
+
+### Alcance de la evidencia aislada
+
+Los límites históricos de los recorridos se conservan abajo para orientar el cierre. La ejecución Windows informada confirma la aprobación aislada del conjunto, sin sustituir las aserciones que usan dobles o datos de prueba.
 
 En la retoma del 28/12/2026 se corrigió la asociación de importes y productos en `hasSupportedPrices`. Las pruebas dirigidas C4 cubren precios cruzados entre variantes y `answerTurn` rechaza una respuesta generada con el cruce. Esto solo actualiza evidencia local. Los 100 estados de aceptación integral continúan pendientes.
 

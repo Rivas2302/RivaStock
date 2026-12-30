@@ -375,3 +375,9 @@ La CI `52774657981` reveló que PowerShell 5.1 también puede devolver vacía la
 Se reemplazó la modificación global de Docker por un proxy local que fija `HostIp=127.0.0.1` antes de crear contenedores. Se agregó una comprobación efectiva con un contenedor descartable y verificación de cada inicio. Se conservan los controles de red, migraciones, credenciales y salida. El lanzador reutiliza copias independientes limpias y dependencias vigentes. No reinicia Docker ni repite las evaluaciones aprobadas de Luna y memoria. La validación completa en Docker Desktop Windows sigue pendiente.
 
 La [CI 52796181582](https://github.com/Rivas2302/RivaStock/actions/runs/52796181582) aprobó 7/7 trabajos del código `1554570b4c0779ad0ca31f951bbd7bf9dc851d03`. Supabase Linux completó 100 recorridos parciales, navegador y programador. La aceptación integral sigue pendiente de la ejecución del lanzador actualizado con Docker Desktop en Windows. No se modificó la configuración global de Docker ni se repitieron las evaluaciones dirigidas aprobadas de Luna y memoria.
+
+## 2026-12-30 · Consolidación de cierre U0–U8
+
+Kevin informó la ejecución Windows de `0df9dce` con 100/100 escenarios aislados, 251 migraciones verificadas, navegador y programador aprobados, limpieza correcta y Docker intacto. Se conservan los 23/23 resultados reales de Luna y 41/41 de memoria offline comunicados anteriormente. El informe local indicado no estuvo disponible para lectura directa. No se repitieron pruebas aprobadas.
+
+Se revisaron la matriz y los requisitos del plan. La [guía de cierre](CIERRE_PRODUCCION_IA_UNIFICADA_LUNA.md) distingue la integración aún por acreditar, las métricas y los controles de actualización y recuperación que requieren contrastar evidencia. Incluye el orden de publicación y reversión, sujeto a autorización. No hubo fusión, despliegue, cambios en entornos compartidos ni mensajes a clientes.
