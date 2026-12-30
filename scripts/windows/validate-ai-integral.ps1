@@ -67,9 +67,46 @@ try {
     $value = [Environment]::GetEnvironmentVariable($key, 'Process')
     if ($value) { $start.EnvironmentVariables[$key] = $value }
   }
-  $process = [System.Diagnostics.Process]::Start($start)
-  $process.WaitForExit()
-  $code = $process.ExitCode
+  $code = 0
+  $docker = $null
+  $loopback = $null
+  $modulePath = Join-Path $PSScriptRoot 'ai-docker-loopback.psm1'
+  try {
+    if (-not $CheckOnly) {
+      $docker = (Get-Command docker.exe -ErrorAction Stop).Source
+      Import-Module $modulePath -Force -ErrorAction Stop
+      Write-Host 'Si Docker no aplica localhost a redes nuevas, el lanzador lo configurará temporalmente y reiniciará Docker solo cuando no haya contenedores activos ni políticas de reinicio configuradas.'
+      Write-Host 'Verificando el enlace local de las redes Docker sin publicar puertos.'
+      $loopback = Enter-RivaDockerLoopbackDefaults -Docker $docker
+      if ($loopback.managed) {
+        Write-Host 'Se aplicó temporalmente la opción localhost a redes Docker nuevas.'
+      } else {
+        Write-Host 'Docker ya aplica localhost a redes Docker nuevas.'
+      }
+    }
+    $process = [System.Diagnostics.Process]::Start($start)
+    $process.WaitForExit()
+    $code = $process.ExitCode
+  } catch {
+    $reason = $_.Exception.Message
+    if ($reason -match '^[a-z0-9_]+$') { Write-Host ('Diagnóstico Docker aislado: ' + $reason) }
+    else { Write-Host 'Diagnóstico Docker aislado: launcher_failed' }
+    $code = 1
+  } finally {
+    if ($null -ne $loopback) {
+      try {
+        $restore = Exit-RivaDockerLoopbackDefaults -Docker $docker -State $loopback
+        if ($restore -eq 'restored') { Write-Host 'Se restauró la configuración original de Docker Desktop.' }
+        elseif ($restore -eq 'restored_on_disk_runtime_loopback_until_next_restart') {
+          Write-Host 'La configuración original quedó restaurada en disco. Docker conserva el valor más restrictivo hasta su próximo reinicio.'
+          if ($code -eq 0) { $code = 1 }
+        }
+      } catch {
+        Write-Host 'Diagnóstico Docker aislado: docker_restore_recovery_required'
+        if ($code -eq 0) { $code = 1 }
+      }
+    }
+  }
   if ($code -eq 2 -and -not $CheckOnly) {
     Write-Host 'Los recorridos disponibles terminaron. La aceptación integral sigue pendiente.'
   } elseif ($code -ne 0) {

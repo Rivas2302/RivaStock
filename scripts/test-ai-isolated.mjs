@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { guardedFetch, localOrigin, parseStatus, preflight, supabaseDiagnostic } from './validate-ai-isolated.mjs';
+import { guardedFetch, localOrigin, parseStatus, preflight, supabaseDiagnostic, verifyLoopbackPortBindings } from './validate-ai-isolated.mjs';
 import { runIsolatedScenarios } from './ai-isolated-scenarios.mjs';
 import { copyIsolatedMigrations, isolatedMigration } from './ai-isolated-safety.mjs';
 
@@ -29,6 +29,22 @@ test('preflight accepts only a local Docker endpoint and returns it',()=>{
   assert.deepEqual(preflight(docker('npipe:////./pipe/dockerDesktopLinuxEngine')),
     {ready:true,endpoint:'npipe:////./pipe/dockerDesktopLinuxEngine'});
   assert.deepEqual(preflight(docker('tcp://remote.example:2375')),{ready:false,reason:'nonlocal_docker'});
+});
+
+test('published container ports must be explicitly bound to IPv4 or IPv6 loopback',()=>{
+  assert.deepEqual(verifyLoopbackPortBindings({
+    '54321/tcp':[{HostIp:'127.0.0.1',HostPort:'54321'}],
+    '54322/tcp':[{HostIp:'::1',HostPort:'54322'}],
+    '54323/tcp':null
+  }),{binding_count:2,loopback_only:true});
+  for(const HostIp of ['0.0.0.0','::','192.168.1.8','',null,undefined]) {
+    assert.throws(()=>verifyLoopbackPortBindings({'54321/tcp':[{HostIp,HostPort:'54321'}]}),error=>{
+      assert.equal(error.message,'nonlocal_port_binding');
+      assert.deepEqual(error.diagnostic,{operation:'verify_port_bindings',binding_count:1,nonlocal_count:1});
+      assert.doesNotMatch(JSON.stringify(error.diagnostic),/192\.168|0\.0\.0\.0|\[::\]/);
+      return true;
+    });
+  }
 });
 
 test('isolated clients reject non-loopback, credentials and redirected requests',()=>{

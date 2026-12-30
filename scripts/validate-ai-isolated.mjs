@@ -163,6 +163,21 @@ function ownedNetwork(id,nonce) {
   }
   return info;
 }
+export function verifyLoopbackPortBindings(ports) {
+  let bindingCount=0,nonlocalCount=0;
+  for(const bindings of Object.values(ports??{})) {
+    for(const binding of bindings??[]) {
+      bindingCount++;
+      if(!['127.0.0.1','::1'].includes(binding?.HostIp)) nonlocalCount++;
+    }
+  }
+  if(nonlocalCount) {
+    const error=new Error('nonlocal_port_binding');
+    error.diagnostic={operation:'verify_port_bindings',binding_count:bindingCount,nonlocal_count:nonlocalCount};
+    throw error;
+  }
+  return {binding_count:bindingCount,loopback_only:true};
+}
 function verifyContainers(id,nonce) {
   const info=ownedNetwork(id,nonce);
   const containers=Object.keys(info.Containers??{});
@@ -176,11 +191,7 @@ function verifyContainers(id,nonce) {
     const address=networks[0].IPAddress;
     if(!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(address??'')) throw new Error('invalid_container_address');
     addresses.push(address);
-    for(const bindings of Object.values(settings.Ports??{})) {
-      for(const binding of bindings??[]) {
-        if(!['127.0.0.1','::1'].includes(binding.HostIp)) throw new Error('nonlocal_port_binding');
-      }
-    }
+    verifyLoopbackPortBindings(settings.Ports??{});
   }
   return {containers,addresses};
 }
@@ -452,6 +463,7 @@ NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});
       attempted=true;
       diagnosticPhase='supabase_start';
       supabase(['--workdir',dir,'start','--network-id',network,'--yes'],cliEnv,20*60_000);
+      diagnosticPhase='container_bindings';
       restrictContainers(network,nonce,guardImage);
       diagnosticPhase='migration_apply';
       await applyIsolatedMigrations(network,nonce,id,join(dir,'isolated-migrations'));

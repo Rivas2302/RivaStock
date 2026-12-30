@@ -74,6 +74,18 @@ El procedimiento instala las dependencias fijadas y Chromium, crea Supabase desc
 
 El código de salida 1 indica bloqueo o fallo. El código 2 indica que los recorridos solicitados terminaron y aún falta aceptación integral. La batería semántica contempla 23 consultas al proveedor y un control determinista, además del turno del trabajador aislado. Puede consumir cuota de Luna. Revisar las respuestas y métricas privadas antes de registrar evidencia.
 
+### Docker Desktop y enlace de puertos en Windows
+
+El hallazgo `nonlocal_port_binding` puede aparecer aunque la red personalizada muestre `com.docker.network.bridge.host_binding_ipv4=127.0.0.1`. Docker Desktop para Windows puede publicar los puertos de Supabase en `0.0.0.0` y `[::]` pese a esa opción. El ejecutor conserva la comprobación de cada puerto y aborta ante cualquier dirección que no sea `127.0.0.1` o `::1`.
+
+Antes de ejecutar Supabase, el lanzador crea una red vacía de diagnóstico, sin contenedores ni puertos publicados, y comprueba el valor efectivo de Docker para redes nuevas. Si no es `127.0.0.1`, conserva los bytes originales de `%USERPROFILE%\.docker\daemon.json`, combina `default-network-opts.bridge.com.docker.network.bridge.host_binding_ipv4=127.0.0.1`, reinicia Docker Desktop y vuelve a comprobar una red vacía. No cambia la opción `ip`, no agrega reglas de firewall y no permite continuar si Docker no aplica el valor.
+
+Para evitar interrumpir otros proyectos o iniciar contenedores detenidos automáticamente, el lanzador no reinicia Docker si detecta contenedores activos o una política de reinicio configurada. En esos casos se detiene antes de crear Supabase con `docker_restart_would_interrupt_running_containers` o `docker_restart_could_restart_existing_containers`. También falla cerrado si no puede verificar el contexto Linux, crear y eliminar la red de diagnóstico, reiniciar Docker o confirmar el valor efectivo.
+
+Después de que Supabase se detiene, se restaura el archivo original byte por byte. Si ya no hay contenedores activos, Docker se reinicia para restaurar también el valor en memoria. Si apareció otro contenedor durante la prueba o el reinicio de restauración falla, el archivo queda restaurado y el valor efectivo continúa en loopback, que es más restrictivo, hasta el próximo reinicio normal de Docker. El lanzador lo informa y no oculta un error de limpieza. Un journal de recuperación queda en `%LOCALAPPDATA%\RivaStock-AI-Validation\docker-loopback-recovery.json` solo si se interrumpe la restauración. En la siguiente ejecución se recupera antes de iniciar Supabase, sin sobrescribir una configuración que haya cambiado externamente.
+
+La batería no repite las 23 consultas de Luna ni los 41 casos de memoria ya informados como aprobados desde Windows. Ese resultado es evidencia aportada por el usuario, no una ejecución de este entorno. La validación disponible aquí cubre el cambio de aislamiento, sus regresiones, lint y CI. La ejecución completa del lanzador con el Docker Desktop de la PC y la aceptación integral aún necesitan su resultado real.
+
 Para cerrar quedan los recorridos de referencias conversacionales reales, presupuestos y continuación de catálogo, políticas y búsqueda con tiempos reales, sesiones y roles, concurrencia y recuperación del trabajador, medios privados, y un canal de prueba sin destinatarios reales. También se requiere verificar el calendario con el programador real y revisar la entrega de las acciones y automatizaciones. El aislamiento bloquea los destinos externos del Supabase local. La inferencia solicitada a Luna es la única excepción prevista para el proveedor. No activar canales de clientes ni usar credenciales de producción.
 
 ## Presupuesto de catálogo
@@ -130,3 +142,11 @@ El ejecutor también comprueba `pg_cron` en la base descartable. Si la extensió
 El preflight de Luna en este entorno terminó con `bridge_home_missing` y cero evaluaciones de modelo. El preflight de Supabase informó `missing_tools: docker`. Para verificar Luna se requiere la sesión autorizada en la PC Windows y ejecutar el lanzador independiente.
 
 Resultado del programador en la [CI 52671606232](https://github.com/Rivas2302/RivaStock/actions/runs/52671606232), sobre `d97a023bf40897a01e722f445468d37f54604cba`. El trabajo de Supabase aislado informó 100 recorridos parciales, navegador aprobado y `scheduler: passed_isolated_flow`. Se verificó una ejecución programada de stock y su pausa. La prueba semanal sigue usando el tick con hora de prueba. Luna real y el cierre completo en Windows permanecen pendientes.
+
+## 2026-12-30 · Corrección del enlace no local en Windows
+
+El informe de Windows aportado por Kevin registra `nonlocal_port_binding`. La red de Supabase tenía la opción de loopback, pero Docker Desktop podía publicar el mapeo en todas las interfaces. La causa se acotó al valor predeterminado del daemon para redes nuevas y al comportamiento de publicación de Docker Desktop. La solución documentada por Docker y probada como alternativa para Supabase usa `default-network-opts` en vez de confiar solo en la opción de una red individual.
+
+El lanzador temporal de `scripts/windows/validate-ai-integral.ps1` comprueba el valor mediante una red vacía sin publicar puertos. Si hace falta, guarda y combina el `daemon.json`, comprueba que no haya contenedores activos antes de reiniciar Docker, verifica el valor efectivo y restaura el archivo original al finalizar. El ejecutor mantiene la verificación estricta de cada `HostIp`. Se añadieron pruebas para configuración inválida, preservación de valores existentes y rechazo de `0.0.0.0`, `[::]`, interfaces externas y direcciones vacías. La CI debe verificar la compatibilidad de PowerShell 5.1 y 7.
+
+Kevin informó desde Windows 23/23 respuestas de Luna aprobadas, 41/41 pruebas de memoria offline aprobadas, cero fallos críticos y cero respuestas vacías. No se repiten esas baterías. Siguen pendientes la confirmación de la corrección en su Docker Desktop y la aceptación integral. Si se bloquea el reinicio por contenedores activos, no inicia Supabase ni modifica la configuración.
