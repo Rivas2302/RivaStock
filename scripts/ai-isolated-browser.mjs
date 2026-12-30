@@ -33,7 +33,7 @@ export async function runIsolatedBrowser({root,origin,anon,email,password,client
     }
     if(!ready) return {status:'blocked',reason:'vite_start_failed'};
     try {browser=await chromium.launch({headless:true,args:['--disable-background-networking',
-      '--disable-component-update','--no-first-run']});}catch{return {status:'blocked',reason:'chromium_unavailable'};}
+      '--disable-component-update','--no-first-run','--use-fake-device-for-media-stream']});}catch{return {status:'blocked',reason:'chromium_unavailable'};}
     const context=await browser.newContext({serviceWorkers:'block'});
     await context.route('**/*',async route=>{
       const url=new URL(route.request().url());
@@ -152,6 +152,10 @@ export async function runIsolatedBrowser({root,origin,anon,email,password,client
       try {const stream=await navigator.mediaDevices.getUserMedia({audio:true});stream.getTracks().forEach(t=>t.stop());return 'granted';}
       catch(error){return error.name;}
     });
+    if(denied!=='NotAllowedError') {
+      diagnostic={kind:'unexpected_microphone_result',
+        result:['NotFoundError','NotReadableError','SecurityError','granted','NotAllowedError'].includes(denied)?denied:'other'};
+    }
     assert.equal(denied,'NotAllowedError');
     // Recognition may contact an external browser service. Exercise the UI error
     // handler without starting that service after verifying the real permission.
