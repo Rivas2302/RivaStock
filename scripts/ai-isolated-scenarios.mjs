@@ -287,6 +287,83 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     assert.ok(!paused.error);
     assert.equal(await queue('claim'),null);
   });
+  await record([8], 'teaching_expiration_sql_with_synthetic_proposal', async()=>{
+    const queued=await training(a,'submit','La garantía se acredita con el comprobante.');
+    const id=queued.find(x=>x.status==='queued')?.id;
+    assert.ok(id);
+    assert.equal((await workerTraining('claim'))?.id,id);
+    await workerTraining('complete',id,JSON.stringify({reply:'Propuesta.',proposal:'Solicitar comprobante para la garantía.'}));
+    const until=new Date(Date.now()+86400000).toISOString();
+    await rpc(a,'ai_teaching_approve_until',{p_id:id,p_expires_at:until});
+    assert.ok((await rpc(service,'ai_teaching_rules',{p_owner:ownerA,p_destination:'atencion'}))
+      .some(x=>x.includes('comprobante')));
+    const expired=await service.from('ai_teaching_expirations').update({expires_at:'2000-01-01T00:00:00Z'})
+      .eq('owner_uid',ownerA).eq('version_id',id);
+    assert.ok(!expired.error);
+    assert.ok(!(await rpc(service,'ai_teaching_rules',{p_owner:ownerA,p_destination:'atencion'}))
+      .some(x=>x.includes('comprobante')));
+    await rpc(service,'ai_teaching_expire_due');
+    assert.equal(find(await training(a,'list'),id)?.status,'superseded');
+  });
+  await record([69,70,71,72,73], 'commercial_agent_confirmation_sql_without_model', async()=>{
+    const profile=(action,id=null,data=null,revision=null)=>rpc(a,'ai_agent_profile_manage',
+      {p_action:action,p_id:id,p_data:data,p_revision:revision});
+    const config={name:'Comercial aislado',goal:'Preparar presupuestos',destination:'ventas',
+      model:'gpt-6-luna',effort:'xhigh',tools:[]};
+    let agent=(await profile('create',null,config)).profiles.find(x=>x.name===config.name);
+    assert.ok(agent);
+    const scoped=await rpc(a,'ai_agent_action_scope_manage',{p_profile:agent.id,p_revision:agent.revision,
+      p_actions:['quote.create','order.create']});
+    agent=scoped.profiles.find(x=>x.id===agent.id);
+    agent=(await profile('activate',agent.id,null,agent.revision)).profiles.find(x=>x.id===agent.id);
+    const send=(chat=null)=>rpc(a,'ai_send_chat_message',{p_idempotency_key:randomUUID(),p_provider:'codex',
+      p_input:'Preparar presupuesto de prueba',p_model_id:'gpt-6-luna',p_reasoning_effort:'xhigh',p_chat_id:chat});
+    const initial=await send();
+    assert.equal(await rpc(a,'ai_cancel_job',{p_job_id:initial.job.id}),true);
+    await rpc(a,'ai_chat_agent_manage',{p_chat:initial.chat_id,p_profile:agent.id,p_change:true});
+    const turn=await send(initial.chat_id);
+    const claimed=await rpc(service,'ai_bridge_worker',{p_action:'claim',p_owner_uid:ownerA,p_worker_id:worker});
+    assert.equal(claimed?.id,turn.job.id);
+    const guard=(action,tool=null)=>rpc(service,'ai_agent_job_guard',{p_action:action,p_owner:ownerA,
+      p_worker:worker,p_job:turn.job.id,p_tool:tool});
+    assert.equal((await guard('context')).id,agent.id);
+    await rejects(service,'ai_agent_job_guard',{p_action:'tool',p_owner:ownerA,p_worker:worker,p_job:turn.job.id,
+      p_tool:'herramienta_no_autorizada'});
+    const customer=await service.from('customers').insert({user_id:ownerA,name:'Cliente comercial aislado',
+      name_lower:'cliente comercial aislado'}).select('id').single();
+    assert.ok(!customer.error);
+    const products=await a.from('products').select('id').eq('name','S20 aislado').limit(1);
+    assert.ok(!products.error&&products.data[0]);
+    const product=products.data[0].id;
+    const params={customer_id:customer.data.id,items:[{product_id:product,quantity:1}],valid_days:15};
+    const propose=()=>rpc(service,'ai_agent_commercial_propose',{p_owner:ownerA,p_worker:worker,
+      p_job:turn.job.id,p_chat:turn.chat_id,p_action:'quote.create',p_params:params});
+    const confirm=id=>rpc(a,'ai_action_confirm',{p_request_id:id});
+    const first=await propose();
+    const changed=await a.from('products').update({sale_price:23000}).eq('id',product);
+    assert.ok(!changed.error);
+    await rejects(a,'ai_action_confirm',{p_request_id:first.request_id});
+    const expired=await propose();
+    const expiry=await service.from('ai_action_requests').update({expires_at:'2000-01-01T00:00:00Z'})
+      .eq('id',expired.request_id);
+    assert.ok(!expiry.error);
+    await rejects(a,'ai_action_confirm',{p_request_id:expired.request_id});
+    const current=await propose();
+    await rejects(b,'ai_action_confirm',{p_request_id:current.request_id});
+    const saved=await confirm(current.request_id);
+    assert.equal(saved.ok,true);
+    assert.deepEqual(await confirm(current.request_id),saved);
+    const quote=await service.from('quotes').select('id,total').eq('id',saved.id).single();
+    assert.ok(!quote.error);
+    assert.equal(Number(quote.data.total),23000);
+    const next=await propose();
+    const paused=(await profile('pause',agent.id,null,agent.revision)).profiles.find(x=>x.id===agent.id);
+    assert.equal(paused.status,'paused');
+    await rejects(a,'ai_action_confirm',{p_request_id:next.request_id});
+    const unchanged=await service.from('quotes').select('id,total').eq('id',saved.id).single();
+    assert.ok(!unchanged.error);
+    assert.deepEqual(unchanged.data,quote.data);
+  });
   await record([95,98], 'automation_configuration_sql', async()=>{
     const manage=(action,id=null,data=null,revision=null)=>rpc(a,'ai_internal_automation_manage',
       {p_action:action,p_id:id,p_data:data,p_revision:revision});

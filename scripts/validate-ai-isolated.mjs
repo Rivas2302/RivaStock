@@ -404,6 +404,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.products, public.customers,
   public.omni_profiles, public.omni_connections, public.omni_conversations, public.omni_settings,
   public.omni_messages, public.omni_suggestions, public.ai_internal_automations,
   public.ai_internal_automation_runs TO service_role;
+GRANT SELECT ON public.quotes, public.orders TO service_role;
+GRANT SELECT, UPDATE (expires_at) ON public.ai_action_requests, public.ai_teaching_expirations TO service_role;
 NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});
       const buildDir=join(dir,'firewall');
       await mkdir(buildDir);
