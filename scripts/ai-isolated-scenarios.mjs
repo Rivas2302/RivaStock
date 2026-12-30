@@ -441,6 +441,34 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
       }
     } finally {await updateProduct({sale_price,stock});}
   });
+  await record([34], 'catalog_budget_boundary_in_worker_context_sql', async()=>{
+    const products=[];
+    for(const [name,price] of [['PresupuestoTest Económico',11999],['PresupuestoTest Límite',12000],['PresupuestoTest Superior',12001]]) {
+      const {data,error}=await a.from('products').insert({user_id:ownerA,name,sale_price:price,stock:2}).select('id').single();
+      assert.ok(!error);products.push(data.id);
+    }
+    const profile='riva-budget-'+randomUUID();
+    const p=await service.from('omni_profiles').insert({owner_uid:ownerA,profile_id:profile});
+    assert.ok(!p.error);
+    const connection=await service.from('omni_connections').insert({owner_uid:ownerA,profile_id:profile,
+      account_id:randomUUID(),channel:'whatsapp',status:'disconnected'}).select('id').single();
+    assert.ok(!connection.error);
+    const chat=await service.from('omni_conversations').insert({owner_uid:ownerA,connection_id:connection.data.id,
+      external_id:randomUUID(),control:'suggest',version:1}).select('id').single();
+    assert.ok(!chat.error);
+    const question='Quiero productos PresupuestoTest hasta $12000';
+    const suggestion=await service.from('omni_suggestions').insert({owner_uid:ownerA,conversation_id:chat.data.id,
+      version:1,available_at:new Date().toISOString()}).select('id').single();
+    assert.ok(!suggestion.error);
+    const claimed=await rpc(service,'omni_suggestion_worker',{p_action:'claim',p_owner:ownerA,p_worker:worker});
+    assert.equal(claimed?.id,suggestion.data.id);
+    const context=await rpc(service,'omni_suggestion_context_v2',{p_owner:ownerA,p_worker:worker,p_id:suggestion.data.id,
+      p_payload:{question,original_question:question,unified_protocol:2,catalog_protocol:1}});
+    const ids=context.products.map(x=>x.id);
+    assert.ok(ids.includes(products[0])&&ids.includes(products[1])&&!ids.includes(products[2]));
+    const retired=await service.from('omni_suggestions').update({status:'invalid'}).eq('id',suggestion.data.id);
+    assert.ok(!retired.error);
+  });
   await record([8], 'teaching_expiration_sql_with_synthetic_proposal', async()=>{
     const queued=await training(a,'submit','La garantía se acredita con el comprobante.');
     const id=queued.find(x=>x.status==='queued')?.id;
