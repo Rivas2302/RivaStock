@@ -92,7 +92,6 @@ try{
   const source=join(temp,'previous-install');await extractPackage(previous.bytes,source);
   phase='install_dependencies';
   const installEnv={...baseEnv};delete installEnv.RIVASTOCK_BRIDGE_SIGNING_KEY_FILE;
-  stage('npm_ci',process.execPath,[npm,'ci','--include=dev','--no-audit','--no-fund'],{cwd:source,env:installEnv});
   const config=join(temp,'bridge.env');
   await writeFile(config,[
     'AI_BRIDGE_ENDPOINT=https://bridge.invalid/endpoint',
@@ -119,6 +118,9 @@ try{
   // The Windows known folders belong to the real hosted user. Keep that
   // environment for shortcut setup; run the Bridge with the isolated profile.
   await installFromDirectory(source,config,root,state,false);installed=true;
+  phase='install_dependencies';
+  stage('npm_ci',process.execPath,[npm,'ci','--include=dev','--no-audit','--no-fund'],
+    {cwd:join(root,'versions','2.4.2'),env:installEnv});
   if(hosted) {
     phase='windows_startup';
     startupConfigured=true;configureStartup('install');
@@ -191,7 +193,11 @@ try{
   }
   if(supervisor) {await sendControl('stop',undefined,state).catch(()=>{});await Promise.race([supervisor.catch(()=>{}),delay(15000)]);}
   process.chdir(repo);
-  await rm(temp,{recursive:true,force:true,maxRetries:5,retryDelay:500}).catch(()=>{
+  if(hosted) {
+    // The hosted VM is destroyed after the job. Avoid a second recursive walk
+    // of the large dependency trees after uninstall or a failed rehearsal.
+    await rm(join(temp,'test-key.pem'),{force:true}).catch(()=>{process.exitCode=1;});
+  } else await rm(temp,{recursive:true,force:true,maxRetries:5,retryDelay:500}).catch(()=>{
     console.error('Temporary rehearsal cleanup failed.');process.exitCode=1;
   });
 }
