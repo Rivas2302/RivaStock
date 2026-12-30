@@ -87,3 +87,9 @@ Los 29 escenarios sin recorrido aislado registrado son 13–20, 36, 39, 43, 47, 
 La [CI 52658038421](https://github.com/Rivas2302/RivaStock/actions/runs/52658038421) aprobó 7/7 trabajos sobre `5b68bc7b9d74ef71e901c383b3d0fea377a34aed`. Se añadieron comprobaciones de reapertura y revalidación de borradores comerciales en Supabase local. Son 72 recorridos parciales. Quedan sin recorrido aislado registrado 13–20, 36, 39, 43, 47, 49, 52, 58–60, 77, 81 y 85–93.
 
 La aplicación y el Bridge pasaron en Windows y Linux. Todavía falta ejecutar el procedimiento completo en Windows con Docker Desktop y Luna real. La aceptación integral de los 100 escenarios sigue pendiente.
+
+## 2026-12-29 · Resultado actualizado de CI
+
+La [CI 52662817314](https://github.com/Rivas2302/RivaStock/actions/runs/52662817314) aprobó 7/7 trabajos sobre `d3e6d8d6ebbf92b4d9d26b8e19b04642c206807d`. Supabase aislado y Chromium verificaron 74 recorridos parciales. Los escenarios 39 y 43 comprueban el precio oculto y las 45 enseñanzas incluidas en el prompt, respectivamente.
+
+Quedan sin recorrido aislado registrado 13–20, 36, 47, 49, 52, 58–60, 77, 81 y 85–93. Los 100 siguen pendientes de aceptación integral. La ejecución completa de Windows con Docker Desktop y Luna real continúa pendiente.

@@ -254,3 +254,9 @@ Quedan sin recorrido aislado registrado 13–20, 36, 39, 43, 47, 49, 52, 58–60
 La [CI 52658038421](https://github.com/Rivas2302/RivaStock/actions/runs/52658038421) aprobó los siete trabajos sobre `5b68bc7b9d74ef71e901c383b3d0fea377a34aed`. El escenario 94 suma evidencia parcial de reapertura, edición, aislamiento entre negocios y rechazo de precio obsoleto mediante RPC de Supabase local. La imagen ficticia no se descarga ni se publica.
 
 Son 72 recorridos parciales. Quedan sin recorrido aislado registrado 13–20, 36, 39, 43, 47, 49, 52, 58–60, 77, 81 y 85–93. Los 100 conservan la aceptación integral pendiente.
+
+## 2026-12-29 · Precios ocultos y reglas completas
+
+La [CI 52662817314](https://github.com/Rivas2302/RivaStock/actions/runs/52662817314) aprobó 7/7 trabajos sobre `d3e6d8d6ebbf92b4d9d26b8e19b04642c206807d`. Se añadió evidencia parcial para 39 mediante el contexto SQL con precios ocultos y para 43 mediante 45 enseñanzas aprobadas presentes en el prompt real. Las respuestas de enseñanza se prepararon con datos sintéticos. No se invocó Luna.
+
+Hay 74 recorridos parciales. Quedan sin recorrido aislado registrado 13–20, 36, 47, 49, 52, 58–60, 77, 81 y 85–93. Los 100 escenarios siguen pendientes de aceptación integral.

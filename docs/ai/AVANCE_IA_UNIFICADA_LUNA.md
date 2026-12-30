@@ -320,3 +320,11 @@ La [CI 52658038421](https://github.com/Rivas2302/RivaStock/actions/runs/52658038
 Se verificó la reapertura y edición de un borrador comercial, el rechazo entre negocios y la revalidación del precio cambiado mediante RPC reales de Supabase. La URL de imagen es un dato ficticio y no se descarga ni publica. La prueba financiera omitió por error la cadena previa de funciones de IA; se ajustó su fixture para excluir el envoltorio de catálogo que ya se prueba en Supabase aislado. La suite general local y la CI de ambas plataformas aprobaron.
 
 Hay 72 recorridos aislados parciales y 28 sin recorrido aislado registrado. Los 100 siguen pendientes de aceptación integral. Falta Luna real y el procedimiento completo en Windows con Docker Desktop, además de los recorridos de canal y programador aislados. No se modificaron entornos compartidos ni se enviaron mensajes a clientes.
+
+## 2026-12-29 · Precios ocultos y enseñanzas extensas
+
+La [CI 52662817314](https://github.com/Rivas2302/RivaStock/actions/runs/52662817314) aprobó 7/7 trabajos sobre `d3e6d8d6ebbf92b4d9d26b8e19b04642c206807d`. Supabase aislado y Chromium verificaron 74 recorridos parciales. La reapertura de borradores, el precio oculto en el contexto y 45 enseñanzas aprobadas presentes en el prompt tienen comprobaciones aisladas.
+
+La prueba de configuración de catálogo reveló permisos faltantes en la instalación limpia. Se agregó un permiso de tabla para usuarios autenticados bajo las políticas RLS existentes. La migración quedó en la rama de trabajo.
+
+Quedan 26 escenarios sin recorrido aislado registrado. Los 100 conservan la aceptación integral pendiente, incluida la validación con Luna real y el procedimiento completo en Windows con Docker Desktop. No se modificaron entornos compartidos ni se enviaron mensajes.
