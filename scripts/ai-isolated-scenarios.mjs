@@ -338,7 +338,7 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
       inserted.push(data);
     }
     const settings=await service.from('omni_settings').upsert({owner_uid:ownerA,suggestions_enabled:true,
-      auto_reply_enabled:false,agent_full_stock:true,agent_share_images:true});
+      auto_reply_enabled:false,agent_full_stock:true,agent_share_images:true,agent_text_model:'codex-luna'});
     assert.ok(!settings.error);
     const search=(question,owner=ownerA)=>rpc(service,'ai_omni_stock_page',
       {p_owner:owner,p_question:question,p_conversation:null});
@@ -362,6 +362,7 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     assert.ok(!ids(await search('¿Cuánto sale el P9?',ownerB)).includes(byName('Parlante P9')));
   });
   await record([40,41], 'real_worker_and_catalog_revalidation_without_model', async()=>{
+    await rpc(a,'ai_unified_attention_manage',{p_enabled:true});
     const {runOmnichannelLoop}=await import('../tools/rivastock-ai-bridge/src/omnichannel/loop.ts');
     const product=await a.from('products').select('id,sale_price,stock').eq('name','Auricular S20 Rosa').single();
     assert.ok(!product.error);
