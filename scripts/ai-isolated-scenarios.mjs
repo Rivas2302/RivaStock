@@ -32,7 +32,7 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
       const line=error.stack?.match(/ai-isolated-scenarios\.mjs:(\d+):\d+/)?.[1];
       for(const id of ids) checks.set(id,{number:id,scope,status:'failed',reason,
         ...(line?{line:Number(line)}:{}),...(error.dbCode?{sqlstate:error.dbCode}:{}),
-        ...(error.kind?{kind:error.kind}:{})});
+        ...(error.kind?{kind:error.kind}:{}),...(error.object?{object:error.object}:{})});
     }
   };
   const training=(client,action,text=null,id=null)=>rpc(client,'omni_training_manage',
@@ -79,6 +79,9 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
         error.kind=[[/row.level security/i,'rls'],[/permission denied/i,'permission'],
           [/authentication required/i,'actor_missing'],[/inventory|titular/i,'inventory_owner'],
           [/audit/i,'audit'],[/constraint/i,'constraint']].find(([re])=>re.test(result.error.message))?.[1]??'product_insert';
+        const object=result.error.message?.match(/permission denied for (?:table|schema|sequence|function) ([a-z_]+)/i)?.[1];
+        if(['products','public','inventory_holdings','inventory_operation_settings','inventory_owners','audit_events',
+          'inventory_owner_memberships','profiles','collaborators'].includes(object)) error.object=object;
         throw error;
       }
     }
