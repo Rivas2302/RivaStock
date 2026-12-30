@@ -741,6 +741,8 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     if(config.error) {
       const error=new Error('catalog_config_fixture_failed');
       if(/^[A-Z0-9]{5,8}$/.test(config.error.code??'')) error.dbCode=config.error.code;
+      const object=config.error.message?.match(/permission denied for (?:table|schema|sequence|function) ([a-z_]+)/i)?.[1];
+      if(['catalog_config','catalog_slug_key','catalog_slug_registry','catalog_slug_is_valid','profiles','public'].includes(object)) error.object=object;
       throw error;
     }
     const product=await b.from('products').insert({user_id:ownerB,name:'Auricular reservado secreto',
