@@ -260,3 +260,27 @@ Son 72 recorridos parciales. Quedan sin recorrido aislado registrado 13–20, 36
 La [CI 52662817314](https://github.com/Rivas2302/RivaStock/actions/runs/52662817314) aprobó 7/7 trabajos sobre `d3e6d8d6ebbf92b4d9d26b8e19b04642c206807d`. Se añadió evidencia parcial para 39 mediante el contexto SQL con precios ocultos y para 43 mediante 45 enseñanzas aprobadas presentes en el prompt real. Las respuestas de enseñanza se prepararon con datos sintéticos. No se invocó Luna.
 
 Hay 74 recorridos parciales. Quedan sin recorrido aislado registrado 13–20, 36, 47, 49, 52, 58–60, 77, 81 y 85–93. Los 100 escenarios siguen pendientes de aceptación integral.
+
+## Cierre desde 66c0d71
+
+La [CI 52669494395](https://github.com/Rivas2302/RivaStock/actions/runs/52669494395), sobre `d1ccec850fb6222f44d750d2200ca4decb08d12b`, aprobó los siete trabajos. El ejecutor verificó 100/100 recorridos aislados parciales. Los 100 estados de aceptación integral siguen pendientes. El informe de CI no utiliza Luna real ni canales de clientes.
+
+Los 26 escenarios sin evidencia aislada previa cuentan con los siguientes recorridos parciales. Los alcances se pueden inspeccionar en `scripts/ai-isolated-scenarios.mjs` y `scripts/ai-isolated-browser.mjs`.
+
+| Escenarios | Evidencia aislada | Límite |
+| --- | --- | --- |
+| 13–15 | Resolución SQL de oferta de foto y función de referencia | Sin entrega de imagen |
+| 16–20, 36 | Catálogo, continuación, referencia y cambio de tema en SQL | Datos y entregas de prueba |
+| 47 | Búsqueda pendiente real, espera y recuperación por palabras | Estado del Bridge proporcionado por el test |
+| 49 | Documentos contradictorios recuperados desde Supabase | Conflicto explícito sin inferencia |
+| 52 | Presupuesto de contexto con reglas y historial | Historial de prueba |
+| 58 | Documento con instrucciones indebidas incluido como dato y aislamiento entre negocios | No mide obediencia del modelo |
+| 59–60 | Cambio de sesión en navegador y permisos de colaborador | Usuarios ficticios |
+| 77, 81 | Reclamaciones concurrentes y rechazo de respuesta tardía | Solicitudes concurrentes con una identidad de trabajador |
+| 85–86 | Estado incierto, conciliación y reintento en la cola SQL | Sin proveedor ni envío real |
+| 87 | Permiso de micrófono denegado en Chromium y manejo de error de dictado | Reconocimiento sustituido para evitar servicios externos |
+| 88–90 | Extracción de PDF, Word y OCR local en Chromium | Archivos de prueba |
+| 91–92 | Subida privada, descarga firmada y limpieza de audio y video | Transcripción de prueba, sin modelo de audio |
+| 93 | Rechazo de PDF inválido en navegador | Archivo de prueba |
+
+La comprobación posterior de 85–86 incorpora el despachador real con transporte Zernio inyectado para simular timeout y HTTP 429. Su ejecución se registra en la CI del commit que contiene esa revisión.

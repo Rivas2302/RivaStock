@@ -112,3 +112,13 @@ Para elegir un destino nuevo fuera de otro repositorio o comprobar solamente el 
 ```
 
 `-CheckOnly` también crea un clon independiente e instala las dependencias de la aplicación. El resultado completo se guarda fuera del repositorio en `%USERPROFILE%\.rivastock-ai-bridge\validation\integral`. Código 0 indica preflight correcto, 1 indica bloqueo o fallo y 2 indica que pasaron los recorridos solicitados pero queda aceptación integral pendiente. Los resultados privados de Luna no deben publicarse. El procedimiento no envía mensajes ni despliega.
+
+## Resultado de la revisión de cierre
+
+La [CI 52669494395](https://github.com/Rivas2302/RivaStock/actions/runs/52669494395) aprobó 7/7 trabajos sobre `d1ccec850fb6222f44d750d2200ca4decb08d12b`. El resumen del trabajo `isolated-supabase` informa `passed: 100`, `browser: passed_isolated_flow` e `integral_acceptance: false`. Esto acredita los alcances parciales de la matriz. La CI Windows ejecutó las suites y analizó la sintaxis de ambos lanzadores. La ejecución completa de Docker Desktop y Luna se reserva para una PC Windows con sesión autorizada.
+
+El ejecutor prepara los archivos locales de OCR antes de iniciar Vite. La prueba de micrófono usa un dispositivo virtual, denegación explícita de Chromium y un reconocimiento sustituido. La prueba de almacenamiento privado usa archivos generados y una transcripción de prueba. Los recorridos de entrega no usan canales externos. La revisión posterior del despachador usa un transporte inyectado que devuelve timeout y HTTP 429.
+
+Para ejecutar el cierre con la copia independiente, descargar el lanzador de la rama desde [GitHub](https://github.com/Rivas2302/RivaStock/blob/feat/ia-unificada-luna/scripts/windows/close-ai-isolated.ps1) y ejecutarlo desde su ubicación. Requiere permisos normales para clonar, instalar paquetes y usar Docker Desktop. El clon conserva el resultado para inspección. La autenticación real se comprueba al ejecutar la batería de Luna. Si falta la sesión, el ejecutor registra el bloqueo y no inventa respuestas.
+
+No promover a producción con esta evidencia. Revisar los informes privados y los casos semánticos reales antes de certificar cada escenario. La prueba de `pg_cron` y las integraciones de canal requieren un entorno de pruebas autorizado independiente.

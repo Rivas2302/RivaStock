@@ -977,7 +977,7 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     const final=await service.from('omni_suggestions').select('status,answer').eq('id',chosen.id).single();
     assert.ok(!final.error&&final.data.status==='invalid'&&!final.data.answer);
   });
-  await record([85,86], 'outbox_uncertain_and_retry_without_provider_dispatch', async()=>{
+  await record([85,86], 'outbox_dispatch_with_local_provider_transport_failures', async()=>{
     const connection=await service.from('omni_connections').update({status:'connected'}).eq('id',referenceConnection);
     assert.ok(!connection.error);
     const chat=await referenceChat();
@@ -986,19 +986,30 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     const out=()=>insertFixture('omni_outbox',{owner_uid:ownerA,conversation_id:chat,request_key:randomUUID(),body:'Respuesta aislada'});
     const first=await out(), second=await out();
     const claim=id=>rpc(service,'omni_outbox_claim',{p_owner:ownerA,p_id:id});
-    const finish=(id,status,delay=0)=>rpc(service,'omni_outbox_finish',
-      {p_owner:ownerA,p_id:id,p_status:status,p_delay:delay});
-    assert.ok(await claim(first));
-    await finish(first,'uncertain');
+    const {dispatchOutbox}=await import('../supabase/functions/_shared/omniDispatch.ts');
+    const {ZernioV2}=await import('../supabase/functions/_shared/zernio.ts');
+    let calls=0;
+    const transport=new ZernioV2('isolated-placeholder',async()=>{
+      calls++;
+      if(calls===1) throw new Error('Simulated timeout before acknowledgement');
+      return Response.json({error:{code:'rate_limited'}},{status:429,headers:{'Retry-After':'90'}});
+    });
+    // The injected transport never opens a network connection.
+    await dispatchOutbox(service,transport,ownerA,first);
+    const uncertain=await service.from('omni_outbox').select('status,error_code').eq('id',first).single();
+    assert.ok(!uncertain.error&&uncertain.data.status==='uncertain');
     assert.equal(await claim(first),null);
     assert.equal(await claim(second),null);
     assert.equal(await rpc(service,'omni_outbox_reconcile',{p_owner:ownerA,p_id:first,p_message:randomUUID()}),true);
-    assert.ok(await claim(second));
-    await finish(second,'retry',90);
+    await dispatchOutbox(service,transport,ownerA,second);
+    const retry=await service.from('omni_outbox').select('status,error_code,available_at').eq('id',second).single();
+    assert.ok(!retry.error&&retry.data.status==='retry'&&retry.data.error_code==='rate_limited');
+    assert.ok(Date.parse(retry.data.available_at)>Date.now()+60000);
     assert.equal(await claim(second),null);
     const ready=await service.from('omni_outbox').update({available_at:new Date(Date.now()-1000).toISOString()}).eq('id',second);
     assert.ok(!ready.error&&await claim(second));
-    await finish(second,'failed');
+    await rpc(service,'omni_outbox_finish',{p_owner:ownerA,p_id:second,p_status:'failed'});
+    assert.equal(calls,2);
     const state=await service.from('omni_outbox').select('status,attempts').eq('id',second).single();
     assert.ok(!state.error&&state.data.status==='failed'&&state.data.attempts===2);
   });
