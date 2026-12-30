@@ -344,3 +344,5 @@ Los 100 escenarios conservan el estado integral pendiente. Faltan la ejecución 
 La [CI 52670538523](https://github.com/Rivas2302/RivaStock/actions/runs/52670538523) aprobó 7/7 trabajos sobre `319ad22f81d941128a59fd70f2ec8bfb53db50b9`. Los 100 recorridos parciales incluyen ahora el despachador con transporte local inyectado para timeout y HTTP 429.
 
 El preflight local de Luna terminó bloqueado con `bridge_home_missing`, cero casos de modelo y código 2. El preflight de Supabase local informó Docker ausente. Se agregó un recorrido independiente de activación, ejecución y pausa por `pg_cron` en la base descartable cuando la extensión está disponible. Su resultado se informa por separado.
+
+La [CI 52671606232](https://github.com/Rivas2302/RivaStock/actions/runs/52671606232), sobre `d97a023bf40897a01e722f445468d37f54604cba`, aprobó 7/7 trabajos, 100 recorridos parciales y el recorrido adicional de `pg_cron` con activación, ejecución y pausa reales en Supabase descartable. La aceptación integral continúa pendiente por la falta de Luna autorizada y de ejecución completa del procedimiento Windows.

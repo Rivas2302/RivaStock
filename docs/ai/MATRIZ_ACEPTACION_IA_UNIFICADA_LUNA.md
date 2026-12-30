@@ -286,3 +286,5 @@ Los 26 escenarios sin evidencia aislada previa cuentan con los siguientes recorr
 La comprobación posterior de 85–86 incorpora el despachador real con transporte Zernio inyectado para simular timeout y HTTP 429. Su ejecución se registra en la CI del commit que contiene esa revisión.
 
 La [CI 52670538523](https://github.com/Rivas2302/RivaStock/actions/runs/52670538523), sobre `319ad22f81d941128a59fd70f2ec8bfb53db50b9`, aprobó 7/7 trabajos y 100 recorridos parciales, incluida la clasificación de timeout y HTTP 429 por el despachador real con transporte inyectado. No hubo comunicación con Zernio.
+
+La [CI 52671606232](https://github.com/Rivas2302/RivaStock/actions/runs/52671606232), sobre `d97a023bf40897a01e722f445468d37f54604cba`, confirmó los 100 recorridos parciales y el resultado `scheduler: passed_isolated_flow`. La automatización de stock se activó por la API, se ejecutó mediante pg_cron y se pausó en la base descartable. La prueba de informe semanal continúa usando el tick con hora de prueba. Los 100 estados integrales permanecen pendientes.

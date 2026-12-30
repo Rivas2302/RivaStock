@@ -128,3 +128,5 @@ La [CI 52670538523](https://github.com/Rivas2302/RivaStock/actions/runs/52670538
 El ejecutor también comprueba `pg_cron` en la base descartable. Si la extensión está disponible, activa una automatización de prueba desde la API, espera su ejecución programada y la pausa. Si no está disponible informa `scheduler: blocked`. Este paso no habilita cron en ningún entorno compartido.
 
 El preflight de Luna en este entorno terminó con `bridge_home_missing` y cero evaluaciones de modelo. El preflight de Supabase informó `missing_tools: docker`. Para verificar Luna se requiere la sesión autorizada en la PC Windows y ejecutar el lanzador independiente.
+
+Resultado del programador en la [CI 52671606232](https://github.com/Rivas2302/RivaStock/actions/runs/52671606232), sobre `d97a023bf40897a01e722f445468d37f54604cba`. El trabajo de Supabase aislado informó 100 recorridos parciales, navegador aprobado y `scheduler: passed_isolated_flow`. Se verificó una ejecución programada de stock y su pausa. La prueba semanal sigue usando el tick con hora de prueba. Luna real y el cierre completo en Windows permanecen pendientes.
