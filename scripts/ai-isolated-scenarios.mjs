@@ -618,7 +618,7 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
   await record([74], 'delegation_read_and_revocation_sql', async()=>{
     const profile=(action,id=null,data=null,revision=null)=>rpc(a,'ai_agent_profile_manage',
       {p_action:action,p_id:id,p_data:data,p_revision:revision});
-    const config={name:'Delegador aislado',goal:'Consultar al agente autorizado',destination:'atencion',
+    const config={name:'Delegador aislado',goal:'Consultar al agente autorizado',destination:'ventas',
       model:'gpt-6-luna',effort:'xhigh',tools:[]};
     let caller=(await profile('create',null,config)).profiles.find(x=>x.name===config.name);
     let target=(await profile('create',null,{...config,name:'Destino de consulta',destination:'ventas'}))
@@ -635,6 +635,8 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     const turn=await send(initial.chat_id);
     const claimed=await rpc(service,'ai_bridge_worker',{p_action:'claim',p_owner_uid:ownerA,p_worker_id:worker});
     assert.equal(claimed?.id,turn.job.id);
+    const guard=await rpc(service,'ai_agent_job_guard',{p_action:'context',p_owner:ownerA,p_worker:worker,p_job:turn.job.id});
+    assert.equal(guard.id,caller.id);
     const list=()=>rpc(service,'ai_agent_delegate_list',{p_owner:ownerA,p_worker:worker,p_job:turn.job.id});
     const context=stamp=>rpc(service,'ai_agent_delegate_context',{p_owner:ownerA,p_worker:worker,
       p_job:turn.job.id,p_target:target.id,p_stamp:stamp});
