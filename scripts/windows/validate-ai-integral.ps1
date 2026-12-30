@@ -9,8 +9,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 Push-Location $root
 try {
-  # A previously downloaded launcher may already have filtered these variables.
-  # Resolve them in this process before invoking Docker or changing its config.
+  # Restore only process-local Windows variables needed by Docker Desktop.
   $modulePath = Join-Path $PSScriptRoot 'ai-docker-loopback.psm1'
   Import-Module $modulePath -Force -ErrorAction Stop
   Initialize-RivaDockerWindowsEnvironment
@@ -37,8 +36,8 @@ try {
   $node = (Get-Command node.exe -ErrorAction Stop).Source
   $major = & $node -p 'process.versions.node.split(String.fromCharCode(46))[0]'
   if ($LASTEXITCODE -ne 0 -or $major -ne '24') { throw 'Se requiere Node.js 24.' }
+  $npm = (Get-Command npm.cmd -ErrorAction Stop).Source
   if (-not $SkipInstall) {
-    $npm = (Get-Command npm.cmd -ErrorAction Stop).Source
     & $npm ci --no-audit --no-fund
     if ($LASTEXITCODE -ne 0) { throw 'Falló npm ci en la aplicación.' }
     if (-not $CheckOnly) {
@@ -47,10 +46,14 @@ try {
         & $npm ci --no-audit --no-fund
         if ($LASTEXITCODE -ne 0) { throw 'Falló npm ci en el Bridge.' }
       } finally { Pop-Location }
-      if (-not $SkipBrowser) {
-        & $node 'node_modules\@playwright\test\cli.js' install chromium
-        if ($LASTEXITCODE -ne 0) { throw 'No se pudo instalar Chromium.' }
-      }
+    }
+  }
+  if (-not $CheckOnly -and -not $SkipBrowser) {
+    $chromium = & $node -e "process.stdout.write(require('playwright').chromium.executablePath())"
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo comprobar Chromium.' }
+    if (-not (Test-Path -LiteralPath $chromium -PathType Leaf)) {
+      & $node 'node_modules\@playwright\test\cli.js' install chromium
+      if ($LASTEXITCODE -ne 0) { throw 'No se pudo instalar Chromium.' }
     }
   }
   # The test process receives only local system paths and the optional Luna
@@ -72,44 +75,10 @@ try {
     $value = [Environment]::GetEnvironmentVariable($key, 'Process')
     if ($value) { $start.EnvironmentVariables[$key] = $value }
   }
-  $code = 0
-  $docker = $null
-  $loopback = $null
-  try {
-    if (-not $CheckOnly) {
-      $docker = (Get-Command docker.exe -ErrorAction Stop).Source
-      Write-Host 'Si Docker no aplica localhost a redes nuevas, el lanzador lo configurará temporalmente y reiniciará Docker solo cuando no haya contenedores activos ni políticas de reinicio configuradas.'
-      Write-Host 'Verificando el enlace local de las redes Docker sin publicar puertos.'
-      $loopback = Enter-RivaDockerLoopbackDefaults -Docker $docker
-      if ($loopback.managed) {
-        Write-Host 'Se aplicó temporalmente la opción localhost a redes Docker nuevas.'
-      } else {
-        Write-Host 'Docker ya aplica localhost a redes Docker nuevas.'
-      }
-    }
-    $process = [System.Diagnostics.Process]::Start($start)
-    $process.WaitForExit()
-    $code = $process.ExitCode
-  } catch {
-    $reason = $_.Exception.Message
-    if ($reason -match '^[a-z0-9_]+$') { Write-Host ('Diagnóstico Docker aislado: ' + $reason) }
-    else { Write-Host 'Diagnóstico Docker aislado: launcher_failed' }
-    $code = 1
-  } finally {
-    if ($null -ne $loopback) {
-      try {
-        $restore = Exit-RivaDockerLoopbackDefaults -Docker $docker -State $loopback
-        if ($restore -eq 'restored') { Write-Host 'Se restauró la configuración original de Docker Desktop.' }
-        elseif ($restore -eq 'restored_on_disk_runtime_loopback_until_next_restart') {
-          Write-Host 'La configuración original quedó restaurada en disco. Docker conserva el valor más restrictivo hasta su próximo reinicio.'
-          if ($code -eq 0) { $code = 1 }
-        }
-      } catch {
-        Write-Host 'Diagnóstico Docker aislado: docker_restore_recovery_required'
-        if ($code -eq 0) { $code = 1 }
-      }
-    }
-  }
+  Write-Host 'La validación usa publicación explícita en 127.0.0.1 sin reiniciar Docker.'
+  $process = [System.Diagnostics.Process]::Start($start)
+  $process.WaitForExit()
+  $code = $process.ExitCode
   if ($code -eq 2 -and -not $CheckOnly) {
     Write-Host 'Los recorridos disponibles terminaron. La aceptación integral sigue pendiente.'
   } elseif ($code -ne 0) {

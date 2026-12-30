@@ -369,3 +369,7 @@ La captura de Windows informó que Docker Desktop no pudo resolver la carpeta co
 Se agregó una regresión de PowerShell que simula el entorno filtrado y comprueba el rechazo de una ruta inexistente. La causa del cierre de Docker en la PC aún requiere confirmación. No se modificaron la instalación de Windows ni los datos de Docker.
 
 La CI `52774657981` reveló que PowerShell 5.1 también puede devolver vacía la carpeta conocida de .NET si faltan las variables. Se incorporó una consulta de solo lectura a la ubicación registrada de Windows como alternativa y se mantuvo la comprobación de existencia. La [CI 52775921151](https://github.com/Rivas2302/RivaStock/actions/runs/52775921151) aprobó 7/7 trabajos en `eb86a16e33e0dcfc7983a5e7160ba16a3a7e8879`, incluida la regresión en PowerShell 5.1. El inicio real de Docker Desktop en la PC sigue pendiente.
+
+## 2026-12-30 · Corrección de publicación local
+
+Se reemplazó la modificación global de Docker por un proxy local que fija `HostIp=127.0.0.1` antes de crear contenedores. Se agregó una comprobación efectiva con un contenedor descartable y verificación de cada inicio. Se conservan los controles de red, migraciones, credenciales y salida. El lanzador reutiliza copias independientes limpias y dependencias vigentes. No reinicia Docker ni repite las evaluaciones aprobadas de Luna y memoria. La validación completa en Docker Desktop Windows sigue pendiente.

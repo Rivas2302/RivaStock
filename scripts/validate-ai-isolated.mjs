@@ -10,13 +10,14 @@ import { createClient } from '@supabase/supabase-js';
 import { parseMatrix } from './collect-ai-acceptance-evidence.mjs';
 import { runIsolatedScenarios } from './ai-isolated-scenarios.mjs';
 import { auditIsolatedMigrations, copyIsolatedMigrations } from './ai-isolated-safety.mjs';
+import { localDockerSocket, startDockerLoopbackProxy } from './ai-docker-loopback-proxy.mjs';
 
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const cliEntry=join(root,'node_modules','supabase','dist','supabase.js');
 const cliVersion='2.114.0';
 let diagnosticPhase='initialization';
 const safeEnv=()=>Object.fromEntries(['PATH','Path','SystemRoot','ComSpec','PATHEXT','HOME','USERPROFILE','TEMP','TMP',
-  'LOCALAPPDATA','APPDATA'].flatMap(k=>process.env[k]?[[k,process.env[k]]]:[]));
+  'LOCALAPPDATA','APPDATA','SystemDrive','WINDIR','ProgramData','ALLUSERSPROFILE'].flatMap(k=>process.env[k]?[[k,process.env[k]]]:[]));
 export function localOrigin(value) {
   const url=new URL(value);
   if(url.protocol!=='http:'||url.hostname!=='127.0.0.1'||!url.port||url.username||url.password
@@ -146,7 +147,7 @@ export function preflight(runCommand=command) {
   let endpoint;
   try {
     endpoint=runCommand('docker',['context','inspect','--format','{{.Endpoints.docker.Host}}']).trim();
-    if(!/^(unix:\/\/|npipe:\/\/)/i.test(endpoint)) return {ready:false,reason:'nonlocal_docker'};
+    try { localDockerSocket(endpoint); } catch { return {ready:false,reason:'nonlocal_docker'}; }
     runCommand('docker',['info','--format','{{.ServerVersion}}'],{timeout:30000});
   } catch {return {ready:false,reason:'docker_unavailable'};}
     return {ready:true,endpoint};
@@ -158,7 +159,7 @@ function ownedNetwork(id,nonce) {
   if(!/^[a-f0-9]{64}$/.test(id)) throw new Error('invalid_network_id');
   const info=JSON.parse(command('docker',['network','inspect',id,'--format','{{json .}}']));
   if(info.Id!==id||info.Internal!==false||info.Labels?.['riva.ai.isolated']!==nonce
-    ||info.Options?.['com.docker.network.bridge.host_binding_ipv4']!=='127.0.0.1') {
+    ||info.Driver!=='bridge') {
     throw new Error('network_ownership_failed');
   }
   return info;
@@ -177,6 +178,34 @@ export function verifyLoopbackPortBindings(ports) {
     throw error;
   }
   return {binding_count:bindingCount,loopback_only:true};
+}
+// A disposable container with no listening service checks the daemon's actual
+// publication behavior before Supabase receives any data or credentials.
+function verifyPublicationCanary(network,nonce,image,env) {
+  const name='riva-ai-port-check-'+nonce;
+  let id=null;
+  try {
+    id=command('docker',['create','--name',name,'--network',network,'--label',
+      'riva.ai.isolated='+nonce,'--publish','65534/tcp',image,'sleep','60'],{env}).trim();
+    if(!/^[a-f0-9]{64}$/.test(id)) throw new Error('invalid_canary_id');
+    const configured=JSON.parse(command('docker',['inspect',id,'--format','{{json .HostConfig.PortBindings}}']));
+    if(verifyLoopbackPortBindings(configured).binding_count!==1) throw new Error('canary_binding_missing');
+    command('docker',['start',id]);
+    const actual=JSON.parse(command('docker',['inspect',id,'--format','{{json .NetworkSettings.Ports}}']));
+    if(verifyLoopbackPortBindings(actual).binding_count!==1
+      || actual['65534/tcp']?.[0]?.HostIp!=='127.0.0.1'
+      || !/^\d+$/.test(actual['65534/tcp']?.[0]?.HostPort??'')) throw new Error('canary_binding_missing');
+  } finally {
+    // Only remove the named, labelled disposable canary, even after a partial create.
+    let info;
+    try { info=JSON.parse(command('docker',['inspect',name,'--format','{{json .}}'])); }
+    catch { if(id) throw new Error('canary_cleanup_failed'); }
+    if(info) {
+      if(info.Name!=='/'+name||info.Config?.Labels?.['riva.ai.isolated']!==nonce
+        ||(id&&info.Id!==id)) throw new Error('canary_ownership_failed');
+      command('docker',['rm','--force',info.Id]);
+    }
+  }
 }
 function verifyContainers(id,nonce) {
   const info=ownedNetwork(id,nonce);
@@ -394,7 +423,7 @@ export async function validateIsolated({run=false,luna=false,browser=false,outpu
     if(command('git',['-C',root,'status','--porcelain']).trim()) throw new Error('working_tree_not_clean');
     const dir=await mkdtemp(join(tmpdir(),'riva-ai-isolated-'));
     const id='riva-ai-'+randomUUID().replace(/-/g,'').slice(0,16), nonce=randomUUID();
-    let attempted=false, stopped=false, network=null,guardImage=null;
+    let attempted=false, stopped=false, network=null,guardImage=null,proxy=null;
     const cliEnv=isolatedCliEnv(dir,readiness.endpoint);
     try {
       diagnosticPhase='ports';
@@ -457,9 +486,13 @@ NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});
       command('docker',['build','--tag',imageTag,buildDir],{timeout:600000});
       guardImage=imageTag;
       network=command('docker',['network','create','--driver','bridge','--label',
-        'riva.ai.isolated='+nonce,'--opt','com.docker.network.bridge.host_binding_ipv4=127.0.0.1',
+        'riva.ai.isolated='+nonce,
         'riva-ai-'+nonce]).trim();
       ownedNetwork(network,nonce);
+      diagnosticPhase='docker_local_publication';
+      proxy=await startDockerLoopbackProxy(readiness.endpoint,dir,safeEnv(),{id:network,name:'riva-ai-'+nonce,project:id});
+      cliEnv.DOCKER_HOST=proxy.endpoint;
+      verifyPublicationCanary(network,nonce,guardImage,cliEnv);
       attempted=true;
       diagnosticPhase='supabase_start';
       supabase(['--workdir',dir,'start','--network-id',network,'--yes'],cliEnv,20*60_000);
@@ -497,6 +530,7 @@ NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});
         try {command('docker',['image','rm',guardImage]);}
         catch {environment.cleanup='firewall_image_cleanup_failed';}
       }
+      if(proxy) await proxy.close();
       if(stopped) await rm(dir,{recursive:true,force:true});
     }
   }

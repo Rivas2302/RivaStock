@@ -1,3 +1,4 @@
+import './test-ai-docker-loopback.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -24,11 +25,12 @@ test('Supabase diagnostics retain only safe migration and error identifiers',()=
 
 test('preflight accepts only a local Docker endpoint and returns it',()=>{
   const docker=endpoint=>(_exe,args)=>args[0]==='context'?endpoint:'ok';
-  assert.deepEqual(preflight(docker('unix:///var/run/docker.sock')),
+  if(process.platform!=='win32') assert.deepEqual(preflight(docker('unix:///var/run/docker.sock')),
     {ready:true,endpoint:'unix:///var/run/docker.sock'});
   assert.deepEqual(preflight(docker('npipe:////./pipe/dockerDesktopLinuxEngine')),
     {ready:true,endpoint:'npipe:////./pipe/dockerDesktopLinuxEngine'});
-  assert.deepEqual(preflight(docker('tcp://remote.example:2375')),{ready:false,reason:'nonlocal_docker'});
+  for(const endpoint of ['tcp://remote.example:2375','npipe:////remote/pipe/docker','npipe://remote/pipe/docker'])
+    assert.deepEqual(preflight(docker(endpoint)),{ready:false,reason:'nonlocal_docker'});
 });
 
 test('published container ports must be explicitly bound to IPv4 or IPv6 loopback',()=>{

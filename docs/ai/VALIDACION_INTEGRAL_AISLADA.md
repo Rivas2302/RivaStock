@@ -178,3 +178,19 @@ La captura posterior mostró un error de resolución de `ProgramData` al arranca
 Si Docker Desktop quedó cerrado, abrilo desde el menú Inicio y esperá a que esté listo. Si vuelve a mostrar el error, comprobá en una ventana normal de PowerShell `[Environment]::GetFolderPath('CommonApplicationData')` y `Test-Path -LiteralPath $env:ProgramData`. No restablezcas Docker ni borres sus carpetas. Cuando Docker esté iniciado, ejecutá el lanzador actualizado con `-SkipLuna`.
 
 La CI `52774657981` falló al simular la eliminación de `ProgramData` en PowerShell 5.1. La recuperación ahora consulta la variable de máquina o la ubicación registrada de `Common AppData` en Windows si .NET devuelve una ruta vacía. La lectura no modifica el registro. La [CI 52775921151](https://github.com/Rivas2302/RivaStock/actions/runs/52775921151) aprobó 7/7 trabajos, incluida la regresión de PowerShell 5.1, sobre `eb86a16e33e0dcfc7983a5e7160ba16a3a7e8879`. Docker Desktop de la PC sigue pendiente de validación.
+
+## 2026-12-30 · Publicación local sin cambiar Docker Desktop
+
+El diagnóstico de Windows informó `docker_loopback_setup_failed` y confirmó la recuperación íntegra de `daemon.json`. Queda sustituido el procedimiento histórico de modificación temporal del daemon y reinicio de Docker. El lanzador ya no escribe esa configuración ni reinicia Docker.
+
+El ejecutor inicia un proxy privado sobre un socket Unix o una tubería con nombre local de Windows. El proxy limita las operaciones al entorno descartable y establece `HostIp=127.0.0.1` en cada publicación solicitada al motor. Rechaza publicaciones globales, redes ajenas y contenedores privilegiados. Antes de iniciar Supabase crea un contenedor descartable sin servicio de red, comprueba la configuración y los puertos efectivos, y lo elimina. Cada inicio posterior se inspecciona también antes de devolver el control al cliente. Si el motor informa un enlace no local o una red inesperada, se detiene el contenedor y se aborta. Se mantienen la auditoría de migraciones, el aislamiento de credenciales, las reglas de salida IPv4/IPv6 y las comprobaciones posteriores de red y puertos.
+
+El lanzador reutiliza únicamente copias de validación limpias bajo `%LOCALAPPDATA%\\RivaStock-AI-Validation`, de la rama de trabajo y el remoto esperado. Solo avanza por fast-forward. Reutiliza dependencias si los manifiestos y lockfiles no cambiaron y `npm ls` confirma la instalación. Chromium se instala únicamente si falta. Si la copia no es apta se crea otra sin tocar la carpeta de trabajo del usuario.
+
+Descargar el lanzador actualizado de la rama y ejecutar desde su ubicación
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\\close-ai-isolated.ps1 -SkipLuna
+```
+
+Se omiten las evaluaciones aprobadas de Luna y memoria. El resultado se guarda fuera del repositorio en la carpeta privada habitual. La prueba completa con Docker Desktop real requiere Windows. La prueba del transporte local se ejecuta en CI y no sustituye esa evidencia. No se certifica la aceptación integral hasta revisar los resultados reales.
