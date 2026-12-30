@@ -14,7 +14,7 @@ async function freePort() {
 // Uses the real login page and teaching component against the disposable
 // Supabase instance. No external requests, screenshots or session files.
 export async function runIsolatedBrowser({root,origin,anon,email,password,client,second,env}) {
-  let server,browser,stage='startup';
+  let server,browser,stage='startup',diagnostic;
   try {
     const {chromium}=await import('@playwright/test');
     const port=await freePort(), web='http://127.0.0.1:'+port;
@@ -99,9 +99,17 @@ export async function runIsolatedBrowser({root,origin,anon,email,password,client
       stage=stageName;
       await upload.setInputFiles({name,mimeType:mime,buffer:bytes});
       const extracted=page.getByLabel('Texto extraído para revisar');
-      await extracted.waitFor({state:'visible',timeout:120000});
-      assert.match(await extracted.inputValue(),/garantia/i);
-      assert.match(await extracted.inputValue(),/30/);
+      try {await extracted.waitFor({state:'visible',timeout:120000});}
+      catch(error) {
+        const alert=await page.getByRole('alert').allTextContents().catch(()=>[]);
+        diagnostic={kind:alert.length?'attachment_reader_error':'reader_timeout',
+          error_type:error.name==='TimeoutError'?'timeout':'other'};
+        throw error;
+      }
+      stage=stageName+'_text';
+      const text=(await extracted.inputValue()).normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+      assert.match(text,/garantia/i);
+      assert.match(text,/30/);
       await page.getByRole('button',{name:'Descartar',exact:true}).click();
     }
     stage='invalid_attachment';
@@ -167,7 +175,7 @@ export async function runIsolatedBrowser({root,origin,anon,email,password,client
     assert.notEqual(await field.inputValue(),marker);
     await context.close();
     return {status:'passed_isolated_flow',scope:'login_draft_attachments_and_account_switch_browser'};
-  } catch {return {status:'failed',stage,scope:'login_and_persistent_teaching_draft_browser'};}
+  } catch(error) {return {status:'failed',stage,diagnostic:diagnostic??{kind:error.code==='ERR_ASSERTION'?'assertion_failed':error.name==='TimeoutError'?'timeout':'browser_error'},scope:'isolated_browser'};}
   finally {
     if(browser) await browser.close().catch(()=>{});
     if(server&&!server.killed) server.kill();

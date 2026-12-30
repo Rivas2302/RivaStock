@@ -410,7 +410,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.products, public.customers,
   public.knowledge_index_jobs, public.knowledge_chunks,
   public.omni_profiles, public.omni_connections, public.omni_conversations, public.omni_settings,
   public.omni_messages, public.omni_suggestions, public.ai_internal_automations,
-  public.ai_internal_automation_runs, public.omni_outbox TO service_role;
+  public.ai_internal_automation_runs, public.omni_outbox, public.collaborators TO service_role;
 GRANT SELECT ON public.quotes, public.orders TO service_role;
 GRANT SELECT, UPDATE (expires_at) ON public.ai_action_requests, public.ai_teaching_expirations TO service_role;
 NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});

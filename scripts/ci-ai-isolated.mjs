@@ -28,7 +28,7 @@ try {
     ||s.integral_status!=='pending')) {
     const failed=report.scenarios.filter(s=>s.isolated.status==='failed').map(s=>({number:s.number,reason:s.isolated.reason,
       line:s.isolated.line??null,sqlstate:s.isolated.sqlstate??null,kind:s.isolated.kind??null,object:s.isolated.object??null}));
-    process.stderr.write(JSON.stringify({failed,passed,browser:{status:report.browser.status,reason:report.browser.reason??null,stage:report.browser.stage??null}})+'\n');
+    process.stderr.write(JSON.stringify({failed,passed,browser:{status:report.browser.status,reason:report.browser.reason??null,stage:report.browser.stage??null,diagnostic:report.browser.diagnostic??null}})+'\n');
     throw new Error('isolated_checks_failed');
   }
   process.stdout.write(JSON.stringify({scope:'partial_sql_and_browser',passed:passed.length,browser:report.browser.status,integral_acceptance:false})+'\n');

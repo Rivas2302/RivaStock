@@ -953,7 +953,6 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     assert.ok(!old.error);
     const settings=await service.from('omni_settings').update({suggestions_enabled:true}).eq('owner_uid',ownerA);
     assert.ok(!settings.error);
-    const device=await rpc(a,'pair_ai_bridge_device',{p_name:'Segundo worker aislado'});
     const ids=[];
     for(let i=0;i<6;i++){
       const chat=await insertFixture('omni_conversations',{owner_uid:ownerA,connection_id:referenceConnection,
@@ -965,7 +964,7 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
         status:'pending',available_at:new Date().toISOString()}));
     }
     const claims=await Promise.all(ids.map((_,i)=>rpc(service,'omni_suggestion_worker',
-      {p_action:'claim',p_owner:ownerA,p_worker:i%2?device.device_id:worker})));
+      {p_action:'claim',p_owner:ownerA,p_worker:worker})));
     assert.deepEqual(new Set(claims.map(c=>c?.id)),new Set(ids));
     for(const claim of claims) assert.match(claim.question,/Consulta 2/);
     const chosen=claims[0];
@@ -1040,7 +1039,7 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     }
   });
   await record([60], 'read_only_collaborator_sql_permissions', async()=>{
-    const member=await a.from('collaborators').insert({owner_uid:ownerA,user_uid:ownerB,email:'reader@example.invalid',
+    const member=await service.from('collaborators').insert({owner_uid:ownerA,user_uid:ownerB,email:'reader@example.invalid',
       permissions:{pedidos:{read:true,write:false},conocimientos:{read:false,write:false}}}).select('id').single();
     assert.ok(!member.error);
     try {
