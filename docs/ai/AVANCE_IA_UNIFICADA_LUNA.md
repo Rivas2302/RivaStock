@@ -373,3 +373,5 @@ La CI `52774657981` reveló que PowerShell 5.1 también puede devolver vacía la
 ## 2026-12-30 · Corrección de publicación local
 
 Se reemplazó la modificación global de Docker por un proxy local que fija `HostIp=127.0.0.1` antes de crear contenedores. Se agregó una comprobación efectiva con un contenedor descartable y verificación de cada inicio. Se conservan los controles de red, migraciones, credenciales y salida. El lanzador reutiliza copias independientes limpias y dependencias vigentes. No reinicia Docker ni repite las evaluaciones aprobadas de Luna y memoria. La validación completa en Docker Desktop Windows sigue pendiente.
+
+La [CI 52796181582](https://github.com/Rivas2302/RivaStock/actions/runs/52796181582) aprobó 7/7 trabajos del código `1554570b4c0779ad0ca31f951bbd7bf9dc851d03`. Supabase Linux completó 100 recorridos parciales, navegador y programador. La aceptación integral sigue pendiente de la ejecución del lanzador actualizado con Docker Desktop en Windows. No se modificó la configuración global de Docker ni se repitieron las evaluaciones dirigidas aprobadas de Luna y memoria.

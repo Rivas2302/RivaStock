@@ -194,3 +194,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\\close-ai-isolated.ps1
 ```
 
 Se omiten las evaluaciones aprobadas de Luna y memoria. El resultado se guarda fuera del repositorio en la carpeta privada habitual. La prueba completa con Docker Desktop real requiere Windows. La prueba del transporte local se ejecuta en CI y no sustituye esa evidencia. No se certifica la aceptación integral hasta revisar los resultados reales.
+
+### Evidencia de la publicación explícita
+
+La [CI 52796181582](https://github.com/Rivas2302/RivaStock/actions/runs/52796181582) aprobó los siete trabajos sobre `1554570b4c0779ad0ca31f951bbd7bf9dc851d03`. El trabajo de Supabase aislado en Linux ejecutó 100 recorridos parciales, el navegador y el programador reales. El resultado mantiene `integral_acceptance=false`. Windows aprobó las pruebas de transporte por tubería local y PowerShell 5.1. Esto no acredita Docker Desktop en la PC de Kevin.
+
+Durante la validación se corrigieron también la entrega inmediata de cabeceras de espera de Docker y la resolución de identificadores abreviados de contenedores propios al detenerlos. El cierre descarta recursos únicamente después de verificar la red y las etiquetas del proyecto. Si falla la detención normal, el informe registra la recuperación y no concede aprobación integral. Los diagnósticos del proxy contienen solo nombres fijos de recursos, métodos y códigos de estado.
+
+Las 23 respuestas reales de Luna y las 41 pruebas de memoria offline informadas previamente se conservan como evidencia aportada desde Windows. No se ejecutaron esas baterías dirigidas durante esta corrección. Queda pendiente ejecutar el lanzador actualizado con Docker Desktop real y `-SkipLuna` en Windows.
