@@ -108,7 +108,7 @@ extra_search_path = ["public", "extensions"]
 [db]
 port = ${p[1]}
 shadow_port = ${p[2]}
-major_version = 15
+major_version = 17
 [db.pooler]
 enabled = false
 port = ${p[3]}
@@ -234,17 +234,19 @@ async function applyIsolatedMigrations(network,nonce,project,directory) {
     const error=new Error('isolated_migration_failed');
     const markers=[...(result.stdout??'').matchAll(/RIVA_AI_MIGRATION_(\d+_[a-zA-Z0-9_]+\.sql)/g)];
     const state=(result.stderr??'').match(/ERROR:\s+([A-Z0-9]{5}):/)?.[1];
-    const errorLine=(result.stderr??'').match(/<stdin>:(\d+):\s*ERROR:\s+[A-Z0-9]{5}:([^\r\n]*)/);
+    const errorLine=(result.stderr??'').match(/(?:<stdin>|stdin|psql):?(\d+):\s*ERROR:\s+[A-Z0-9]{5}:([^\r\n]*)/);
     const localLine=errorLine?Number(errorLine[1]):null;
     const position=localLine?positions.findLast(p=>p.start<=localLine):null;
-    const detail=errorLine?.[2]??'';
+    const detail=errorLine?.[2]??(result.stderr??'').match(/ERROR:\s+[A-Z0-9]{5}:([^\r\n]*)/)?.[1]??'';
+    const vocabulary=new Set('syntax error at near unterminated dollar quoted string end of input cannot insert multiple commands into a prepared statement column type expected does not match function aggregate relation argument missing invalid unexpected token or the to order by from language return for has is must'.split(' '));
+    const words=(detail.toLowerCase().match(/[a-z]+/g)??[]).slice(0,22).map(w=>vocabulary.has(w)?w:'?').join(' ');
     const kind=[[/unterminated dollar.quoted/i,'unterminated_dollar'],[/unterminated quoted/i,'unterminated_quote'],
       [/syntax error at end of input/i,'unexpected_end'],[/syntax error at or near/i,'syntax_near'],
       [/cannot insert multiple commands/i,'multiple_commands'],[/syntax error/i,'syntax']].find(([re])=>re.test(detail))?.[1];
     const token=detail.match(/at or near ["']([^"'\r\n]{1,80})["']/i)?.[1];
     error.diagnostic={operation:'psql_migrations',...(markers.length?{last_migration:markers.at(-1)[1]}:{}),
       ...(state?{sqlstate:state}:{}),...(position?{line:localLine-position.start+1}:{}),
-      ...(kind?{kind}:{}),...(token?{token_sha256:createHash('sha256').update(token).digest('hex').slice(0,16)}:{})};
+      ...(kind?{kind}:{}),...(words?{words}:{}),...(token?{token_sha256:createHash('sha256').update(token).digest('hex').slice(0,16)}:{})};
     throw error;
   }
 }
