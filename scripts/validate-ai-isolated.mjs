@@ -12,6 +12,7 @@ import { parseMatrix } from './collect-ai-acceptance-evidence.mjs';
 import { runIsolatedScenarios } from './ai-isolated-scenarios.mjs';
 import { auditIsolatedMigrations, copyIsolatedMigrations } from './ai-isolated-safety.mjs';
 import { localDockerSocket, startDockerLoopbackProxy } from './ai-docker-loopback-proxy.mjs';
+import { runBoundedProcess } from './ai-isolated-process.mjs';
 
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const cliEntry=join(root,'node_modules','supabase','dist','supabase.js');
@@ -101,6 +102,20 @@ function supabaseBinary() {
 }
 function supabase(args,env,timeout=120000) {
   return command(supabaseBinary(),args,{env,timeout,label:'supabase'});
+}
+async function supabaseLifecycle(args,env,timeout) {
+  const result=await runBoundedProcess(supabaseBinary(),args,{env,timeout});
+  if(result.error||result.status!==0) {
+    const error=new Error('command_failed:supabase');
+    const output=result.stdout+'\n'+result.stderr;
+    error.diagnostic=supabaseDiagnostic(output,args,result.error?.code==='ETIMEDOUT');
+    if(Number.isInteger(result.status)) error.diagnostic.exit_code=result.status;
+    if(/^SIG[A-Z]+$/.test(result.signal??'')) error.diagnostic.signal=result.signal;
+    if(['ENOBUFS','ENOENT','EACCES','ETIMEDOUT'].includes(result.error?.code)) error.diagnostic.spawn_error=result.error.code;
+    error.diagnostic.output_bytes=Buffer.byteLength(output);
+    throw error;
+  }
+  return result.stdout;
 }
 async function freePort() {
   return new Promise((resolvePort,reject)=>{
@@ -510,7 +525,7 @@ NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});
       verifyPublicationCanary(network,nonce,guardImage,cliEnv);
       attempted=true;
       diagnosticPhase='supabase_start';
-      supabase(['--workdir',dir,'start','--network-id',network,'--yes'],cliEnv,
+      await supabaseLifecycle(['--workdir',dir,'start','--network-id',network,'--yes'],cliEnv,
         process.env.GITHUB_ACTIONS==='true'?8*60_000:20*60_000);
       diagnosticPhase='container_bindings';
       restrictContainers(network,nonce,guardImage);
@@ -538,7 +553,7 @@ NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});
       try {await rm(join(dir,'luna-home'),{recursive:true,force:true});}
       catch {environment.cleanup='auth_cleanup_failed';environment.local_directory=dir;}
       if(attempted) {
-        try{supabase(['--workdir',dir,'stop','--project-id',id,'--no-backup','--yes'],cliEnv,180000);stopped=true;}catch{
+        try{await supabaseLifecycle(['--workdir',dir,'stop','--project-id',id,'--no-backup','--yes'],cliEnv,180000);stopped=true;}catch{
           environment.cleanup='stop_failed'; environment.local_directory=dir;
         }
       } else stopped=true;

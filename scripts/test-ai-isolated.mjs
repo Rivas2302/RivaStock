@@ -1,3 +1,4 @@
+import './test-ai-isolated-process.mjs';
 import './test-ai-docker-loopback.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
