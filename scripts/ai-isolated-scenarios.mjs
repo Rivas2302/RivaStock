@@ -31,7 +31,8 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
         : error.code==='ERR_ASSERTION'?'assertion_failed':'fixture_or_rpc_failed';
       const line=error.stack?.match(/ai-isolated-scenarios\.mjs:(\d+):\d+/)?.[1];
       for(const id of ids) checks.set(id,{number:id,scope,status:'failed',reason,
-        ...(line?{line:Number(line)}:{}),...(error.dbCode?{sqlstate:error.dbCode}:{})});
+        ...(line?{line:Number(line)}:{}),...(error.dbCode?{sqlstate:error.dbCode}:{}),
+        ...(error.kind?{kind:error.kind}:{})});
     }
   };
   const training=(client,action,text=null,id=null)=>rpc(client,'omni_training_manage',
@@ -72,7 +73,14 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     for(const [client,owner] of [[a,ownerA],[b,ownerB]]) {
       // Product writes require an authenticated actor for the audit trigger.
       const result=await client.from('products').insert({user_id:owner,name:'S20 aislado',sale_price:21900,stock:2});
-      assert.ok(!result.error);
+      if(result.error) {
+        const error=new Error('fixture_failed');
+        if(/^[A-Z0-9]{5,8}$/.test(result.error.code??'')) error.dbCode=result.error.code;
+        error.kind=[[/row.level security/i,'rls'],[/permission denied/i,'permission'],
+          [/authentication required/i,'actor_missing'],[/inventory|titular/i,'inventory_owner'],
+          [/audit/i,'audit'],[/constraint/i,'constraint']].find(([re])=>re.test(result.error.message))?.[1]??'product_insert';
+        throw error;
+      }
     }
     const own=await a.from('products').select('user_id').eq('name','S20 aislado');
     const foreign=await a.from('products').select('id').eq('user_id',ownerB);

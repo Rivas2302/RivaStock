@@ -27,7 +27,7 @@ try {
   if(result.status!==2||JSON.stringify(passed)!==JSON.stringify(expected)||report.scenarios.some(s=>s.isolated.status==='failed'
     ||s.integral_status!=='pending')) {
     const failed=report.scenarios.filter(s=>s.isolated.status==='failed').map(s=>({number:s.number,reason:s.isolated.reason,
-      line:s.isolated.line??null,sqlstate:s.isolated.sqlstate??null}));
+      line:s.isolated.line??null,sqlstate:s.isolated.sqlstate??null,kind:s.isolated.kind??null}));
     process.stderr.write(JSON.stringify({failed,passed})+'\n');
     throw new Error('isolated_checks_failed');
   }
