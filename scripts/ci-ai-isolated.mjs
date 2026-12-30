@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { dirname, resolve, join } from 'node:path';
 
 // CI checks only the prepared SQL flows. Integral acceptance remains pending.
-const expected=[1,2,3,4,5,7,8,10,11,21,22,23,24,25,26,27,48,51,53,54,55,56,57,61,62,63,64,65,67,68,
+const expected=[1,2,3,4,5,7,8,10,11,21,22,23,24,25,26,27,28,29,30,31,32,33,35,37,38,42,48,51,53,54,55,56,57,61,62,63,64,65,67,68,
   69,70,71,72,73,75,76,78,79,80,82,83,84,95,96,97,98,99,100].sort((a,b)=>a-b);
 const result=spawnSync(process.execPath,['--import','tsx','scripts/validate-ai-isolated.mjs','--run','--browser'],{
   encoding:'utf8',windowsHide:true,timeout:45*60_000,maxBuffer:4*1024*1024

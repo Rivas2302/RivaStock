@@ -315,6 +315,51 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     assert.ok(!paused.error);
     assert.equal(await queue('claim'),null);
   });
+  await record([28,29,30,31,32,33,35,37,38,42], 'catalog_search_sql_with_synthetic_products', async()=>{
+    const group=randomUUID();
+    const variant=color=>({__rivastockVariantGroupId:group,__rivastockVariantName:'Auricular S20',
+      __rivastockVariantAttribute:'Color',__rivastockVariantValue:color});
+    const rows=[
+      {name:'Auricular S20 Rosa',sale_price:21900,stock:3,custom_fields:variant('Rosa')},
+      {name:'Auricular S20 Azul',sale_price:24000,stock:0,custom_fields:variant('Azul')},
+      {name:'Parlante P9',sale_price:18000,stock:2},
+      {name:'Parlante P10',sale_price:12000,stock:2},
+      {name:'Joystick PS3',sale_price:15000,stock:2},
+      {name:'Perfume 9PM',sale_price:30000,stock:1},
+      {name:'Producto X90',sale_price:1000,stock:0},
+      {name:'Producto RX99',sale_price:1000,stock:3,catalog_only:true}
+    ].map(row=>({...row,user_id:ownerA}));
+    const inserted=[];
+    // Different optional columns are sent individually to preserve their defaults.
+    for(const row of rows) {
+      const {data,error}=await a.from('products').insert(row).select('id,name').single();
+      if(error) throw new Error('catalog_fixture_failed');
+      inserted.push(data);
+    }
+    const settings=await service.from('omni_settings').upsert({owner_uid:ownerA,suggestions_enabled:true,
+      auto_reply_enabled:false,agent_full_stock:true,agent_share_images:true});
+    assert.ok(!settings.error);
+    const search=(question,owner=ownerA)=>rpc(service,'ai_omni_stock_page',
+      {p_owner:owner,p_question:question,p_conversation:null});
+    const ids=result=>result?.products?.map(x=>x.id)??[];
+    const byName=name=>inserted.find(x=>x.name===name).id;
+    for(const [question,name] of [
+      ['¿Cuánto sale el P9?','Parlante P9'],['¿Cuánto sale el Auricular S20 Rosa?','Auricular S20 Rosa'],
+      ['¿Cuánto sale el Joystick PS3?','Joystick PS3'],['¿Cuánto sale el Perfume 9PM?','Perfume 9PM'],
+      ['¿Cuánto sale el parlanne P9?','Parlante P9']
+    ]) assert.ok(ids(await search(question)).includes(byName(name)));
+    assert.ok(!ids(await search('¿Tenés el Auricular S20 Azul?')).includes(byName('Auricular S20 Azul')));
+    const cheap=await search('¿Qué parlantes más baratos tenés?');
+    assert.ok(ids(cheap).includes(byName('Parlante P9'))&&ids(cheap).includes(byName('Parlante P10')));
+    const prices=cheap.products.map(x=>Number(x.price));
+    assert.deepEqual(prices,[...prices].sort((x,y)=>x-y));
+    assert.ok(!ids(await search('¿Tenés el X90 disponible?')).includes(byName('Producto X90')));
+    assert.ok(!ids(await search('¿Tenés el RX99 disponible?')).includes(byName('Producto RX99')));
+    const photo=await search('¿Tenés foto del Auricular S20 Rosa?');
+    assert.ok(ids(photo).includes(byName('Auricular S20 Rosa')));
+    assert.match(photo.answer,/no tengo fotos/i);
+    assert.ok(!ids(await search('¿Cuánto sale el P9?',ownerB)).includes(byName('Parlante P9')));
+  });
   await record([8], 'teaching_expiration_sql_with_synthetic_proposal', async()=>{
     const queued=await training(a,'submit','La garantía se acredita con el comprobante.');
     const id=queued.find(x=>x.status==='queued')?.id;
