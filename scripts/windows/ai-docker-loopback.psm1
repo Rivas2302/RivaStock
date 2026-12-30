@@ -185,6 +185,53 @@ function Invoke-RivaDockerDesktopRestart {
   throw 'docker_desktop_restart_timeout'
 }
 
+# Docker Desktop rewrites daemon.json when it restarts. Compare JSON values
+# by exact key, type and array order, ignoring only formatting/object order.
+function ConvertTo-RivaCanonicalJson {
+  param([AllowNull()]$Value)
+  if ($null -eq $Value) { return 'null' }
+  if ($Value -is [array]) {
+    $parts = @()
+    foreach ($item in $Value) { $parts += (ConvertTo-RivaCanonicalJson -Value $item) }
+    return '[' + ($parts -join ',') + ']'
+  }
+  if ($Value -is [pscustomobject]) {
+    [string[]]$names = @($Value.PSObject.Properties.Name)
+    [Array]::Sort($names, [StringComparer]::Ordinal)
+    $parts = @()
+    foreach ($name in $names) {
+      $key = ConvertTo-Json -InputObject $name -Compress
+      $child = ConvertTo-RivaCanonicalJson -Value $Value.PSObject.Properties[$name].Value
+      $parts += ($key + ':' + $child)
+    }
+    return '{' + ($parts -join ',') + '}'
+  }
+  return ConvertTo-Json -InputObject $Value -Compress
+}
+
+function Test-RivaNormalizedTemporaryConfig {
+  param([Parameter(Mandatory)]$Journal, [Parameter(Mandatory)][string]$CurrentPath)
+  try {
+    $originalText = ''
+    if ($Journal.had_file) {
+      [byte[]]$bytes = [Convert]::FromBase64String($Journal.original_base64)
+      $sha = [Security.Cryptography.SHA256]::Create()
+      try { $hash = ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '') }
+      finally { $sha.Dispose() }
+      if ($hash -ne $Journal.original_sha256) { return $false }
+      $stream = [IO.MemoryStream]::new($bytes)
+      $reader = [IO.StreamReader]::new($stream, $true)
+      try { $originalText = $reader.ReadToEnd() } finally { $reader.Dispose() }
+    }
+    $expectedText = ConvertTo-RivaLoopbackDaemonConfig -Content $originalText
+    if ((Get-RivaTextSha256 -Content $expectedText) -ne $Journal.temporary_sha256) { return $false }
+    $expected = ConvertFrom-Json -InputObject $expectedText -ErrorAction Stop
+    $current = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($CurrentPath)) -ErrorAction Stop
+    if ($current -isnot [pscustomobject]) { return $false }
+    return (ConvertTo-RivaCanonicalJson -Value $expected) -ceq (ConvertTo-RivaCanonicalJson -Value $current)
+  } catch { return $false }
+}
+
 function Restore-RivaDockerConfigFromJournal {
   param([Parameter(Mandatory)][string]$JournalPath)
   if (-not (Test-Path -LiteralPath $JournalPath -PathType Leaf)) { return $false }
@@ -199,7 +246,8 @@ function Restore-RivaDockerConfigFromJournal {
   if (Test-Path -LiteralPath $expectedPath -PathType Leaf) {
     $currentHash = (Get-FileHash -LiteralPath $expectedPath -Algorithm SHA256).Hash
     if ($currentHash -ne $journal.temporary_sha256 -and
-      (-not $journal.had_file -or $currentHash -ne $journal.original_sha256)) {
+      (-not $journal.had_file -or $currentHash -ne $journal.original_sha256) -and
+      -not (Test-RivaNormalizedTemporaryConfig -Journal $journal -CurrentPath $expectedPath)) {
       throw 'docker_recovery_config_changed'
     }
   } elseif ($journal.had_file) { throw 'docker_recovery_config_missing' }
