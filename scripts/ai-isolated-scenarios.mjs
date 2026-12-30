@@ -11,6 +11,11 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     if(error) {
       const failure=new Error('rpc_failed:' + name);
       if(/^[A-Z0-9]{5,8}$/.test(error.code??'')) failure.dbCode=error.code;
+      if(error.code==='42702') {
+        const column=error.message?.match(/^column reference "([a-z_]{1,50})" is ambiguous$/i)?.[1];
+        if(['id','status','owner_uid','skills','result','sim','candidate_id','version_id','created_at','worker_id',
+          'source_versions','model','questions','current_rules','candidate_rules','regression_replay'].includes(column)) failure.object=column;
+      }
       throw failure;
     }
     return data;
@@ -627,6 +632,10 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     assert.ok(document);
     const {id,version}=document;
     await rpc(a,'ai_document_source_manage',{p_action:'grant',p_document:id,p_version:version,p_destination:'atencion'});
+    // Revocation cascades the binding. Recreate the isolated reviewed-binding fixture.
+    const binding=await service.from('ai_skill_bindings').insert({owner_uid:ownerA,document_id:id,version_id:version,
+      destination:'atencion',description:'Guía de garantías',conditions:['garantía']});
+    assert.ok(!binding.error);
     const job=await service.from('knowledge_index_jobs').insert({user_id:ownerA,document_id:id,version_id:version,
       reason:'reindex',status:'completed'}).select('id').single();
     if(job.error) {
