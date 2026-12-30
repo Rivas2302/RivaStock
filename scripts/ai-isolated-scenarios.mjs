@@ -192,7 +192,9 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
       if(error) throw new Error('fixture_failed');
       return data.id;
     };
-    const device=await insert('ai_bridge_devices',{user_id:ownerB,name:'Worker aislado'});
+    const paired=await rpc(b,'pair_ai_bridge_device',{p_name:'Worker aislado'});
+    assert.ok(paired.device_id);
+    const device=paired.device_id;
     const profile='riva-memory-'+randomUUID();
     const p=await service.from('omni_profiles').insert({owner_uid:ownerB,profile_id:profile});
     assert.ok(!p.error);

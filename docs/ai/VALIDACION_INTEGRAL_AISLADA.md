@@ -6,6 +6,8 @@ La copia temporal de la migración de ciclo de vida omite la creación de secret
 
 Después de restringir la red, el ejecutor aplica las copias SQL en orden mediante `psql` dentro del contenedor PostgreSQL verificado. Esto comprueba el SQL y los flujos locales. El mecanismo de migración remota de Supabase requiere una validación separada.
 
+Los datos de prueba se crean con permisos explícitos de fixture en la instancia descartable. Las comprobaciones de acceso de usuarios usan sus sesiones autenticadas y conservan las políticas de las migraciones. El permiso del servicio para escribir fixtures no acredita los permisos de producción.
+
 ## Preparación en Windows
 
 Usar una copia limpia de `feat/ia-unificada-luna` con Node 24, npm, Docker Desktop en modo Linux y Git. Docker debe usar un contexto local. El script verifica la rama remota e instala las dependencias y Chromium. La CLI de Supabase queda fijada en npm y puede descargar imágenes durante la preparación. Para Luna se requiere una sesión autorizada del Codex Bridge con `auth.json` local. Si se usa otra ubicación, establecer `AI_BRIDGE_CODEX_HOME`.

@@ -334,14 +334,18 @@ async function runLocal(workdir,port,nonce,{luna,browser,cliEnv,lunaHome}) {
     return {owner,client,email,password};
   }
   const first=await makeOwner('a'), second=await makeOwner('b');
-  const device=await service.from('ai_bridge_devices').insert({user_id:first.owner,name:'Riva AI isolated test'}).select('id').single();
-  if(device.error) throw new Error('local_worker_setup_failed');
-  const checks=await runIsolatedScenarios({a:first.client,b:second.client,service,ownerA:first.owner,ownerB:second.owner,worker:device.data.id});
+  const device=await first.client.rpc('pair_ai_bridge_device',{p_name:'Riva AI isolated test'});
+  if(device.error||!device.data?.device_id) {
+    const error=new Error('local_worker_setup_failed');
+    if(/^[A-Z0-9]{5,8}$/.test(device.error?.code??'')) error.diagnostic={sqlstate:device.error.code};
+    throw error;
+  }
+  const checks=await runIsolatedScenarios({a:first.client,b:second.client,service,ownerA:first.owner,ownerB:second.owner,worker:device.data.device_id});
   let workerLuna={status:'not_requested'};
   if(luna) {
     const {runIsolatedLuna}=await import('./ai-isolated-luna.mjs');
     workerLuna=lunaHome
-      ? await runIsolatedLuna({service,client:first.client,owner:first.owner,worker:device.data.id,home:lunaHome})
+      ? await runIsolatedLuna({service,client:first.client,owner:first.owner,worker:device.data.device_id,home:lunaHome})
       : {status:'blocked',reason:'local_auth_file_missing'};
   }
   let browserFlow={status:'not_requested'};
@@ -394,6 +398,12 @@ LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 $$;
 REVOKE ALL ON FUNCTION public.riva_ai_isolated_set_plan(uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.riva_ai_isolated_set_plan(uuid) TO service_role;
+-- Fixture access only. Client roles and the production migrations are unchanged.
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.products, public.customers,
+  public.knowledge_documents, public.knowledge_document_versions, public.ai_skill_bindings,
+  public.omni_profiles, public.omni_connections, public.omni_conversations, public.omni_settings,
+  public.omni_messages, public.omni_suggestions, public.ai_internal_automations,
+  public.ai_internal_automation_runs TO service_role;
 NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});
       const buildDir=join(dir,'firewall');
       await mkdir(buildDir);
