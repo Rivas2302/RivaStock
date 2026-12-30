@@ -21,7 +21,7 @@ export async function runIsolatedLuna({service,client,owner,worker,home}) {
     await checked(service.from('omni_settings').upsert({owner_uid:owner,suggestions_enabled:true,
       auto_reply_enabled:false,agent_full_stock:true,agent_multimedia_enabled:false,agent_text_model:'codex-luna'}));
     await checked(client.rpc('ai_unified_attention_manage',{p_enabled:true}));
-    await checked(service.from('products').insert({user_id:owner,name:'Auricular S20 Rosa',sale_price:21900,stock:3}));
+    await checked(client.from('products').insert({user_id:owner,name:'Auricular S20 Rosa',sale_price:21900,stock:3}));
     const profile='riva-ai-'+randomUUID();
     await checked(service.from('omni_profiles').insert({owner_uid:owner,profile_id:profile}));
     const connection=await checked(service.from('omni_connections').insert({owner_uid:owner,profile_id:profile,

@@ -69,8 +69,9 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     await rejects(a,'ai_training_draft_manage',args);
   });
   await record([53], 'tenant_catalog_rls', async()=>{
-    for(const owner of [ownerA,ownerB]) {
-      const result=await service.from('products').insert({user_id:owner,name:'S20 aislado',sale_price:21900,stock:2});
+    for(const [client,owner] of [[a,ownerA],[b,ownerB]]) {
+      // Product writes require an authenticated actor for the audit trigger.
+      const result=await client.from('products').insert({user_id:owner,name:'S20 aislado',sale_price:21900,stock:2});
       assert.ok(!result.error);
     }
     const own=await a.from('products').select('user_id').eq('name','S20 aislado');
