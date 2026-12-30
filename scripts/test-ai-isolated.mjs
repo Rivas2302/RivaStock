@@ -106,3 +106,10 @@ test('product Data API grants retain row-level security and exclude anonymous ac
   assert.match(sql,/GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\.products TO authenticated/i);
   assert.doesNotMatch(sql,/TO\s+(?:anon|PUBLIC)/i);
 });
+
+test('product policy grants only the collaborator columns it reads', async () => {
+  const sql=await readFile(new URL('../supabase/migrations/20261229000300_product_policy_collaborator_columns.sql',import.meta.url),'utf8');
+  assert.match(sql,/GRANT SELECT \(user_uid, owner_uid, revoked_at\) ON public\.collaborators TO authenticated/);
+  assert.doesNotMatch(sql,/\bTO\s+(?:anon|PUBLIC)\s*;/i);
+  assert.doesNotMatch(sql,/DISABLE ROW LEVEL SECURITY/i);
+});

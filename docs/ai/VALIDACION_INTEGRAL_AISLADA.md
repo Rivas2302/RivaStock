@@ -8,7 +8,7 @@ Después de restringir la red, el ejecutor aplica las copias SQL en orden median
 
 Los datos de prueba se crean con permisos explícitos de fixture en la instancia descartable. Las comprobaciones de acceso de usuarios usan sus sesiones autenticadas y conservan las políticas de las migraciones. El permiso del servicio para escribir fixtures no acredita los permisos de producción.
 
-La migración aditiva `20261229000200_products_authenticated_access.sql` concede al rol autenticado las operaciones sobre productos que requieren los recorridos de stock. Las políticas de filas y los disparadores siguen activos. La migración quedó en la rama de trabajo y requiere revisión antes de cualquier despliegue.
+La migración aditiva `20261229000200_products_authenticated_access.sql` concede al rol autenticado las operaciones sobre productos que requieren los recorridos de stock. Las políticas de filas y los disparadores siguen activos. La migración quedó en la rama de trabajo y requiere revisión antes de cualquier despliegue. La migración aditiva posterior concede lectura de las tres columnas de colaboradores que consulta la política de productos. La RLS de colaboradores continúa activa.
 
 ## Preparación en Windows
 

@@ -14,7 +14,7 @@ async function freePort() {
 // Uses the real login page and teaching component against the disposable
 // Supabase instance. No external requests, screenshots or session files.
 export async function runIsolatedBrowser({root,origin,anon,email,password,client,env}) {
-  let server,browser;
+  let server,browser,stage='startup';
   try {
     const {chromium}=await import('@playwright/test');
     const port=await freePort(), web='http://127.0.0.1:'+port;
@@ -47,12 +47,14 @@ export async function runIsolatedBrowser({root,origin,anon,email,password,client
       if(allowed.has(url.origin)) socket.connectToServer();
       else socket.close();
     });
+    stage='login';
     const page=await context.newPage();
     await page.goto(web+'/login');
     await page.getByLabel('Email',{exact:true}).fill(email);
     await page.getByLabel('Contraseña',{exact:true}).fill(password);
     await page.getByRole('button',{name:'Ingresar',exact:true}).click();
     await page.waitForFunction(()=>!!localStorage.getItem('rivastock-auth'),null,{timeout:30000});
+    stage='draft';
     await page.goto(web+'/e2e/fixtures/ai-teaching.html');
     const field=page.getByLabel('Mensaje de entrenamiento');
     await field.waitFor({state:'visible',timeout:30000});
@@ -68,6 +70,7 @@ export async function runIsolatedBrowser({root,origin,anon,email,password,client
     await page.reload();
     await page.waitForFunction(text=>document.querySelector('[aria-label="Mensaje de entrenamiento"]')?.value===text,
       marker,{timeout:30000});
+    stage='responsive';
     for(const width of [320,390,768,1440]){
       await page.setViewportSize({width,height:900});
       const noOverflow=await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1);
@@ -75,7 +78,7 @@ export async function runIsolatedBrowser({root,origin,anon,email,password,client
     }
     await context.close();
     return {status:'passed_isolated_flow',scope:'login_and_persistent_teaching_draft_browser'};
-  } catch {return {status:'failed',scope:'login_and_persistent_teaching_draft_browser'};}
+  } catch {return {status:'failed',stage,scope:'login_and_persistent_teaching_draft_browser'};}
   finally {
     if(browser) await browser.close().catch(()=>{});
     if(server&&!server.killed) server.kill();

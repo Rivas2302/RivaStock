@@ -89,7 +89,15 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     const foreign=await a.from('products').select('id').eq('user_id',ownerB);
     const forged=await a.from('products').insert({user_id:ownerB,name:'Producto ajeno',sale_price:1,stock:1});
     assert.ok(forged.error,'A tenant must not write another tenant’s products');
-    assert.ok(!own.error&&!foreign.error);
+    for(const result of [own,foreign]) {
+      if(result.error) {
+        const error=new Error('product_read_failed');
+        if(/^[A-Z0-9]{5,8}$/.test(result.error.code??'')) error.dbCode=result.error.code;
+        const object=result.error.message?.match(/permission denied for (?:table|schema|sequence|function) ([a-z_]+)/i)?.[1];
+        if(['products','collaborators','public','profiles','business_subscriptions'].includes(object)) error.object=object;
+        throw error;
+      }
+    }
     assert.ok(own.data.length>0 && own.data.every(p=>p.user_id===ownerA));
     assert.equal(foreign.data.length,0);
   });

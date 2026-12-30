@@ -6,7 +6,7 @@ import { dirname, resolve, join } from 'node:path';
 // CI checks only the prepared SQL flows. Integral acceptance remains pending.
 const expected=[1,2,3,4,5,7,10,11,21,22,23,24,27,48,51,53,54,55,56,57,61,62,63,64,65,67,68,
   75,76,78,79,80,82,83,84,95,96,97,98,99,100].sort((a,b)=>a-b);
-const result=spawnSync(process.execPath,['--import','tsx','scripts/validate-ai-isolated.mjs','--run'],{
+const result=spawnSync(process.execPath,['--import','tsx','scripts/validate-ai-isolated.mjs','--run','--browser'],{
   encoding:'utf8',windowsHide:true,timeout:45*60_000,maxBuffer:4*1024*1024
 });
 try {
@@ -24,14 +24,14 @@ try {
     throw new Error('invalid_report');
   }
   const passed=report.scenarios.filter(s=>s.isolated.status==='passed_isolated_flow').map(s=>s.number).sort((a,b)=>a-b);
-  if(result.status!==2||JSON.stringify(passed)!==JSON.stringify(expected)||report.scenarios.some(s=>s.isolated.status==='failed'
+  if(result.status!==2||report.browser.status!=='passed_isolated_flow'||JSON.stringify(passed)!==JSON.stringify(expected)||report.scenarios.some(s=>s.isolated.status==='failed'
     ||s.integral_status!=='pending')) {
     const failed=report.scenarios.filter(s=>s.isolated.status==='failed').map(s=>({number:s.number,reason:s.isolated.reason,
       line:s.isolated.line??null,sqlstate:s.isolated.sqlstate??null,kind:s.isolated.kind??null,object:s.isolated.object??null}));
-    process.stderr.write(JSON.stringify({failed,passed})+'\n');
+    process.stderr.write(JSON.stringify({failed,passed,browser:{status:report.browser.status,reason:report.browser.reason??null,stage:report.browser.stage??null}})+'\n');
     throw new Error('isolated_checks_failed');
   }
-  process.stdout.write(JSON.stringify({scope:'partial_sql_only',passed:passed.length,integral_acceptance:false})+'\n');
+  process.stdout.write(JSON.stringify({scope:'partial_sql_and_browser',passed:passed.length,browser:report.browser.status,integral_acceptance:false})+'\n');
   await rm(file);
 } catch(error) {
   // Never print raw subprocess output, connection strings or credentials.

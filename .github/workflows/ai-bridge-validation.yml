@@ -50,7 +50,9 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --no-audit --no-fund
-      - name: Verify disposable Supabase SQL flows without provider or channels
+      - name: Install isolated browser
+        run: npx playwright install --with-deps chromium
+      - name: Verify disposable Supabase SQL and browser flows without provider or channels
         run: node scripts/ci-ai-isolated.mjs
 
   app:
