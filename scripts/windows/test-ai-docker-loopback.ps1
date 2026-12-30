@@ -6,6 +6,26 @@ function Assert-RivaEqual {
   if ($Expected -cne $Actual) { throw ('Docker loopback configuration regression: ' + $Name) }
 }
 
+# Simulate the older launcher's filtered process environment without changing
+# Windows settings or Docker files. Restore this test process's values afterwards.
+$savedEnvironment = @{}
+foreach ($name in @('ProgramData', 'ALLUSERSPROFILE', 'SystemDrive', 'WINDIR')) {
+  $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+}
+try {
+  foreach ($name in $savedEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $null, 'Process') }
+  Initialize-RivaDockerWindowsEnvironment
+  $common = [Environment]::GetFolderPath([System.Environment+SpecialFolder]::CommonApplicationData)
+  Assert-RivaEqual -Expected $common -Actual $env:ProgramData -Name 'restore ProgramData in child process'
+  Assert-RivaEqual -Expected $common -Actual $env:ALLUSERSPROFILE -Name 'restore ALLUSERSPROFILE in child process'
+  $env:ProgramData = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
+  $rejected = $false
+  try { Initialize-RivaDockerWindowsEnvironment } catch { $rejected = $_.Exception.Message -eq 'windows_programdata_unavailable' }
+  Assert-RivaEqual -Expected $true -Actual $rejected -Name 'reject missing ProgramData directory'
+} finally {
+  foreach ($name in $savedEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name], 'Process') }
+}
+
 $source = '{"debug":true,"default-network-opts":{"bridge":{"com.docker.network.driver.mtu":"1400","com.docker.network.bridge.host_binding_ipv4":"0.0.0.0"}},"features":{"buildkit":true}}'
 $result = ConvertTo-RivaLoopbackDaemonConfig -Content $source | ConvertFrom-Json
 Assert-RivaEqual -Expected $true -Actual $result.debug -Name 'preserve daemon values'

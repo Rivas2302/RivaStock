@@ -1,5 +1,31 @@
 Set-StrictMode -Version Latest
 
+function Initialize-RivaDockerWindowsEnvironment {
+  # The validation runner filters credentials. Docker Desktop still needs the
+  # Windows known-folder environment when it is started by a child process.
+  try {
+    $common = [Environment]::GetFolderPath([System.Environment+SpecialFolder]::CommonApplicationData)
+  } catch { throw 'windows_programdata_unavailable' }
+  if ([string]::IsNullOrWhiteSpace($common) -or -not [IO.Directory]::Exists($common)) {
+    throw 'windows_programdata_unavailable'
+  }
+  foreach ($name in @('ProgramData', 'ALLUSERSPROFILE')) {
+    $value = [Environment]::GetEnvironmentVariable($name, 'Process')
+    if ([string]::IsNullOrWhiteSpace($value)) {
+      [Environment]::SetEnvironmentVariable($name, $common, 'Process')
+    } elseif (-not [IO.Directory]::Exists($value)) { throw 'windows_programdata_unavailable' }
+  }
+  $systemRoot = [Environment]::GetEnvironmentVariable('SystemRoot', 'Process')
+  if (-not [string]::IsNullOrWhiteSpace($systemRoot)) {
+    if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable('WINDIR', 'Process'))) {
+      [Environment]::SetEnvironmentVariable('WINDIR', $systemRoot, 'Process')
+    }
+    if ($systemRoot -match '^[A-Za-z]:\\' -and [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable('SystemDrive', 'Process'))) {
+      [Environment]::SetEnvironmentVariable('SystemDrive', $systemRoot.Substring(0, 2), 'Process')
+    }
+  }
+}
+
 function Get-RivaJsonPropertyValue {
   param([Parameter(Mandatory)][AllowNull()]$Target, [Parameter(Mandatory)][string]$Name)
   if ($null -eq $Target) { return $null }
@@ -180,6 +206,7 @@ function Restore-RivaDockerConfigFromJournal {
 
 function Enter-RivaDockerLoopbackDefaults {
   param([Parameter(Mandatory)][string]$Docker)
+  Initialize-RivaDockerWindowsEnvironment
   if (-not [string]::IsNullOrWhiteSpace($env:DOCKER_HOST) -and $env:DOCKER_HOST -notmatch '^npipe://') {
     throw 'docker_context_not_local'
   }
@@ -274,4 +301,4 @@ function Exit-RivaDockerLoopbackDefaults {
   }
 }
 
-Export-ModuleMember -Function ConvertTo-RivaLoopbackDaemonConfig, Enter-RivaDockerLoopbackDefaults, Exit-RivaDockerLoopbackDefaults
+Export-ModuleMember -Function Initialize-RivaDockerWindowsEnvironment, ConvertTo-RivaLoopbackDaemonConfig, Enter-RivaDockerLoopbackDefaults, Exit-RivaDockerLoopbackDefaults

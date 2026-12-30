@@ -170,3 +170,9 @@ El primer trabajo de navegador Windows tuvo un único timeout al mostrar la regi
 El lanzador independiente expone ahora `-SkipLuna` y no exige credenciales del proveedor al usarlo. La validación de Windows recomendada es `.\scripts\windows\close-ai-isolated.ps1 -SkipLuna`, desde un checkout que contenga el script. Crea una copia nueva, omite solo Luna y ejecuta el resto de las verificaciones aisladas. Docker Desktop real aún requiere esa ejecución desde Windows.
 
 La [CI 52746792778](https://github.com/Rivas2302/RivaStock/actions/runs/52746792778) aprobó 7/7 trabajos sobre `5f6a74a45f942a61a5c112a1966b95739067c044`. Analizó el lanzador con el nuevo parámetro y aprobó las suites de aplicación, navegador, trabajador y Supabase aislado. Esta ejecución tampoco valida el daemon de Docker Desktop de la PC ni inicia Luna.
+
+## Inicio de Docker Desktop y ProgramData
+
+La captura posterior mostró un error de resolución de `ProgramData` al arrancar Docker Desktop. El entorno limitado del lanzador omitía variables de carpeta de Windows. El validador recupera las variables ausentes desde la carpeta conocida y comprueba que exista antes de tocar la configuración de Docker. La regresión usa solo el entorno del proceso de prueba. La causa del fallo en la PC sigue pendiente de confirmación.
+
+Si Docker Desktop quedó cerrado, abrilo desde el menú Inicio y esperá a que esté listo. Si vuelve a mostrar el error, comprobá en una ventana normal de PowerShell `[Environment]::GetFolderPath('CommonApplicationData')` y `Test-Path -LiteralPath $env:ProgramData`. No restablezcas Docker ni borres sus carpetas. Cuando Docker esté iniciado, ejecutá el lanzador actualizado con `-SkipLuna`.

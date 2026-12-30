@@ -9,6 +9,11 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 Push-Location $root
 try {
+  # A previously downloaded launcher may already have filtered these variables.
+  # Resolve them in this process before invoking Docker or changing its config.
+  $modulePath = Join-Path $PSScriptRoot 'ai-docker-loopback.psm1'
+  Import-Module $modulePath -Force -ErrorAction Stop
+  Initialize-RivaDockerWindowsEnvironment
   $branch = & git branch --show-current
   if ($LASTEXITCODE -ne 0 -or $branch -ne 'feat/ia-unificada-luna') {
     throw 'Abrí una copia de la rama feat/ia-unificada-luna.'
@@ -62,7 +67,7 @@ try {
     $start.Arguments = '--import tsx scripts/validate-ai-isolated.mjs ' + $flags
   }
   $start.EnvironmentVariables.Clear()
-  foreach ($key in @('PATH','SystemRoot','ComSpec','PATHEXT','HOME','USERPROFILE','TEMP','TMP',
+  foreach ($key in @('PATH','SystemRoot','SystemDrive','WINDIR','ProgramData','ALLUSERSPROFILE','ComSpec','PATHEXT','HOME','USERPROFILE','TEMP','TMP',
     'LOCALAPPDATA','APPDATA','AI_BRIDGE_CODEX_HOME','CODEX_CLI_PATH')) {
     $value = [Environment]::GetEnvironmentVariable($key, 'Process')
     if ($value) { $start.EnvironmentVariables[$key] = $value }
@@ -70,11 +75,9 @@ try {
   $code = 0
   $docker = $null
   $loopback = $null
-  $modulePath = Join-Path $PSScriptRoot 'ai-docker-loopback.psm1'
   try {
     if (-not $CheckOnly) {
       $docker = (Get-Command docker.exe -ErrorAction Stop).Source
-      Import-Module $modulePath -Force -ErrorAction Stop
       Write-Host 'Si Docker no aplica localhost a redes nuevas, el lanzador lo configurará temporalmente y reiniciará Docker solo cuando no haya contenedores activos ni políticas de reinicio configuradas.'
       Write-Host 'Verificando el enlace local de las redes Docker sin publicar puertos.'
       $loopback = Enter-RivaDockerLoopbackDefaults -Docker $docker

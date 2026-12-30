@@ -361,3 +361,9 @@ La [CI 52671606232](https://github.com/Rivas2302/RivaStock/actions/runs/52671606
 - La [CI 52744616928](https://github.com/Rivas2302/RivaStock/actions/runs/52744616928) aprobó 7/7 trabajos. Windows PowerShell 5.1 pasó la regresión de JSON vacío. El primer intento del E2E Windows tuvo un fallo aislado al renderizar una región móvil. El reintento solo de ese trabajo aprobó, así que el fallo no se reprodujo. Supabase aislado registró 100 recorridos parciales y el programador descartable aprobado.
 - U0–U8 continúan sin certificación integral. La CI informa `integral_acceptance: false`. Docker Desktop real de Kevin y la ejecución completa del lanzador en su PC siguen pendientes. No se repitieron las 23 respuestas reales de Luna ni las 41 pruebas offline de memoria informadas por Kevin.
 - La [CI 52746792778](https://github.com/Rivas2302/RivaStock/actions/runs/52746792778) aprobó 7/7 trabajos sobre `5f6a74a45f942a61a5c112a1966b95739067c044`, incluido el análisis PowerShell del lanzador `-SkipLuna` y las pruebas de regresión del módulo. La CI no usó Luna. La prueba integral de Windows todavía debe confirmar los `HostIp` efectivos y la restauración de la configuración del daemon.
+
+### 2026-12-30 · Inicio de Docker Desktop y ProgramData
+
+La captura de Windows informó que Docker Desktop no pudo resolver la carpeta conocida `ProgramData`. El lanzador filtraba `ProgramData` y `ALLUSERSPROFILE` al iniciar el validador. Se preservan estas variables del sistema y se recuperan desde la carpeta conocida de Windows si faltan. El validador se detiene antes de modificar Docker cuando la carpeta no se puede resolver o no existe. El cambio afecta solo al entorno de los procesos de validación.
+
+Se agregó una regresión de PowerShell que simula el entorno filtrado y comprueba el rechazo de una ruta inexistente. La causa del cierre de Docker en la PC aún requiere confirmación. No se modificaron la instalación de Windows ni los datos de Docker.

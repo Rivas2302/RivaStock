@@ -72,7 +72,7 @@ try {
   if ($CheckOnly) { $start.Arguments += ' -CheckOnly' }
   if ($SkipLuna) { $start.Arguments += ' -SkipLuna' }
   $start.EnvironmentVariables.Clear()
-  foreach ($key in @('PATH','SystemRoot','ComSpec','PATHEXT','HOME','USERPROFILE','TEMP','TMP',
+  foreach ($key in @('PATH','SystemRoot','SystemDrive','WINDIR','ProgramData','ALLUSERSPROFILE','ComSpec','PATHEXT','HOME','USERPROFILE','TEMP','TMP',
     'LOCALAPPDATA','APPDATA','AI_BRIDGE_CODEX_HOME','CODEX_CLI_PATH')) {
     $value = [Environment]::GetEnvironmentVariable($key, 'Process')
     if ($value) { $start.EnvironmentVariables[$key] = $value }
