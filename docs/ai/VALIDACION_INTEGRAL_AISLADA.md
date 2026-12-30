@@ -122,3 +122,9 @@ El ejecutor prepara los archivos locales de OCR antes de iniciar Vite. La prueba
 Para ejecutar el cierre con la copia independiente, descargar el lanzador de la rama desde [GitHub](https://github.com/Rivas2302/RivaStock/blob/feat/ia-unificada-luna/scripts/windows/close-ai-isolated.ps1) y ejecutarlo desde su ubicación. Requiere permisos normales para clonar, instalar paquetes y usar Docker Desktop. El clon conserva el resultado para inspección. La autenticación real se comprueba al ejecutar la batería de Luna. Si falta la sesión, el ejecutor registra el bloqueo y no inventa respuestas.
 
 No promover a producción con esta evidencia. Revisar los informes privados y los casos semánticos reales antes de certificar cada escenario. La prueba de `pg_cron` y las integraciones de canal requieren un entorno de pruebas autorizado independiente.
+
+La [CI 52670538523](https://github.com/Rivas2302/RivaStock/actions/runs/52670538523) aprobó los siete trabajos y los 100 recorridos parciales sobre `319ad22f81d941128a59fd70f2ec8bfb53db50b9`. Los fallos de transporte y el límite HTTP 429 se prueban con el despachador real y un transporte inyectado sin red.
+
+El ejecutor también comprueba `pg_cron` en la base descartable. Si la extensión está disponible, activa una automatización de prueba desde la API, espera su ejecución programada y la pausa. Si no está disponible informa `scheduler: blocked`. Este paso no habilita cron en ningún entorno compartido.
+
+El preflight de Luna en este entorno terminó con `bridge_home_missing` y cero evaluaciones de modelo. El preflight de Supabase informó `missing_tools: docker`. Para verificar Luna se requiere la sesión autorizada en la PC Windows y ejecutar el lanzador independiente.

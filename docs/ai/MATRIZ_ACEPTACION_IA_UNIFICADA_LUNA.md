@@ -284,3 +284,5 @@ Los 26 escenarios sin evidencia aislada previa cuentan con los siguientes recorr
 | 93 | Rechazo de PDF inválido en navegador | Archivo de prueba |
 
 La comprobación posterior de 85–86 incorpora el despachador real con transporte Zernio inyectado para simular timeout y HTTP 429. Su ejecución se registra en la CI del commit que contiene esa revisión.
+
+La [CI 52670538523](https://github.com/Rivas2302/RivaStock/actions/runs/52670538523), sobre `319ad22f81d941128a59fd70f2ec8bfb53db50b9`, aprobó 7/7 trabajos y 100 recorridos parciales, incluida la clasificación de timeout y HTTP 429 por el despachador real con transporte inyectado. No hubo comunicación con Zernio.

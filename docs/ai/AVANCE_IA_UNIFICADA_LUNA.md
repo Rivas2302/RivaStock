@@ -340,3 +340,7 @@ La [CI 52669494395](https://github.com/Rivas2302/RivaStock/actions/runs/52669494
 La suite general local, lint, control de secretos y 14 controles de aislamiento aprobaron. La CI ejecutó aplicación, Bridge y navegador en Windows y Linux. Supabase aislado y el navegador de integración se ejecutaron en Linux. El lanzador Windows tiene comprobación de sintaxis en CI, pendiente de ejecución completa en Windows con Docker Desktop y sesión autorizada.
 
 Los 100 escenarios conservan el estado integral pendiente. Faltan la ejecución y revisión de Luna real, la verificación completa del lanzador Windows y las validaciones de servicios externos y programador real indicadas en la matriz. No se habilitó ningún canal de clientes ni se modificaron main, producción o staging compartido.
+
+La [CI 52670538523](https://github.com/Rivas2302/RivaStock/actions/runs/52670538523) aprobó 7/7 trabajos sobre `319ad22f81d941128a59fd70f2ec8bfb53db50b9`. Los 100 recorridos parciales incluyen ahora el despachador con transporte local inyectado para timeout y HTTP 429.
+
+El preflight local de Luna terminó bloqueado con `bridge_home_missing`, cero casos de modelo y código 2. El preflight de Supabase local informó Docker ausente. Se agregó un recorrido independiente de activación, ejecución y pausa por `pg_cron` en la base descartable cuando la extensión está disponible. Su resultado se informa por separado.

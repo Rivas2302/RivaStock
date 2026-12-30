@@ -24,14 +24,14 @@ try {
     throw new Error('invalid_report');
   }
   const passed=report.scenarios.filter(s=>s.isolated.status==='passed_isolated_flow').map(s=>s.number).sort((a,b)=>a-b);
-  if(result.status!==2||report.browser.status!=='passed_isolated_flow'||JSON.stringify(passed)!==JSON.stringify(expected)||report.scenarios.some(s=>s.isolated.status==='failed'
+  if(result.status!==2||report.browser.status!=='passed_isolated_flow'||!['passed_isolated_flow','blocked'].includes(report.scheduler.status)||JSON.stringify(passed)!==JSON.stringify(expected)||report.scenarios.some(s=>s.isolated.status==='failed'
     ||s.integral_status!=='pending')) {
     const failed=report.scenarios.filter(s=>s.isolated.status==='failed').map(s=>({number:s.number,reason:s.isolated.reason,
       line:s.isolated.line??null,sqlstate:s.isolated.sqlstate??null,kind:s.isolated.kind??null,object:s.isolated.object??null}));
-    process.stderr.write(JSON.stringify({failed,passed,browser:{status:report.browser.status,reason:report.browser.reason??null,stage:report.browser.stage??null,diagnostic:report.browser.diagnostic??null}})+'\n');
+    process.stderr.write(JSON.stringify({failed,passed,browser:{status:report.browser.status,reason:report.browser.reason??null,stage:report.browser.stage??null,diagnostic:report.browser.diagnostic??null},scheduler:report.scheduler})+'\n');
     throw new Error('isolated_checks_failed');
   }
-  process.stdout.write(JSON.stringify({scope:'partial_sql_and_browser',passed:passed.length,browser:report.browser.status,integral_acceptance:false})+'\n');
+  process.stdout.write(JSON.stringify({scope:'partial_sql_and_browser',passed:passed.length,browser:report.browser.status,scheduler:report.scheduler.status,integral_acceptance:false})+'\n');
   await rm(file);
 } catch(error) {
   // Never print raw subprocess output, connection strings or credentials.

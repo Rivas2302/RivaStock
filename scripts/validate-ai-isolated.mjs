@@ -341,6 +341,8 @@ async function runLocal(workdir,port,nonce,{luna,browser,cliEnv,lunaHome}) {
     throw error;
   }
   const checks=await runIsolatedScenarios({a:first.client,b:second.client,service,ownerA:first.owner,ownerB:second.owner,worker:device.data.device_id,origin});
+  const {runIsolatedScheduler}=await import('./ai-isolated-scheduler.mjs');
+  const scheduler=await runIsolatedScheduler({client:first.client,service,owner:first.owner});
   let workerLuna={status:'not_requested'};
   if(luna) {
     const {runIsolatedLuna}=await import('./ai-isolated-luna.mjs');
@@ -360,7 +362,7 @@ async function runLocal(workdir,port,nonce,{luna,browser,cliEnv,lunaHome}) {
         [93,'browser_invalid_attachment_rejected']]) checks.push({number,scope,status:'passed_isolated_flow'});
     }
   }
-  return {checks,workerLuna,browserFlow};
+  return {checks,workerLuna,browserFlow,scheduler};
 }
 export async function validateIsolated({run=false,luna=false,browser=false,outputDirectory}={}) {
   diagnosticPhase='matrix';
@@ -375,6 +377,7 @@ export async function validateIsolated({run=false,luna=false,browser=false,outpu
   let provider={status:'not_requested'};
   let workerLuna={status:'not_requested'};
   let browserFlow={status:'not_requested'};
+  let scheduler={status:'not_requested'};
   if(run&&readiness.ready) {
     diagnosticPhase='workspace';
     if(command('git',['-C',root,'status','--porcelain']).trim()) throw new Error('working_tree_not_clean');
@@ -404,6 +407,28 @@ LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 $$;
 REVOKE ALL ON FUNCTION public.riva_ai_isolated_set_plan(uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.riva_ai_isolated_set_plan(uuid) TO service_role;
+-- Enable the actual scheduler in the disposable database when supported.
+-- No external command is scheduled. The job invokes the existing local tick.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name='pg_cron') THEN
+    CREATE EXTENSION IF NOT EXISTS pg_cron;
+    IF NOT EXISTS (SELECT 1 FROM cron.job WHERE jobname='ai-internal-automations') THEN
+      PERFORM cron.schedule('ai-internal-automations','* * * * *','SELECT public.ai_internal_automation_tick()');
+    END IF;
+  END IF;
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
+CREATE FUNCTION public.riva_ai_isolated_cron_ready() RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE ready boolean:=false;
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname='pg_cron') THEN
+    EXECUTE 'SELECT EXISTS(SELECT 1 FROM cron.job WHERE jobname=''ai-internal-automations'' AND active)' INTO ready;
+  END IF;
+  RETURN ready;
+END $$;
+REVOKE ALL ON FUNCTION public.riva_ai_isolated_cron_ready() FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.riva_ai_isolated_cron_ready() TO service_role;
 -- Fixture access only. Client roles and the production migrations are unchanged.
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.products, public.customers,
   public.knowledge_documents, public.knowledge_document_versions, public.ai_skill_bindings,
@@ -436,6 +461,7 @@ NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});
       const checks=local.checks;
       workerLuna=local.workerLuna;
       browserFlow=local.browserFlow;
+      scheduler=local.scheduler;
       for(const check of checks) results.set(check.number,check);
       environment={status:'completed',ready:true};
       if(luna&&lunaHome) provider=await runPrivateAttention(lunaHome,outputDirectory);
@@ -468,7 +494,7 @@ NOTIFY pgrst, 'reload schema';\n`,{mode:0o600});
     integral_status:'pending'
   }));
   return {schema:1,source_tree:tree,isolated_migrations_checked:migrationCount,environment,provider,
-    worker_luna:workerLuna,browser:browserFlow,integral_acceptance:false,scenarios};
+    worker_luna:workerLuna,browser:browserFlow,scheduler,integral_acceptance:false,scenarios};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
   const args=process.argv.slice(2);
@@ -487,10 +513,11 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
     const counts={}; for(const s of out.scenarios) counts[s.isolated.status]=(counts[s.isolated.status]??0)+1;
     process.stdout.write(JSON.stringify({report:file,environment:out.environment.status,
       reason:out.environment.reason??null,missing:out.environment.missing??[],migrations:out.isolated_migrations_checked,provider:out.provider.status,
-      worker_luna:out.worker_luna.status,browser:out.browser.status,scenarios:out.scenarios.length,isolated:counts,integral_acceptance:false},null,2)+'\n');
+      worker_luna:out.worker_luna.status,browser:out.browser.status,scheduler:out.scheduler.status,scenarios:out.scenarios.length,isolated:counts,integral_acceptance:false},null,2)+'\n');
     if(args.includes('--check')&&!out.environment.ready) process.exitCode=1;
     if(args.includes('--run') && (out.environment.status!=='completed'||out.environment.cleanup||out.scenarios.some(s=>s.isolated.status==='failed')
       || (args.includes('--luna')&&out.worker_luna.status!=='passed_isolated_flow')
+      || out.scheduler.status==='failed'
       || (args.includes('--browser')&&out.browser.status!=='passed_isolated_flow'))) process.exitCode=1;
     if(args.includes('--run') && !process.exitCode && out.scenarios.some(s=>s.integral_status==='pending')) process.exitCode=2;
     if(args.includes('--luna')&&out.provider.status!=='attention_24_passed') process.exitCode=1;
