@@ -17,7 +17,8 @@ globalThis.fetch=async(input,init={})=>{
   if(url.href!=='https://bridge.invalid/endpoint') throw new Error('external_request_blocked');
   const body=JSON.parse(init.body);
   appendFileSync(join(data,'events.jsonl'),JSON.stringify({action:body.action,version})+'\n');
-  if(body.action==='worker_start'&&version==='2.4.31'&&existsSync(join(data,'fail-candidate'))) {
+  if(body.action==='worker_start'&&(process.env.RIVA_CERT_FAIL_START==='1'
+    ||(version==='2.4.31'&&existsSync(join(data,'fail-candidate'))))) {
     return Response.json({error:'fixture startup rejected'},{status:500});
   }
   if(body.action==='worker_update_prepare') return Response.json({data:{ready:true}});

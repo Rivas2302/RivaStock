@@ -711,4 +711,7 @@ runWithInstanceLock().catch((error) => {
   process.exitCode = error instanceof BridgeAuthorizationError ? 78
     : error instanceof Error && (/fetch failed|network|timed? ?out/i.test(error.message)
       || error.name === 'TimeoutError' || error.name === 'AbortError') ? 75 : 1;
+  // A failed startup must release the supervisor IPC channel as well as the
+  // instance lock. Otherwise Node stays alive and the supervisor cannot roll back.
+  if (process.connected) process.disconnect?.();
 });

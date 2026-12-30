@@ -4,6 +4,8 @@ on:
   push:
     branches: [feat/ia-unificada-luna]
     paths:
+      - 'tools/rivastock-ai-bridge/src/index.ts'
+      - 'scripts/test-ai-bridge-start-failure.mjs'
       - 'scripts/test-ai-bridge-signed-lifecycle.mjs'
       - 'scripts/fixtures/ai-bridge-windows-transport.mjs'
       - '.github/workflows/ai-bridge-signed-windows.yml'

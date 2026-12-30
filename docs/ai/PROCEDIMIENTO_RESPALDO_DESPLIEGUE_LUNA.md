@@ -8,6 +8,8 @@ El informe de actualización incremental de Supabase aislado `6b014ef6-0ccf-484f
 
 ## Certificación del Bridge
 
+El primer ensayo Windows detectó que el worker podía mantener abierto el IPC tras rechazar el inicio y bloquear la reversión. Se corrigió el cierre del IPC y pasó la regresión del worker real en Linux. La certificación Windows de la corrección requiere una nueva ejecución aprobada.
+
 El workflow `ai-bridge-signed-windows.yml` ejecuta el ensayo dirigido en Windows hospedado y descartable. Instala el paquete anterior real de la referencia `9642728`, prueba la actualización firmada a 2.4.31, fuerza un fallo de inicio para comprobar la reversión, reintenta, reinicia y desinstala conservando el estado local. Comprueba los accesos de inicio y su limpieza. El transporte y el vínculo son de prueba y no llaman a servicios reales.
 
 La firma de este ensayo usa una clave efímera de prueba. Para aprobar el artefacto de distribución, verificar por separado su manifiesto Ed25519 con la clave pública de confianza del propietario, su versión, tamaño y SHA-256. Conservar el artefacto anterior firmado y su manifiesto en un lugar restringido. No copiar claves privadas al repositorio ni a los informes. No publicar paquetes de prueba.
