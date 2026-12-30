@@ -1,5 +1,17 @@
 Set-StrictMode -Version Latest
 
+function Get-RivaJsonPropertyValue {
+  param([Parameter(Mandatory)][AllowNull()]$Target, [Parameter(Mandatory)][string]$Name)
+  if ($null -eq $Target) { return $null }
+  if ($Target -is [System.Collections.IDictionary]) {
+    if ($Target.Contains($Name)) { return $Target[$Name] }
+    return $null
+  }
+  $property = $Target.PSObject.Properties[$Name]
+  if ($null -ne $property) { return $property.Value }
+  return $null
+}
+
 function Set-RivaJsonProperty {
   param([Parameter(Mandatory)]$Target, [Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)]$Value)
   if ($Target -is [System.Collections.IDictionary]) {
@@ -21,12 +33,12 @@ function ConvertTo-RivaLoopbackDaemonConfig {
   if ($null -eq $config -or $config -is [string] -or $config -is [ValueType] -or $config -is [array]) {
     throw 'docker_daemon_config_invalid'
   }
-  $networkOptions = $config.'default-network-opts'
+  $networkOptions = Get-RivaJsonPropertyValue -Target $config -Name 'default-network-opts'
   if ($null -eq $networkOptions) { $networkOptions = [pscustomobject]@{} }
   if ($networkOptions -is [string] -or $networkOptions -is [ValueType] -or $networkOptions -is [array]) {
     throw 'docker_daemon_config_invalid'
   }
-  $bridge = $networkOptions.bridge
+  $bridge = Get-RivaJsonPropertyValue -Target $networkOptions -Name 'bridge'
   if ($null -eq $bridge) { $bridge = [pscustomobject]@{} }
   if ($bridge -is [string] -or $bridge -is [ValueType] -or $bridge -is [array]) {
     throw 'docker_daemon_config_invalid'
@@ -106,7 +118,8 @@ function Test-RivaLoopbackNetworkDefault {
     if ($LASTEXITCODE -ne 0) { throw 'docker_binding_probe_inspect_failed' }
     try { $options = ConvertFrom-Json -InputObject ($raw -join '') -ErrorAction Stop }
     catch { throw 'docker_binding_probe_inspect_failed' }
-    return $options.'com.docker.network.bridge.host_binding_ipv4' -ceq '127.0.0.1'
+    $hostBinding = Get-RivaJsonPropertyValue -Target $options -Name 'com.docker.network.bridge.host_binding_ipv4'
+    return $hostBinding -ceq '127.0.0.1'
   } finally {
     if ($created) {
       $null = & $Docker network rm $name 2>$null
