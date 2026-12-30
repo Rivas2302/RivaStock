@@ -15,8 +15,15 @@ try {
   }
   $changes = & git status --porcelain
   if ($LASTEXITCODE -ne 0 -or $changes) { throw 'La copia debe estar limpia antes de validar.' }
-  & git fetch origin refs/heads/feat/ia-unificada-luna *> $null
-  if ($LASTEXITCODE -ne 0) { throw 'No se pudo verificar la rama remota.' }
+  # Windows PowerShell 5.1 turns redirected native stderr into error records.
+  # Git writes normal fetch progress to stderr; use the actual process exit code.
+  $previousPreference = $ErrorActionPreference
+  try {
+    $ErrorActionPreference = 'Continue'
+    & git fetch origin refs/heads/feat/ia-unificada-luna *> $null
+    $fetchExit = $LASTEXITCODE
+  } finally { $ErrorActionPreference = $previousPreference }
+  if ($fetchExit -ne 0) { throw 'No se pudo verificar la rama remota.' }
   $remote = & git rev-parse FETCH_HEAD
   $head = & git rev-parse HEAD
   if ($LASTEXITCODE -ne 0 -or $head -ne $remote) {
