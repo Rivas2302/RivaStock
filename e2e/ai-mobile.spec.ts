@@ -8,6 +8,12 @@ const now = new Date().toISOString();
 
 type Modules = { ai: boolean; knowledge: boolean; automation: boolean };
 
+test.afterEach(async ({ page }, testInfo) => {
+  if (testInfo.status === testInfo.expectedStatus || page.isClosed()) return;
+  const text = await page.locator('body').innerText({ timeout: 2_000 }).catch(() => '');
+  console.log('Estado visible de la aplicación de prueba:', text.slice(0, 800));
+});
+
 function fixtureSession() {
   const expiresAt = Math.floor(Date.now() / 1000) + 3600;
   const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -17,7 +23,7 @@ function fixtureSession() {
     expires_at: expiresAt,
     expires_in: 3600,
     token_type: 'bearer',
-    user: { id: OWNER_ID, email: 'mobile-ai@example.test', aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: now },
+    user: { id: OWNER_ID, email: 'mobile-ai@example.test', aud: 'authenticated', app_metadata: {}, user_metadata: { display_name: 'Dueño QA', password_set: true }, created_at: now },
   };
 }
 
@@ -87,7 +93,15 @@ async function mockRiva(page: Page, modules: Modules = { ai: true, knowledge: tr
   await page.route('**/*', async (route: Route) => {
     const url = new URL(route.request().url());
     if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') return route.continue();
-    if (url.hostname !== 'rivastock-test.invalid') return route.fulfill({ status: 200, contentType: 'text/plain', body: '' });
+    if (url.hostname !== 'rivastock-test.invalid') return route.abort();
+    const headers = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
+      'access-control-allow-headers': 'authorization,apikey,content-type,prefer,x-client-info,accept-profile,content-profile,range',
+      'access-control-expose-headers': 'content-range',
+    };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    const fulfill = (options: Parameters<Route['fulfill']>[0]) => route.fulfill({ ...options, headers: { ...headers, ...options?.headers } });
 
     const path = url.pathname;
     const method = route.request().method();
@@ -95,10 +109,10 @@ async function mockRiva(page: Page, modules: Modules = { ai: true, knowledge: tr
     if (path === '/functions/v1/ai-bridge' && method === 'POST') {
       const action = String(body.action ?? '');
       calls.push({ action, body });
-      if (action === 'status') return route.fulfill({ json: { state: 'idle', paired: true, legacy: false, last_seen_at: now, device: { id: 'device', name: 'PC de prueba' }, codex_configured: true } });
+      if (action === 'status') return fulfill({ json: { state: 'idle', paired: true, legacy: false, last_seen_at: now, device: { id: 'device', name: 'PC de prueba' }, codex_configured: true } });
       if (action === 'recent') {
         const older = Boolean(body.before);
-        return route.fulfill({ json: {
+        return fulfill({ json: {
           jobs: older ? [task('task-older', { input: 'Consultar el pedido de la semana anterior.' })] : jobs,
           knowledge_organize_jobs: [],
           finished_task_count: jobs.filter((item) => item.status === 'completed' || item.status === 'failed').length,
@@ -107,7 +121,7 @@ async function mockRiva(page: Page, modules: Modules = { ai: true, knowledge: tr
           next_before: older || empty ? null : { created_at: now, id: 'task-text' },
         } });
       }
-      if (action === 'chat_list') return route.fulfill({ json: {
+      if (action === 'chat_list') return fulfill({ json: {
         chats,
         total_count: chats.length,
         older_than_30_days_count: 0,
@@ -115,7 +129,7 @@ async function mockRiva(page: Page, modules: Modules = { ai: true, knowledge: tr
         has_more: false,
         next_offset: chats.length,
       } });
-      if (action === 'chat_get') return route.fulfill({ json: readChatDetail(String(body.chat_id)) });
+      if (action === 'chat_get') return fulfill({ json: readChatDetail(String(body.chat_id)) });
       if (action === 'chat_send') {
         const chatId = 'chat-new';
         const jobId = 'job-chat-new';
@@ -136,17 +150,17 @@ async function mockRiva(page: Page, modules: Modules = { ai: true, knowledge: tr
         ];
         chats.unshift(created);
         chatMessages.set(chatId, { chat: created, messages, jobs: [completedJob] });
-        return route.fulfill({ json: { chat_id: chatId, job: completedJob } });
+        return fulfill({ json: { chat_id: chatId, job: completedJob } });
       }
       if (action === 'chat_delete') {
         const index = chats.findIndex((item) => item.id === body.chat_id);
         if (index >= 0) chats.splice(index, 1);
-        return route.fulfill({ json: { deleted: true } });
+        return fulfill({ json: { deleted: true } });
       }
       if (action === 'retry') {
         const retried = task('task-retried', { input: 'Reintentar la redacción de Cable USB C.', status: 'pending', output: null, completed_at: null, attempt_count: 0 });
         jobs.unshift(retried);
-        return route.fulfill({ json: { job: retried } });
+        return fulfill({ json: { job: retried } });
       }
       if (action === 'create') {
         const created = task('task-created', {
@@ -159,42 +173,42 @@ async function mockRiva(page: Page, modules: Modules = { ai: true, knowledge: tr
           reasoning_effort: body.reasoning_effort,
         });
         jobs.unshift(created);
-        return route.fulfill({ json: { job: created } });
+        return fulfill({ json: { job: created } });
       }
       if (action === 'get') {
         const found = jobs.find((item) => item.id === body.job_id) ?? task(String(body.job_id), { status: 'pending', output: null, completed_at: null });
-        return route.fulfill({ json: { job: found } });
+        return fulfill({ json: { job: found } });
       }
-      if (action === 'task_delete' || action === 'tasks_delete_all') return route.fulfill({ json: { deleted_count: 1 } });
-      return route.fulfill({ json: {} });
+      if (action === 'task_delete' || action === 'tasks_delete_all') return fulfill({ json: { deleted_count: 1 } });
+      return fulfill({ json: {} });
     }
 
-    if (path === '/auth/v1/user') return route.fulfill({ json: fixtureSession().user });
-    if (path.endsWith('/rpc/get_owner_profile')) return route.fulfill({ json: [{ id: OWNER_ID, role: 'admin', business_name: 'QA Negocio', business_name_lower: 'qa negocio', display_name: 'Dueño QA', currency_symbol: '$', dark_mode: false, onboarding_completed_at: now, created_at: now }] });
-    if (path.endsWith('/rpc/is_platform_admin')) return route.fulfill({ json: false });
-    if (path.endsWith('/rpc/my_business_plan')) return route.fulfill({ json: { plan_code: modules.automation ? 'pro' : 'base', plan_name: modules.automation ? 'RivaStock IA' : 'RivaStock', status: 'active', limits: { modules } } });
-    if (path.endsWith('/rpc/get_public_catalog_products') || path.endsWith('/rpc/get_public_inventory_owner_labels')) return route.fulfill({ json: [] });
-    if (path.endsWith('/rpc/')) return route.fulfill({ json: null });
-    if (path === '/rest/v1/collaborators' || path === '/rest/v1/inventory_owner_memberships' || path === '/rest/v1/inventory_owners') return route.fulfill({ json: [] });
-    if (path === '/rest/v1/inventory_operation_settings') return route.fulfill({ json: { holdings_enabled: false } });
+    if (path === '/auth/v1/user') return fulfill({ json: fixtureSession().user });
+    if (path.endsWith('/rpc/get_owner_profile')) return fulfill({ json: [{ id: OWNER_ID, role: 'admin', business_name: 'QA Negocio', business_name_lower: 'qa negocio', display_name: 'Dueño QA', currency_symbol: '$', dark_mode: false, onboarding_completed_at: now, created_at: now }] });
+    if (path.endsWith('/rpc/is_platform_admin')) return fulfill({ json: false });
+    if (path.endsWith('/rpc/my_business_plan')) return fulfill({ json: { plan_code: modules.automation ? 'pro' : 'base', plan_name: modules.automation ? 'RivaStock IA' : 'RivaStock', status: 'active', limits: { modules } } });
+    if (path.endsWith('/rpc/get_public_catalog_products') || path.endsWith('/rpc/get_public_inventory_owner_labels')) return fulfill({ json: [] });
+    if (path.endsWith('/rpc/')) return fulfill({ json: null });
+    if (path === '/rest/v1/collaborators' || path === '/rest/v1/inventory_owner_memberships' || path === '/rest/v1/inventory_owners') return fulfill({ json: [] });
+    if (path === '/rest/v1/inventory_operation_settings') return fulfill({ json: { holdings_enabled: false } });
     if (path === '/rest/v1/ai_function_settings' || path === '/rest/v1/knowledge_ai_proposals' || path === '/rest/v1/knowledge_documents'
-      || path === '/rest/v1/ai_job_knowledge_sources' || path === '/rest/v1/ai_memory_events' || path === '/rest/v1/ai_memories') return route.fulfill({ json: [] });
-    if (path === '/rest/v1/products') return route.fulfill({ json: [{
+      || path === '/rest/v1/ai_job_knowledge_sources' || path === '/rest/v1/ai_memory_events' || path === '/rest/v1/ai_memories') return fulfill({ json: [] });
+    if (path === '/rest/v1/products') return fulfill({ json: [{
       id: PRODUCT_ID, user_id: OWNER_ID, name: '[QA] Cámara WiFi', category: 'Seguridad', description: 'Cámara de prueba',
       sale_price: 50000, purchase_price: 30000, stock: 2, min_stock: 0, image_url: PHOTO_URL, images: [PHOTO_URL],
       show_in_catalog: true, created_at: now, updated_at: now,
     }] });
     if (path.endsWith('/rpc/request_fb_copywriting')) {
       calls.push({ action: 'request_fb_copywriting', body });
-      return route.fulfill({ json: 'task-copywriting' });
+      return fulfill({ json: 'task-copywriting' });
     }
     if (path.endsWith('/rpc/request_fb_photo_review')) {
       calls.push({ action: 'request_fb_photo_review', body });
-      return route.fulfill({ json: 'task-photo-review' });
+      return fulfill({ json: 'task-photo-review' });
     }
-    if (path === '/rest/v1/profiles') return route.fulfill({ json: [{ id: OWNER_ID, business_name: 'QA Negocio', onboarding_completed_at: now }] });
-    if (path === '/storage/v1/object/public/assets/' || path.includes('/storage/v1/')) return route.fulfill({ status: 200, contentType: 'image/webp', body: Buffer.from('fixture') });
-    return route.fulfill({ json: [] });
+    if (path === '/rest/v1/profiles') return fulfill({ json: [{ id: OWNER_ID, business_name: 'QA Negocio', onboarding_completed_at: now }] });
+    if (path === '/storage/v1/object/public/assets/' || path.includes('/storage/v1/')) return fulfill({ status: 200, contentType: 'image/webp', body: Buffer.from('fixture') });
+    return fulfill({ json: [] });
   });
 
   await page.addInitScript((session) => localStorage.setItem('rivastock-auth', JSON.stringify(session)), fixtureSession());
@@ -368,4 +382,16 @@ test('mobile new task only shows types enabled by the business modules', async (
   await expect(page.getByRole('radio', { name: /Texto libre/ })).toBeVisible();
   await expect(page.getByText('Publicación para Facebook')).toHaveCount(0);
   await expect(page.getByText('Revisar fotos')).toHaveCount(0);
+});
+
+test('iPhone AI workspace keeps installation hints away from its controls', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'iphone-mobile-ai', 'Checks the iPhone installation hint.');
+  await mockRiva(page);
+  await page.goto('/ia?view=tasks');
+  await expect(page.getByRole('button', { name: 'Nueva tarea' })).toBeVisible();
+  // The iPhone hint normally appears after 1.2 seconds.
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole('note', { name: 'Instalar RivaStock en iPhone' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Nueva tarea' }).click();
+  await expect(page.getByLabel('Contale qué necesitás')).toBeVisible();
 });

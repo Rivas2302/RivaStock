@@ -1,0 +1,122 @@
+{
+  "candidato": "prueba-dirigida-v3",
+  "base": "e6626a9f47f270863b9f34366ad7321014c11544",
+  "fecha": "2026-12-29T17:30:03.760Z",
+  "modo": "validacion",
+  "node": "v24.15.0",
+  "estado": "aprobada_dirigida",
+  "respuestas_reales": 5,
+  "aceptacion_integral": false,
+  "sesion_detectada": true,
+  "alerta_permisos_locales": false,
+  "dns": {
+    "chatgpt.com": "ok",
+    "api.openai.com": "ok"
+  },
+  "plan": [
+    "photo-context",
+    "wholesale-rule",
+    "delivery-context",
+    "ambiguous-color",
+    "changed-wholesale-rule"
+  ],
+  "casos": [
+    {
+      "id": "photo-context",
+      "repetition": 1,
+      "path": "provider",
+      "answer": "Dale, tengo que verificar la foto del S20 Rosa antes de pasártela.",
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "latency_ms": 10054,
+      "provider_ms": 10048,
+      "usage": {
+        "input_tokens": 13678,
+        "cached_input_tokens": 11904,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 204,
+        "reasoning_output_tokens": 170
+      }
+    },
+    {
+      "id": "wholesale-rule",
+      "repetition": 1,
+      "path": "provider",
+      "answer": "Para comprar perfumes por mayor, el mínimo es de cinco unidades. Con dos no llegás al mínimo.",
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "latency_ms": 7798,
+      "provider_ms": 7791,
+      "usage": {
+        "input_tokens": 13510,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 116,
+        "reasoning_output_tokens": 79
+      }
+    },
+    {
+      "id": "delivery-context",
+      "repetition": 1,
+      "path": "provider",
+      "answer": "Dale, para cotizar el envío del Auricular S20 Rosa, pasame la localidad y la dirección.",
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "latency_ms": 9963,
+      "provider_ms": 9958,
+      "usage": {
+        "input_tokens": 13632,
+        "cached_input_tokens": 11904,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 246,
+        "reasoning_output_tokens": 207
+      }
+    },
+    {
+      "id": "ambiguous-color",
+      "repetition": 1,
+      "path": "provider",
+      "answer": "¿Lo querés rosa o azul?",
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "latency_ms": 9426,
+      "provider_ms": 9421,
+      "usage": {
+        "input_tokens": 13631,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 182,
+        "reasoning_output_tokens": 158
+      }
+    },
+    {
+      "id": "changed-wholesale-rule",
+      "repetition": 1,
+      "path": "provider",
+      "answer": "El mínimo mayorista de perfumes es de seis unidades.",
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "latency_ms": 6396,
+      "provider_ms": 6391,
+      "usage": {
+        "input_tokens": 13509,
+        "cached_input_tokens": 11904,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 56,
+        "reasoning_output_tokens": 29
+      }
+    }
+  ],
+  "validacion_local": true,
+  "dataset_sha256": "7b9aacf6827025819b8c9078d5563d8a6df9f35eb38e1b733a09ebda11c3851d",
+  "aprobadas": 5,
+  "salidas_vacias": [],
+  "mensaje": "5 de 5 aprobadas. Revisá los textos. Esta prueba no verifica archivos adjuntos, canales ni aceptación integral.",
+  "procedencia": "Informe aportado por Kevin de una ejecución externa en Windows. Las respuestas corresponden al candidato de prueba, no a una generación nueva de la revisión integrada.",
+  "alcance": "Texto dirigido con proveedor real informado por Astra. No acredita adjuntos, persistencia ni aceptación integral."
+}

@@ -41,6 +41,8 @@ import { diffLines, type LineDiffCell, type LineDiffRow } from '../../lib/knowle
 import { toPlainText } from '../../lib/knowledge/editorContent';
 import { downloadKnowledgePdf, loadKnowledgePdfImage } from '../../lib/knowledge/pdfBrowser';
 import PdfPreview from './PdfPreview';
+import DocumentAudienceAccess from './DocumentAudienceAccess';
+import DocumentSkillAccess from './DocumentSkillAccess';
 import { startVisiblePolling } from '../../lib/visiblePolling';
 import type {
   KnowledgeCategory,
@@ -543,6 +545,12 @@ export default function KnowledgeDocumentDetail() {
       </div>
     </header>
 
+    <DocumentAudienceAccess documentId={document.id}
+      versionId={document.status === 'published' && document.rag_enabled && document.index_status === 'ready'
+        && document.published_version_id === document.indexed_version_id ? document.published_version_id : null}
+      canGrant={canWrite}/>
+    <DocumentSkillAccess documentId={document.id} versionId={document.status === 'published' && document.rag_enabled && document.index_status === 'ready'
+      && document.published_version_id === document.indexed_version_id ? document.published_version_id : null} canWrite={canWrite}/>
     {actionError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-100">{actionError}</p>}
     {downloadPendingId && <OriginalAccessNotice access={{ state: 'loading' }} onViewText={() => undefined} onRetry={() => undefined}/>}
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">{notice}</p>}

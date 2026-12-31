@@ -5,6 +5,14 @@ import { Link, Navigate, NavLink, Route, Routes, useSearchParams } from 'react-r
 import { useBusinessWriteAccess } from '../hooks/useBusinessWriteAccess';
 import '../styles/knowledge.css';
 import KnowledgePanel from '../components/knowledge/KnowledgePanel';
+const AgentTrainingChat = lazyWithRetry('src/components/omnichannel/AgentTrainingChat.tsx', () => import('../components/omnichannel/AgentTrainingChat'));
+const TrainingFromSuggestion = lazyWithRetry('src/components/omnichannel/TrainingFromSuggestion.tsx', () => import('../components/omnichannel/TrainingFromSuggestion'));
+const InternalAutomations = lazyWithRetry('src/components/omnichannel/InternalAutomations.tsx', () => import('../components/omnichannel/InternalAutomations'));
+const InternalAgents = lazyWithRetry('src/components/omnichannel/InternalAgents.tsx', () => import('../components/omnichannel/InternalAgents'));
+const TeachingSimulator = lazyWithRetry('src/components/omnichannel/TeachingSimulator.tsx', () => import('../components/omnichannel/TeachingSimulator'));
+const LearnedTeachings = lazyWithRetry('src/components/omnichannel/LearnedTeachings.tsx', () => import('../components/omnichannel/LearnedTeachings'));
+const LearningImprovements = lazyWithRetry('src/components/omnichannel/LearningImprovements.tsx', () => import('../components/omnichannel/LearningImprovements'));
+const MarketingDrafts = lazyWithRetry('src/components/omnichannel/MarketingDrafts.tsx', () => import('../components/omnichannel/MarketingDrafts'));
 
 const KnowledgeDocumentDetail = lazyWithRetry('src/components/knowledge/KnowledgeDocumentDetail.tsx', () => import('../components/knowledge/KnowledgeDocumentDetail'));
 const KnowledgeAdmin = lazyWithRetry('src/components/knowledge/KnowledgeAdmin.tsx', () => import('../components/knowledge/KnowledgeAdmin'));
@@ -21,6 +29,7 @@ export default function Knowledge() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [refreshKey, setRefreshKey] = useState(0);
   const uploadOpen = searchParams.get('upload') === '1';
+  const suggestionId = searchParams.get('sugerencia');
 
   const openUpload = () => setSearchParams((current) => {
     const next = new URLSearchParams(current);
@@ -52,6 +61,13 @@ export default function Knowledge() {
       <nav className="flex gap-1 overflow-x-auto border-b border-[var(--line)]" aria-label="Secciones de Conocimientos">
         {[
           { to: '.', label: 'Panel', end: true },
+          { to: 'ensenar', label: 'Enseñar', end: false },
+          { to: 'probar', label: 'Probar', end: false },
+          { to: 'aprendido', label: 'Lo aprendido', end: false },
+          { to: 'agentes', label: 'Agentes', end: false },
+          { to: 'marketing', label: 'Marketing', end: false },
+          { to: 'automatizaciones', label: 'Automatizaciones', end: false },
+          { to: 'mejoras', label: 'Mejoras', end: false },
           { to: 'biblioteca', label: 'Biblioteca', end: false },
           { to: 'admin', label: 'Administración', end: false },
         ].map(({ to, label, end }) => (
@@ -62,7 +78,19 @@ export default function Knowledge() {
       </nav>
 
       <Routes>
-        <Route index element={<KnowledgePanel refreshKey={refreshKey}/>}/>
+        <Route index element={<div className="space-y-4">
+          {canWrite && <Link to="ensenar" className="inline-flex rounded-lg bg-[var(--action-bg)] px-4 py-3 text-sm font-bold text-[var(--action-ink)]">Enseñar por conversación</Link>}
+          <KnowledgePanel refreshKey={refreshKey}/>
+        </div>}/>
+        <Route path="ensenar" element={canWrite
+          ? <Suspense fallback={<KnowledgeLoader/>}>{suggestionId ? <TrainingFromSuggestion suggestionId={suggestionId}/> : <AgentTrainingChat/>}</Suspense>
+          : <p role="alert">No tenés permiso para enseñar a la IA.</p>}/>
+        <Route path="probar" element={canWrite ? <Suspense fallback={<KnowledgeLoader/>}><TeachingSimulator/></Suspense> : <p role="alert">No tenés permiso para probar enseñanzas.</p>}/>
+        <Route path="automatizaciones" element={canWrite ? <Suspense fallback={<KnowledgeLoader/>}><InternalAutomations/></Suspense> : <p role="alert">No tenés permiso para administrar automatizaciones.</p>}/>
+        <Route path="agentes" element={canWrite ? <Suspense fallback={<KnowledgeLoader/>}><InternalAgents/></Suspense> : <p role="alert">No tenés permiso para administrar agentes.</p>}/>
+        <Route path="marketing" element={canWrite ? <Suspense fallback={<KnowledgeLoader/>}><MarketingDrafts/></Suspense> : <p role="alert">No tenés permiso para preparar borradores.</p>}/>
+        <Route path="aprendido" element={canWrite ? <Suspense fallback={<KnowledgeLoader/>}><LearnedTeachings/></Suspense> : <p role="alert">No tenés permiso para revisar enseñanzas.</p>}/>
+        <Route path="mejoras" element={canWrite ? <Suspense fallback={<KnowledgeLoader/>}><LearningImprovements/></Suspense> : <p role="alert">No tenés permiso para revisar mejoras.</p>}/>
         <Route path="biblioteca" element={<Suspense fallback={<KnowledgeLoader/>}><KnowledgeLibrary refreshKey={refreshKey}/></Suspense>}/>
         <Route path="nuevo" element={<Suspense fallback={<KnowledgeLoader/>}><KnowledgeEditorPage mode="create"/></Suspense>}/>
         <Route path="doc/:documentId/editar" element={<Suspense fallback={<KnowledgeLoader/>}><KnowledgeEditorPage mode="edit"/></Suspense>}/>

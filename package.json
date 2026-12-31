@@ -4,6 +4,10 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "test:ai-acceptance-evidence": "node scripts/collect-ai-acceptance-evidence.mjs",
+    "test:ai-worker-postgres": "node --import tsx --test scripts/test-ai-worker-postgres.mjs scripts/test-ai-price-context.mjs scripts/test-ai-automation-postgres.mjs",
+    "test:ai-isolated": "node --import tsx scripts/validate-ai-isolated.mjs",
+    "test:ai-isolated-guards": "node --import tsx --test scripts/test-ai-isolated.mjs scripts/test-ai-teaching-worker-qualification.mjs scripts/test-ai-budget-notice.mjs",
     "predev": "node scripts/copy-tesseract-assets.mjs && node scripts/package-facebook-extension.mjs && node scripts/package-ai-bridge.mjs",
     "prebuild": "node scripts/check-no-secrets.mjs && node scripts/copy-tesseract-assets.mjs && node scripts/package-facebook-extension.mjs && node scripts/package-ai-bridge.mjs",
     "package:ai-bridge": "node scripts/package-ai-bridge.mjs",
@@ -11,13 +15,14 @@
     "test:extension-updater": "powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/test-rivastock-extension-updater.ps1",
     "e2e:i37:extension": "node scripts/i37-extension-fixture-e2e.mjs",
     "test:e2e:i43-ocr": "playwright test --config=playwright.i43-real-ocr.config.ts",
+    "test:e2e:ai-unified": "playwright test --config=playwright.ai-unified.config.ts",
     "dump:automation-traces": "node scripts/automation-trace-dump.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "vitest run src extensions/shared/product-extract.test.ts extensions/facebook/recorder.test.ts extensions/facebook/polling-schedule.test.ts extensions/facebook/extension-update.test.ts extensions/facebook/group-discovery.test.js extensions/facebook/supplier-capture-ui.test.js && node --test scripts/test-ai-bridge-control.mjs scripts/test-ai-bridge-package.mjs",
+  "test": "vitest run --maxWorkers=2 src extensions/shared/product-extract.test.ts extensions/facebook/recorder.test.ts extensions/facebook/polling-schedule.test.ts extensions/facebook/extension-update.test.ts extensions/facebook/group-discovery.test.js extensions/facebook/supplier-capture-ui.test.js && node --test --test-concurrency=2 scripts/test-ai-bridge-control.mjs scripts/test-ai-bridge-package.mjs scripts/test-ai-source-grants.mjs scripts/test-ai-feedback.mjs scripts/test-ai-legacy-import.mjs scripts/test-ai-simulations.mjs scripts/test-ai-internal-agents.mjs scripts/test-ai-automations.mjs scripts/test-ai-marketing-drafts.mjs scripts/test-ai-compaction.mjs scripts/test-ai-skills.mjs scripts/test-ai-confirmed-commerce.mjs scripts/test-ai-delegation.mjs scripts/test-ai-customer-preferences.mjs scripts/test-ai-teaching-media.mjs scripts/test-ai-teaching-regressions.mjs scripts/test-ai-feedback-clusters.mjs scripts/test-ai-multiple-proposals.mjs scripts/test-ai-change-preflight.mjs scripts/test-ai-catalog-price-identity.mjs scripts/test-ai-teaching-expiration.mjs scripts/test-ai-acceptance-evidence.mjs",
     "test:supabase-s3": "npx --yes deno test --allow-env --allow-read --allow-net --allow-sys supabase/functions/_shared/supabaseS3Storage.test.ts",
     "test:e2e": "playwright test --config=playwright.config.ts && playwright test --config=playwright.i43-real-ocr.config.ts",
     "verify": "npm run lint && npm test && npm run build && npm run check:no-secrets && npm run perf:check && npm audit",
@@ -50,7 +55,7 @@
     "@zxing/browser": "^0.2.0",
     "@zxing/library": "^0.22.0",
     "clsx": "^2.1.1",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.2",
     "fflate": "0.8.3",
     "jsbarcode": "^3.12.3",
     "jspdf": "^4.2.1",
@@ -85,10 +90,14 @@
     "embedded-postgres": "18.4.0-beta.17",
     "jsdom": "26.1.0",
     "standardwebhooks": "^1.0.0",
+    "supabase": "2.114.0",
     "tailwindcss": "^4.1.14",
     "tsx": "^4.23.1",
     "typescript": "~5.8.2",
     "vite": "^6.2.0",
     "vitest": "^4.1.11"
+  },
+  "overrides": {
+    "parse5": "8.1.1"
   }
 }

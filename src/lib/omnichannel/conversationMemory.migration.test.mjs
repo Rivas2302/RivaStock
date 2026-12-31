@@ -169,5 +169,70 @@ let task=(await q("select omni_suggestion_worker('claim',$1,$2) r",[owner,worker
 assert.equal(task.model,'qwen-1.7b');
 assert(task.history.length>0 && task.history.length<=12);
 
+// The unified search excludes only products actually delivered, including
+// when a generation selected more products than the answer displayed.
+const unified=await readFile(new URL('../../../supabase/migrations/20261228210000_ai_document_source_grants.sql',import.meta.url),'utf8');
+for(const [begin,end] of [
+  ['CREATE FUNCTION public.ai_omni_task_state(', 'END $$;'],
+  ['CREATE OR REPLACE FUNCTION public.ai_omni_stock_page(', 'END $function$;'],
+]) {
+  const from=unified.indexOf(begin),to=unified.indexOf(end,from);
+  assert(from>=0 && to>from);
+  await db.exec(unified.slice(from,to+end.length));
+}
+await db.exec(await readFile(new URL('../../../supabase/migrations/20261228230000_ai_unified_catalog_legacy_faq_guard.sql',import.meta.url),'utf8'));
+await q('update omni_settings set agent_faq=$2::jsonb where owner_uid=$1',
+  [owner,JSON.stringify([{question:'Hacen envíos',answer:'Respuesta antigua sin revisar.'}])]);
+assert.equal((await q('select ai_omni_stock_page($1,$2,$3) r',[owner,'¿Hacen envíos?',cc]))[0].r,null);
+assert.equal((await q('select omni_agent_preview($1) r',['Hacen envíos']))[0].r.answer,'Respuesta antigua sin revisar.');
+await q("update omni_settings set agent_faq='[]'::jsonb where owner_uid=$1",[owner]);
+const unifiedChat='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const selected=['dddddddd-dddd-4ddd-8ddd-dddddddddd01','dddddddd-dddd-4ddd-8ddd-dddddddddd02'];
+await q("insert into omni_conversations values ($1,$2,'99999999-9999-4999-8999-999999999999','customer4','suggest',1,now())",[unifiedChat,owner]);
+for(let i=0;i<selected.length;i++) await q(
+  "insert into products(id,user_id,name,category,stock,catalog_only,sale_price) values($1,$2,$3,'Audio',1,false,20000)",
+  [selected[i],owner,'Auricular Prueba '+i]);
+await db.exec('ALTER TABLE omni_suggestions DISABLE TRIGGER USER');
+const sid=(await q("insert into omni_suggestions(owner_uid,conversation_id,version,status,sources) values($1,$2,1,'ready',$3::jsonb) returning id",
+  [owner,unifiedChat,JSON.stringify({stockQuery:'Busco auriculares prueba hasta $30.000',products:selected.map((id,i)=>({id,name:'Auricular Prueba '+i}))})]))[0].id;
+await db.exec('ALTER TABLE omni_suggestions ENABLE TRIGGER USER');
+await q("insert into omni_outbox(owner_uid,conversation_id,request_key,body,status,auto_suggestion_id,auto_product_id) values($1,$2,$3,'Auricular Prueba 0','accepted',$3,$4)",
+  [owner,unifiedChat,sid,selected[0]]);
+const next=(await q('select ai_omni_stock_page($1,$2,$3) r',[owner,'¿Tenés más auriculares prueba?',unifiedChat]))[0].r;
+assert(next.products.some(p=>p.id===selected[1]));
+assert(!next.products.some(p=>p.id===selected[0]));
+
+await db.exec(await readFile(new URL('../../../supabase/migrations/20261228234000_ai_catalog_typo_fallback.sql',import.meta.url),'utf8'));
+const typoSearch=async question=>(await q('select ai_omni_stock_page($1,$2,NULL) r',[owner,question]))[0].r;
+assert.equal((await q("select ai_catalog_one_typo('auriculra','auricular') v"))[0].v,true);
+assert.equal((await q("select ai_catalog_one_typo('s20','s21') v"))[0].v,false);
+const corrected=await typoSearch('Busco auriculr');
+assert.deepEqual(corrected.search_correction,{from:'auriculr',to:'auricular'});
+assert(corrected.products.every(p=>p.name.startsWith('Auricular')));
+assert.equal(await typoSearch('Busco S2O'),null);
+assert.equal(await typoSearch('¿Qué garantía tiene el auriculr?'),null);
+await q("insert into products(id,user_id,name,category,stock,catalog_only,sale_price) values(gen_random_uuid(),$1,'Parlante','Audio',1,false,100), (gen_random_uuid(),$1,'Parlente','Audio',1,false,100)",[owner]);
+assert.equal(await typoSearch('Busco parlunte'),null,'ambiguous corrections must not pick a product');
+assert.equal((await typoSearch('Busco joystick PS3')).search_correction,undefined,'exact search stays unchanged');
+const noPhoto=await typoSearch('Mostrame foto de auricular prueba');
+assert.match(noPhoto.answer,/Algunas opciones no tienen foto/);
+const onlyMissing=(await q('select ai_catalog_photo_notice($1,$2,$3::jsonb) r',[owner,'Foto',
+  JSON.stringify({answer:'Disponible',products:[{id:'x',imageUrl:null}]})]))[0].r;
+assert.match(onlyMissing.answer,/No tengo fotos disponibles/);
+await q('update omni_settings set agent_share_images=false where owner_uid=$1',[owner]);
+const privatePhoto=await typoSearch('Mostrame foto de joystick PS3');
+assert.match(privatePhoto.answer,/No puedo compartir fotos/);
+assert(privatePhoto.products.every(p=>p.imageUrl===null));
+await q('update omni_settings set agent_share_images=true where owner_uid=$1',[owner]);
+const availablePhoto=await typoSearch('Mostrame foto de joystick PS3 negro');
+assert(availablePhoto.products.some(p=>p.imageUrl));
+assert(!availablePhoto.answer.includes('No tengo fotos disponibles'));
+await q("insert into products(id,user_id,name,category,stock,catalog_only,sale_price,image_url) values " +
+  "('12345678-1234-4234-8234-123456789012',$1,'Auricular S20 Rosa','Audio',2,false,21900,'https://test.supabase.co/storage/v1/object/public/a/rosa.jpg')," +
+  "('12345678-1234-4234-8234-123456789013',$1,'Auricular S20 Azul','Audio',2,false,25900,'https://test.supabase.co/storage/v1/object/public/a/azul.jpg')",[owner]);
+const offered=await typoSearch('foto ¿Querés una foto del S20 Rosa?');
+assert.deepEqual(offered.products.map(p=>p.id),['12345678-1234-4234-8234-123456789012']);
+assert.match(offered.products[0].imageUrl,/rosa.jpg/);
+
 } finally { await db.close(); }
 }, 60_000);

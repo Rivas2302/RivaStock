@@ -50,6 +50,13 @@ export default defineConfig(() => {
     define: {
       __RIVASTOCK_BUILD_ID__: JSON.stringify(buildId),
     },
+    // Tests must never depend on a developer's Supabase credentials.
+    test: {
+      env: {
+        VITE_SUPABASE_URL: 'http://127.0.0.1:54321',
+        VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_public_key',
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
@@ -78,6 +85,7 @@ export default defineConfig(() => {
     // The WASM encoder resolves its .wasm next to the module; pre-bundling breaks that path in dev.
     optimizeDeps: {
       exclude: ['@jsquash/webp'],
+      ...(process.env.RIVASTOCK_E2E === '1' ? { entries: ['index.html', 'e2e/fixtures/*.html'] } : {}),
     },
     server: {
       hmr: process.env.DISABLE_HMR !== 'true',

@@ -238,7 +238,7 @@ function AppShell() {
         }}>Actualizar</button>
         {updateBlockedByDraft && <span className="max-w-40 text-[10px]">Guardá o cerrá el formulario antes de actualizar.</span>}
       </div>}
-      <PWAInstallProvider allowInstallPrompt={location.pathname !== '/stock' && location.pathname !== '/catalogo' && !location.pathname.startsWith('/catalogo/') && !location.pathname.startsWith('/p/')}><AppRoutes /></PWAInstallProvider>
+      <PWAInstallProvider allowInstallPrompt={location.pathname !== '/stock' && location.pathname !== '/ia' && location.pathname !== '/catalogo' && !location.pathname.startsWith('/catalogo/') && !location.pathname.startsWith('/p/')}><AppRoutes /></PWAInstallProvider>
     </>
   );
 }

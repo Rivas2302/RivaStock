@@ -1,0 +1,1150 @@
+{
+  "scope": "component_suites_only",
+  "integral_acceptance": false,
+  "base_tree": "fb9b3b32c0599773d18b9a3709949a1e335f5c80",
+  "matrix_sha256": "941ee1f5e658eafdec26f6672f1bcb1f5f53bcca8356261de939ed3b4ecd7519",
+  "suites": [
+    {
+      "path": "tools/rivastock-ai-bridge/test/catalog-sdk-output.test.ts",
+      "kind": "node-ts",
+      "status": "passed",
+      "counts": {
+        "total": 19,
+        "passed": 19,
+        "failed": 0,
+        "skipped": 0
+      },
+      "sha256": "9396a4e752fe8b6a4c747ec68009e789de0916581d8285e8434cfcc6d122041c"
+    },
+    {
+      "path": "tools/rivastock-ai-bridge/test/semantic-eval.test.ts",
+      "kind": "node-ts",
+      "status": "passed",
+      "counts": {
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "skipped": 0
+      },
+      "sha256": "ed3e1bd2c1b8eb5446565e63f040b2a7731d80c498726843fe5d4f57078e3335"
+    }
+  ],
+  "scenarios": [
+    {
+      "number": 1,
+      "reference": "T1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/omni-training.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "reference": "T1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/omni-training.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "reference": "T2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/components/omnichannel/AgentTrainingChat.test.tsx",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "reference": "T2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/components/omnichannel/AgentTrainingChat.test.tsx",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "reference": "T2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/components/omnichannel/AgentTrainingChat.test.tsx",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "reference": "T3",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-teaching-regressions.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "reference": "T2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/components/omnichannel/AgentTrainingChat.test.tsx",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "reference": "T6",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-teaching-expiration.mjs",
+          "status": "not_run"
+        },
+        {
+          "path": "src/components/omnichannel/AgentTrainingChat.test.tsx",
+          "status": "not_run"
+        },
+        {
+          "path": "e2e/ai-teaching.spec.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "reference": "T2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/components/omnichannel/AgentTrainingChat.test.tsx",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 10,
+      "reference": "T3",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-teaching-regressions.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 11,
+      "reference": "T4",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-source-grants.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 12,
+      "reference": "T5",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-legacy-import.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 13,
+      "reference": "M1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/unified-contracts.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 14,
+      "reference": "M1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/unified-contracts.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 15,
+      "reference": "M1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/unified-contracts.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 16,
+      "reference": "M2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/unified-validation.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 17,
+      "reference": "M2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/unified-validation.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 18,
+      "reference": "M1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/unified-contracts.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 19,
+      "reference": "M1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/unified-contracts.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 20,
+      "reference": "M1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/unified-contracts.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 21,
+      "reference": "M3",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-compaction.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 22,
+      "reference": "M3",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-compaction.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 23,
+      "reference": "M3",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-compaction.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 24,
+      "reference": "M3",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-compaction.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 25,
+      "reference": "M4",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-customer-preferences.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 26,
+      "reference": "M4",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-customer-preferences.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 27,
+      "reference": "M3",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-compaction.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 28,
+      "reference": "C1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/unified-contracts.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 29,
+      "reference": "C1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/unified-contracts.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 30,
+      "reference": "C2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/unified-validation.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 31,
+      "reference": "C2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/unified-validation.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 32,
+      "reference": "C7",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/lib/omnichannel/conversationMemory.migration.test.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 33,
+      "reference": "C2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/unified-validation.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 34,
+      "reference": "C1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/unified-contracts.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 35,
+      "reference": "C3",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/quickReply.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 36,
+      "reference": "C12",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/catalog-sdk-output.test.ts",
+          "status": "passed"
+        },
+        {
+          "path": "tools/rivastock-ai-bridge/test/semantic-eval.test.ts",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "number": 37,
+      "reference": "C1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/unified-contracts.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 38,
+      "reference": "C7",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/lib/omnichannel/conversationMemory.migration.test.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 39,
+      "reference": "C4",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/unified-contracts.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 40,
+      "reference": "A1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-confirmed-commerce.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 41,
+      "reference": "A1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-confirmed-commerce.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 42,
+      "reference": "C12",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/catalog-sdk-output.test.ts",
+          "status": "passed"
+        },
+        {
+          "path": "tools/rivastock-ai-bridge/test/semantic-eval.test.ts",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "number": 43,
+      "reference": "K1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/context-budget.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 44,
+      "reference": "K2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-skills.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 45,
+      "reference": "K2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-skills.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 46,
+      "reference": "K2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-skills.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 47,
+      "reference": "K3",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/omni-training.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 48,
+      "reference": "T4",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-source-grants.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 49,
+      "reference": "K5",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/policy-conflict.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 50,
+      "reference": "K2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-skills.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 51,
+      "reference": "K2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-skills.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 52,
+      "reference": "K1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/context-budget.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 53,
+      "reference": "P1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-source-grants.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 54,
+      "reference": "M4",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-customer-preferences.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 55,
+      "reference": "P1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-source-grants.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 56,
+      "reference": "P1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-source-grants.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 57,
+      "reference": "P1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-source-grants.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 58,
+      "reference": "P2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/knowledge-retrieval.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 59,
+      "reference": "P4",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/AuthContext.background-refresh.test.tsx",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 60,
+      "reference": "P1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-source-grants.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 61,
+      "reference": "M4",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-customer-preferences.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 62,
+      "reference": "P3",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-delegation.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 63,
+      "reference": "P3",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-delegation.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 64,
+      "reference": "M4",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-customer-preferences.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 65,
+      "reference": "A2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-internal-agents.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 66,
+      "reference": "A2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-internal-agents.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 67,
+      "reference": "A2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-internal-agents.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 68,
+      "reference": "A2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-internal-agents.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 69,
+      "reference": "A1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-confirmed-commerce.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 70,
+      "reference": "A1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-confirmed-commerce.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 71,
+      "reference": "A1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-confirmed-commerce.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 72,
+      "reference": "A1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-confirmed-commerce.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 73,
+      "reference": "P3",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-delegation.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 74,
+      "reference": "P3",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-delegation.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 75,
+      "reference": "A2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-internal-agents.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 76,
+      "reference": "P3",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-delegation.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 77,
+      "reference": "Q1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "tools/rivastock-ai-bridge/test/benchmark-queue.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 78,
+      "reference": "Q2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/lib/omnichannel/omniCodexIntelligence.migration.test.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 79,
+      "reference": "Q2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/lib/omnichannel/omniCodexIntelligence.migration.test.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 80,
+      "reference": "Q2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/lib/omnichannel/omniCodexIntelligence.migration.test.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 81,
+      "reference": "Q2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/lib/omnichannel/omniCodexIntelligence.migration.test.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 82,
+      "reference": "Q2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/lib/omnichannel/omniCodexIntelligence.migration.test.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 83,
+      "reference": "Q2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/lib/omnichannel/omniCodexIntelligence.migration.test.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 84,
+      "reference": "Q2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/lib/omnichannel/omniCodexIntelligence.migration.test.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 85,
+      "reference": "Q4",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/lib/omnichannel/deliveryEvidence.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 86,
+      "reference": "Q2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/lib/omnichannel/omniCodexIntelligence.migration.test.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 87,
+      "reference": "D1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/lib/teachingAttachment.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 88,
+      "reference": "D1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/lib/teachingAttachment.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 89,
+      "reference": "D1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/lib/teachingAttachment.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 90,
+      "reference": "D1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "src/lib/teachingAttachment.test.ts",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 91,
+      "reference": "D2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-teaching-media.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 92,
+      "reference": "D2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-teaching-media.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 93,
+      "reference": "D2",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-teaching-media.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 94,
+      "reference": "D3",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-marketing-drafts.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 95,
+      "reference": "Z1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-automations.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 96,
+      "reference": "Z1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-automations.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 97,
+      "reference": "Z1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-automations.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 98,
+      "reference": "Z1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-automations.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 99,
+      "reference": "Z1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-automations.mjs",
+          "status": "not_run"
+        }
+      ]
+    },
+    {
+      "number": 100,
+      "reference": "Z1",
+      "integral_status": "Pendiente",
+      "related_suites": [
+        {
+          "path": "scripts/test-ai-automations.mjs",
+          "status": "not_run"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "mode": "local_stub",
+  "without_state": {
+    "samples": 1000,
+    "simulated_provider_calls": 0,
+    "p50_ms": 0.167,
+    "p95_ms": 0.406
+  },
+  "empty_state": {
+    "samples": 1000,
+    "simulated_provider_calls": 0,
+    "p50_ms": 0.223,
+    "p95_ms": 0.431
+  },
+  "catalog_notice": {
+    "samples": 1000,
+    "simulated_provider_calls": 0,
+    "p50_ms": 0.229,
+    "p95_ms": 0.555
+  },
+  "additional_context": {
+    "samples": 1000,
+    "simulated_provider_calls": 1000,
+    "p50_ms": 0.206,
+    "p95_ms": 1.477
+  },
+  "forced": {
+    "samples": 1000,
+    "simulated_provider_calls": 1000,
+    "p50_ms": 0.132,
+    "p95_ms": 0.313
+  },
+  "real_provider_measured": false
+}

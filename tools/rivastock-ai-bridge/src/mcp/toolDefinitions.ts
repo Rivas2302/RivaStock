@@ -12,12 +12,12 @@ const date = { type: 'string', format: 'date' };
 
 export const CHANGE_PREVIEW_TOOL: ReadToolDefinition = {
   name: 'previsualizar_cambio',
-  description: `Previsualiza un cambio posible en RivaStock sin guardar ni modificar datos. Solo usala si el usuario pidió claramente ese cambio. Elegí una acción y enviá únicamente los parámetros exactos permitidos para esa acción; no agregues parámetros que no estén en la lista.\n\nAcciones y parámetros:\n- product.create: requeridos nombre, precio_venta; opcionales categoria, descripcion, stock_inicial, mostrar_en_catalogo.\n- product.update: requeridos product_id y al menos uno de nombre, descripcion, categoria, precio_venta, mostrar_en_catalogo.\n- stock.adjust: requeridos product_id, cantidad, motivo.\n- price.bulk_update: requeridos filtro, tipo, valor; opcional redondeo. filtro requiere exactamente categoria o product_ids.\n- catalog.announcement: requeridos texto, activa.\n- knowledge.create_document: requeridos titulo, contenido_markdown.\nEjemplo: {"accion":"product.update","parametros":{"product_id":"<uuid>","precio_venta":12500}}. La vista previa no crea una propuesta por sí sola; la propuesta requiere que el usuario haya pedido el cambio.`,
+  description: `Previsualiza un cambio posible en RivaStock sin guardar ni modificar datos. Solo usala si el usuario pidió claramente ese cambio. Elegí una acción y enviá únicamente los parámetros exactos permitidos para esa acción; no agregues parámetros que no estén en la lista.\n\nAcciones y parámetros:\n- product.create: requeridos nombre, precio_venta; opcionales categoria, descripcion, stock_inicial, mostrar_en_catalogo.\n- product.update: requeridos product_id y al menos uno de nombre, descripcion, categoria, precio_venta, mostrar_en_catalogo.\n- stock.adjust: requeridos product_id, cantidad, motivo.\n- price.bulk_update: requeridos filtro, tipo, valor; opcional redondeo. filtro requiere exactamente categoria o product_ids.\n- catalog.announcement: requeridos texto, activa.\n- knowledge.create_document: requeridos titulo, contenido_markdown.\n- quote.create y order.create: requeridos customer_id, items [{product_id, quantity}]; opcionales address y valid_days (7, 15, 30). No reservan stock ni cobran.\nEjemplo: {"accion":"product.update","parametros":{"product_id":"<uuid>","precio_venta":12500}}. La vista previa no crea una propuesta por sí sola; la propuesta requiere que el usuario haya pedido el cambio.`,
   module: null,
   inputSchema: {
     type: 'object',
     properties: {
-      accion: { type: 'string', enum: ['product.update', 'product.create', 'stock.adjust', 'price.bulk_update', 'catalog.announcement', 'knowledge.create_document'] },
+      accion: { type: 'string', enum: ['product.update', 'product.create', 'stock.adjust', 'price.bulk_update', 'catalog.announcement', 'knowledge.create_document', 'quote.create', 'order.create'] },
       parametros: { type: 'object' },
     },
     oneOf: [
@@ -40,6 +40,11 @@ export const CHANGE_PREVIEW_TOOL: ReadToolDefinition = {
       { properties: { accion: { const: 'catalog.announcement' }, parametros: { type: 'object', properties: {
         texto: { type: 'string', maxLength: 120 }, activa: { type: 'boolean' },
       }, required: ['texto', 'activa'], additionalProperties: false } }, required: ['accion', 'parametros'] },
+      { properties: { accion: { enum: ['quote.create','order.create'] }, parametros: { type:'object', properties: {
+        customer_id:uuid, items:{type:'array',minItems:1,maxItems:20,items:{type:'object',properties:{product_id:uuid,
+          quantity:{type:'integer',minimum:1,maximum:1000}},required:['product_id','quantity'],additionalProperties:false}},
+        address:{type:'string',maxLength:300},valid_days:{type:'integer',enum:[7,15,30]},
+      },required:['customer_id','items'],additionalProperties:false } },required:['accion','parametros'] },
       { properties: { accion: { const: 'knowledge.create_document' }, parametros: { type: 'object', properties: {
         titulo: { type: 'string', minLength: 1, maxLength: 160 }, contenido_markdown: { type: 'string', minLength: 1, maxLength: 500000 },
       }, required: ['titulo', 'contenido_markdown'], additionalProperties: false } }, required: ['accion', 'parametros'] },
@@ -50,6 +55,7 @@ export const CHANGE_PREVIEW_TOOL: ReadToolDefinition = {
 };
 
 export const READ_TOOLS: ReadToolDefinition[] = [
+  {name:'agente_consultar',description:'Pedí una segunda opinión a un agente autorizado. Usá su ID de la lista de delegación y una consulta concreta con los datos necesarios. El agente responde solo con texto y sin herramientas.',module:null,inputSchema:{type:'object',properties:{agent_id:uuid,consulta:{type:'string',minLength:2,maxLength:1500}},required:['agent_id','consulta'],additionalProperties:false}},
   { name: 'negocio_resumen', description: 'Consulta el resumen y los datos básicos del negocio.', module: null, inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
   { name: 'productos_buscar', description: 'Busca productos y filtra por categoría, stock o datos faltantes.', module: 'stock', inputSchema: { type: 'object', properties: { texto: { type: 'string', maxLength: 120 }, categoria: { type: 'string', maxLength: 120 }, filtro: { type: 'string', enum: ['sin_stock', 'stock_bajo', 'sin_foto', 'sin_precio'] }, orden: { type: 'string', enum: ['nombre', 'precio', 'stock'] }, pagina: { type: 'integer', minimum: 1, maximum: 1000 } }, additionalProperties: false } },
   { name: 'producto_ver', description: 'Consulta la ficha de un producto del negocio.', module: 'stock', inputSchema: { type: 'object', properties: { product_id: uuid }, required: ['product_id'], additionalProperties: false } },
@@ -64,6 +70,8 @@ export const READ_TOOLS: ReadToolDefinition[] = [
   { name: 'lista_revendedores_buscar', description: 'Busca productos de la lista de revendedores; no muestra información del proveedor.', module: 'resellers', inputSchema: { type: 'object', properties: { texto: { type: 'string', maxLength: 120 }, pagina: { type: 'integer', minimum: 1, maximum: 1000 } }, additionalProperties: false } },
   { name: 'stock_movimientos', description: 'Consulta los movimientos recientes de stock de un producto.', module: 'stock', inputSchema: { type: 'object', properties: { product_id: uuid, limite: { type: 'integer', minimum: 1, maximum: 50 } }, required: ['product_id'], additionalProperties: false } },
   { name: 'conocimiento_buscar', description: 'Busca información en los documentos publicados de Conocimientos.', module: 'knowledge', inputSchema: { type: 'object', properties: { consulta: { type: 'string', minLength: 2, maxLength: 500 } }, required: ['consulta'], additionalProperties: false } },
+  { name:'skills_buscar', description:'Busca procedimientos autorizados pertinentes para una tarea.',module:'knowledge',inputSchema:{type:'object',properties:{consulta:{type:'string',minLength:2,maxLength:500}},required:['consulta'],additionalProperties:false} },
+  { name:'skill_leer', description:'Lee los pasos de una Skill encontrada. Continuá con next_offset hasta terminar.',module:'knowledge',inputSchema:{type:'object',properties:{document_id:uuid,version_id:uuid,revision:uuid,offset:{type:'integer',minimum:0,maximum:11999}},required:['document_id','version_id','revision'],additionalProperties:false} },
 ];
 
 export function findReadTool(name: string): ReadToolDefinition | undefined {
@@ -82,6 +90,7 @@ export function validateToolArguments(tool: ReadToolDefinition, value: unknown):
       'product.create': ['nombre', 'precio_venta', 'categoria', 'descripcion', 'stock_inicial', 'mostrar_en_catalogo'],
       'stock.adjust': ['product_id', 'cantidad', 'motivo'], 'price.bulk_update': ['filtro', 'tipo', 'valor', 'redondeo'],
       'catalog.announcement': ['texto', 'activa'], 'knowledge.create_document': ['titulo', 'contenido_markdown'],
+      'quote.create':['customer_id','items','address','valid_days'],'order.create':['customer_id','items','address','valid_days'],
     };
     return args.accion in allowed && Object.keys(params).every((key) => allowed[args.accion as string]?.includes(key))
       && validateChangeParameters(args.accion, params);
@@ -125,6 +134,21 @@ function validateChangeParameters(action: string, params: Record<string, unknown
     }
     case 'catalog.announcement':
       return typeof params.texto === 'string' && params.texto.length <= 120 && typeof params.activa === 'boolean';
+    case 'quote.create':
+    case 'order.create': {
+      if (!isUuid(params.customer_id) || !isOptionalString('address',300)
+        || ('valid_days' in params && (typeof params.valid_days !== 'number' || ![7,15,30].includes(params.valid_days)))
+        || !Array.isArray(params.items) || params.items.length<1 || params.items.length>20) return false;
+      const ids=new Set<string>();
+      return params.items.every((item:unknown)=>{
+        if(!item || typeof item!=='object' || Array.isArray(item))return false;
+        const row=item as Record<string,unknown>;
+        if(Object.keys(row).some(k=>k!=='product_id' && k!=='quantity') || !isUuid(row.product_id)
+          || !Number.isInteger(row.quantity) || Number(row.quantity)<1 || Number(row.quantity)>1000
+          || ids.has(String(row.product_id).toLowerCase()))return false;
+        ids.add(String(row.product_id).toLowerCase());return true;
+      });
+    }
     case 'knowledge.create_document':
       return isString('titulo', 1, 160) && isString('contenido_markdown', 1, 500_000);
     default: return false;

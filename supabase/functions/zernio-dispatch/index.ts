@@ -1,3 +1,4 @@
+import { cleanupTeachingMedia } from '../_shared/teachingMediaCleanup.ts';
 import { cleanupMedia } from '../_shared/omniMediaStorage.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { dispatchOutbox } from '../_shared/omniDispatch.ts';
@@ -30,6 +31,8 @@ Deno.serve(async (req: Request) => {
     catch { /* The lease becomes uncertain after expiry. No blind resend. */ }
   }
   try { await cleanupMedia(db); } catch { /* Cleanup can be retried on the next run. */ }
+  try{await cleanupTeachingMedia(db);}catch{/* Retry on the next dispatch tick. */}
+  await db.rpc('ai_customer_preferences_expire');
   const { error: cleanupError } = await db.rpc('omni_retention_cleanup');
   return Response.json({processed, retentionOk: !cleanupError});
 });

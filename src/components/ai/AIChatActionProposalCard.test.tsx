@@ -12,6 +12,7 @@ vi.mock('../../lib/aiActions', () => ({
 }));
 
 import AIChatActionProposalCard from './AIChatActionProposalCard';
+import { confirmAIChatAction, listAIChatActionRequests } from '../../lib/aiActions';
 
 function request(overrides: Partial<AIChatActionRequest> = {}): AIChatActionRequest {
   return {
@@ -37,6 +38,8 @@ describe('AI chat proposal display', () => {
   afterEach(async () => {
     await act(async () => root.unmount());
     host.remove();
+    vi.useRealTimers();
+    vi.clearAllMocks();
   });
 
   it('uses Spanish field labels and whole-peso formatting, and hides one-item examples', async () => {
@@ -57,5 +60,25 @@ describe('AI chat proposal display', () => {
     expect(host.textContent).toContain('Cable USB');
     expect(host.textContent).toContain('→');
     expect(host.textContent).not.toContain('{"producto"');
+  });
+
+  it('removes confirmation controls when a pending proposal expires', async () => {
+    vi.useFakeTimers();
+    const expires = new Date(Date.now() + 1200).toISOString();
+    await act(async () => root.render(<AIChatActionProposalCard request={request({ expires_at: expires })}/>));
+    expect(host.querySelectorAll('button')).toHaveLength(2);
+    await act(async () => { vi.advanceTimersByTime(1200); });
+    expect(host.textContent).toContain('Venció');
+    expect(host.querySelectorAll('button')).toHaveLength(0);
+  });
+
+  it('keeps the confirmation error when refreshing the proposal also fails', async () => {
+    vi.mocked(confirmAIChatAction).mockRejectedValueOnce(new Error('La propuesta cambió.'));
+    vi.mocked(listAIChatActionRequests).mockRejectedValueOnce(new Error('Sin conexión.'));
+    await act(async () => root.render(<AIChatActionProposalCard request={request()}/>));
+    const confirm = [...host.querySelectorAll('button')].find(button => button.textContent === 'Confirmar')!;
+    await act(async () => { confirm.click(); });
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe('La propuesta cambió.');
+    expect(host.textContent).not.toContain('Hecho');
   });
 });

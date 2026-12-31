@@ -60,7 +60,7 @@ function isUuid(value: unknown): value is string {
 function validateInternalEmbedding(tool: string, args: Record<string, unknown>): boolean {
   if (!('__embedding' in args)) return true;
   const embedding = args.__embedding;
-  return tool === 'conocimiento_buscar' && Array.isArray(embedding) && embedding.length === 384
+  return (tool === 'conocimiento_buscar' || tool === 'skills_buscar') && Array.isArray(embedding) && embedding.length === 384
     && embedding.every((value) => typeof value === 'number' && Number.isFinite(value));
 }
 
@@ -118,10 +118,22 @@ serve(withSupabaseAdminKeyMode(async (req) => {
   if (jobError || !job || !job.chat_id || job.provider !== 'codex') {
     return response({ ok: false, error: 'La tarea ya no está disponible para consultar datos.' }, 409, origin);
   }
+  const { data: agent, error: agentError } = await serviceClient.rpc('ai_agent_job_guard', {
+    p_action:'tool', p_owner:ownerUid, p_worker:body.worker_id, p_job:job.id, p_tool:body.tool,
+  });
+  if (agentError) return response({ ok:false, error:'El agente no tiene permiso para esta herramienta.' },403,origin);
 
+  if(body.tool==='agente_consultar' && agent?.restricted!==true)
+    return response({ok:false,error:'Herramienta no autorizada.'},403,origin);
   const fullArgs = body.args as Record<string, unknown>;
   const isInternalProposal = body.tool === 'proponer_desde_preview';
   const isPreview = body.tool === CHANGE_PREVIEW_TOOL.name;
+  if (agent?.restricted && (isPreview || isInternalProposal)) {
+    const {error}=await serviceClient.rpc('ai_agent_commercial_guard',{
+      p_owner:ownerUid,p_worker:body.worker_id,p_job:job.id,p_tool:body.tool,p_action:fullArgs.accion,
+    });
+    if(error) return response({ok:false,error:'La acción no está autorizada para este agente.'},403,origin);
+  }
   const tool = isPreview ? CHANGE_PREVIEW_TOOL : findReadTool(body.tool);
   if (!tool && !isInternalProposal) return response({ ok: false, error: 'La herramienta no está disponible.' }, 400, origin);
   if (isPreview && !validateToolArguments(CHANGE_PREVIEW_TOOL, fullArgs)) {
@@ -133,6 +145,10 @@ serve(withSupabaseAdminKeyMode(async (req) => {
   }
   const args = { ...fullArgs };
   delete args.__embedding;
+  const delegateStamp=body.tool==='agente_consultar' ? args.__stamp : undefined;
+  if(body.tool==='agente_consultar') delete args.__stamp;
+  if(delegateStamp!==undefined && (typeof delegateStamp!=='string' || !/^[0-9a-f]{32}$/.test(delegateStamp)))
+    return response({ok:false,error:'Consulta inválida.'},400,origin);
   if (tool?.module) {
     const { data: enabled, error } = await serviceClient.rpc('business_module_enabled', { p_owner: ownerUid, p_module: tool.module });
     if (error || enabled !== true) return response({ ok: false, error: 'El módulo necesario no está incluido en el plan.' }, 403, origin);
@@ -153,10 +169,15 @@ serve(withSupabaseAdminKeyMode(async (req) => {
 
   const startedAt = Date.now();
   if (isInternalProposal) {
-    const { data, error } = await serviceClient.rpc('ai_action_propose', {
-      p_owner: ownerUid, p_job_id: job.id, p_chat_id: job.chat_id,
-      p_action_key: fullArgs.accion, p_params: fullArgs.parametros,
-    });
+    const { data, error } = agent?.restricted
+      ? await serviceClient.rpc('ai_agent_commercial_propose',{
+        p_owner:ownerUid,p_worker:body.worker_id,p_job:job.id,p_chat:job.chat_id,
+        p_action:fullArgs.accion,p_params:fullArgs.parametros,
+      })
+      : await serviceClient.rpc('ai_action_propose', {
+        p_owner: ownerUid, p_job_id: job.id, p_chat_id: job.chat_id,
+        p_action_key: fullArgs.accion, p_params: fullArgs.parametros,
+      });
     if (error) return response({ ok: false, error: 'No se pudo preparar la propuesta.' }, 409, origin);
     return response({ ok: true, data, truncated: false }, 200, origin);
   }
@@ -173,10 +194,18 @@ serve(withSupabaseAdminKeyMode(async (req) => {
   let result: unknown;
   let errorMessage: string | null = null;
   try {
-    const { data, error } = isPreview
+    const { data, error } = tool?.name==='agente_consultar'
+      ? await serviceClient.rpc('ai_agent_delegate_context',{
+        p_owner:ownerUid,p_worker:body.worker_id,p_job:job.id,p_target:args.agent_id,p_stamp:delegateStamp??null,
+      })
+      : isPreview
       ? await serviceClient.rpc('ai_action_preview', { p_owner: ownerUid, p_action_key: args.accion, p_params: args.parametros })
+      : tool?.name === 'skills_buscar' || tool?.name === 'skill_leer'
+        ? await serviceClient.rpc('ai_agent_skill_read', {
+          p_owner: ownerUid,p_worker:body.worker_id,p_job_id:job.id,p_tool:tool.name,p_args:fullArgs,
+        })
       : tool?.name === 'conocimiento_buscar'
-        ? await serviceClient.rpc('ai_tool_knowledge_search', {
+        ? await serviceClient.rpc(agent?.restricted ? 'ai_agent_knowledge_search' : 'ai_tool_knowledge_search', {
           p_owner: ownerUid, p_worker: body.worker_id, p_job_id: job.id, p_args: fullArgs,
         })
         : await serviceClient.rpc(`ai_tool_${tool!.name}`, { p_owner: ownerUid, p_args: fullArgs });

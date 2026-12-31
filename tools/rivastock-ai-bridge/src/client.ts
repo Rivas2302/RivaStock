@@ -103,7 +103,7 @@ export class BridgeClient {
   }
 
   async jobContext(workerId: string, jobId: string): Promise<AIJobContext> {
-    return this.post('worker_context', { worker_id: workerId, job_id: jobId });
+    return this.post('worker_context', { worker_id: workerId, job_id: jobId, internal_agent_protocol: 1 });
   }
 
   async chatTombstones(workerId: string): Promise<AIChatTombstone[]> {

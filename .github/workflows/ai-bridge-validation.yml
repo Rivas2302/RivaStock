@@ -1,6 +1,18 @@
 name: AI Bridge release validation
 
 on:
+  push:
+    branches: [feat/ia-unificada-luna]
+    paths-ignore:
+      - 'docs/ai/AVANCE_IA_UNIFICADA_LUNA.md'
+      - 'docs/ai/CIERRE_PRODUCCION_IA_UNIFICADA_LUNA.md'
+      - 'docs/ai/MATRIZ_ACEPTACION_IA_UNIFICADA_LUNA.md'
+      - 'docs/ai/VALIDACION_IA_UNIFICADA_LUNA.md'
+      - 'docs/ai/PROCEDIMIENTO_RESPALDO_DESPLIEGUE_LUNA.md'
+      - 'scripts/test-ai-bridge-signed-lifecycle.mjs'
+      - 'scripts/fixtures/ai-bridge-windows-transport.mjs'
+      - '.github/workflows/ai-bridge-validation.yml'
+      - '.github/workflows/ai-bridge-signed-windows.yml'
   pull_request:
     branches: [main]
     paths:
@@ -8,9 +20,22 @@ on:
       - 'src/components/ai/BridgeControlPanel*'
       - 'src/lib/aiBridge*'
       - 'src/pages/AIHub.tsx'
+      - 'src/components/ai/**'
+      - 'src/components/knowledge/**'
+      - 'src/components/omnichannel/**'
+      - 'src/lib/omnichannel/**'
       - 'supabase/functions/ai-bridge/**'
+      - 'supabase/functions/omni-worker/**'
       - 'supabase/migrations/*ai_bridge_control.sql'
+      - 'supabase/migrations/*ai_*.sql'
       - 'scripts/*ai-bridge*'
+      - 'scripts/test-ai-*.mjs'
+      - 'scripts/fixtures/ai-*'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'e2e/ai-*.spec.ts'
+      - 'e2e/fixtures/ai-*.*'
+      - 'playwright.ai-unified.config.ts'
       - 'public/downloads/rivastock-ai-bridge-updater.ps1'
       - '.github/workflows/ai-bridge-validation.yml'
 
@@ -18,8 +43,38 @@ permissions:
   contents: read
 
 jobs:
-  app:
+  isolated-supabase:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[signed-lifecycle]') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Checkout source without submodules
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git init .
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '[:space:]')
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-recurse-submodules --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git -c advice.detachedHead=false checkout --detach --no-recurse-submodules FETCH_HEAD
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - name: Install isolated Bridge dependencies
+        run: npm --prefix tools/rivastock-ai-bridge ci --no-audit --no-fund
+      - name: Install isolated browser
+        run: npx playwright install --with-deps chromium
+      - name: Verify disposable Supabase SQL and browser flows without provider or channels
+        run: node scripts/ci-ai-isolated.mjs
+
+  app:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[signed-lifecycle]') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       # The repository contains historical gitlinks without .gitmodules.
       # Fetch only the requested commit without initializing submodules.
@@ -44,18 +99,44 @@ jobs:
         run: npm run lint
       - if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
         env:
-          VITE_SUPABASE_URL: https://example.supabase.co
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test_public_key
         run: npm test
+      - name: Verify acceptance evidence collector
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
+        run: npm run test:ai-acceptance-evidence -- --only T1,T2,M3,Q1,I1 --output acceptance-evidence-ci.json
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
+        run: npm run test:ai-worker-postgres
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
+        run: npm run test:ai-isolated-guards
+      - name: Parse Windows isolated validation launcher
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          foreach ($file in @('scripts/windows/validate-ai-integral.ps1','scripts/windows/close-ai-isolated.ps1',
+            'scripts/windows/ai-docker-loopback.psm1','scripts/windows/test-ai-docker-loopback.ps1')) {
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path $file).Path, [ref]$tokens, [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) { throw 'Invalid PowerShell launcher' }
+          }
+          & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/windows/test-ai-docker-loopback.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Windows Docker loopback checks failed' }
       - if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
         run: npm run check:no-secrets
       - id: build
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.worker-install.outcome == 'success' }}
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test_public_key
         run: npm run build
       - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: npm run perf:check
 
   worker:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[signed-lifecycle]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -84,6 +165,50 @@ jobs:
         run: npm run typecheck
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: tools/rivastock-ai-bridge
+        run: npm run test:generator-regressions
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: tools/rivastock-ai-bridge
         run: npm test
+      - name: Verify Windows Luna validation preflight without a session
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.install.outcome == 'success' }}
+        shell: pwsh
+        env:
+          AI_BRIDGE_CODEX_HOME: ${{ runner.temp }}/rivastock-no-session
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'rivastock-validation-test'
+          & .\tools\rivastock-ai-bridge\windows\validate-luna.ps1 -OutputDirectory $output
+          if ($LASTEXITCODE -ne 2) { throw 'Expected blocked preflight exit code 2' }
+          $summaries = @(Get-ChildItem -Path $output -Recurse -Filter 'summary.json')
+          if ($summaries.Count -ne 1) { throw 'Expected one validation summary' }
+          $summary = Get-Content -Raw $summaries[0].FullName | ConvertFrom-Json
+          if ($summary.status -ne 'blocked' -or $summary.model_evaluated -ne 0) { throw 'Invalid preflight result' }
+          exit 0
       - if: ${{ !cancelled() && runner.os == 'Windows' && steps.install.outcome == 'success' }}
         run: node --test scripts/test-ai-bridge-legacy-updater.mjs
+
+  browser:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[signed-lifecycle]') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout source without submodules
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git init .
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '[:space:]')
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-recurse-submodules --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git -c advice.detachedHead=false checkout --detach --no-recurse-submodules FETCH_HEAD
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - if: ${{ runner.os == 'Linux' }}
+        run: npx playwright install --with-deps chromium
+      - if: ${{ runner.os == 'Windows' }}
+        run: npx playwright install chromium
+      - run: npm run test:e2e:ai-unified

@@ -3,13 +3,28 @@ export interface CatalogBotSource {
   section_path: string;
   content: string;
 }
+export interface CatalogBotSkill {
+  document_id:string; version_id:string; revision:string; title:string; description:string; steps:string;
+}
+
+export interface CatalogBotVariant {
+  groupId: string;
+  name: string;
+  attribute: string;
+  value: string;
+}
 
 export interface CatalogBotProduct {
+  /** Stable products.id. A color or other sellable variant has its own id. */
+  id?: string;
+  variant?: CatalogBotVariant | null;
   name: string;
   category: string;
   description: string;
   availability: 'in_stock' | 'out_of_stock';
   price: number | null;
+  /** Present only when the catalog lookup evaluated photo-sharing permission. */
+  imageUrl?: string | null;
 }
 
 export type AgentTextModel = 'qwen-0.6b' | 'qwen-1.7b' | 'codex-luna' | 'codex-sol' | 'codex-astra';

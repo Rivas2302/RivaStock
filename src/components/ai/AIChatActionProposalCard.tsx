@@ -12,18 +12,20 @@ const ACTION_LABELS: Record<string, string> = {
   'price.bulk_update': 'Actualizar precios',
   'catalog.announcement': 'Cambiar la cinta de anuncios',
   'knowledge.create_document': 'Crear borrador en Conocimientos',
+  'quote.create':'Preparar presupuesto','order.create':'Preparar pedido',
 };
 
 const FIELD_LABELS: Record<string, string> = {
   nombre: 'Nombre', descripcion: 'Descripción', categoria: 'Categoría', precio_venta: 'Precio de venta',
   stock: 'Stock', mostrar_en_catalogo: 'Mostrar en catálogo', cantidad: 'Cantidad', texto: 'Texto',
+  cliente: 'Cliente', total: 'Total', direccion: 'Dirección', dias_vigencia: 'Días de vigencia',
   activa: 'Activa', titulo: 'Título', contenido: 'Contenido', tipo: 'Tipo', valor: 'Valor',
 };
 
 function printable(value: unknown, field = ''): string {
   if (value === null || value === undefined || value === '') return '—';
   if (typeof value === 'boolean') return value ? 'Sí' : 'No';
-  if (field === 'precio_venta' && typeof value === 'number' && Number.isFinite(value)) {
+  if (['precio_venta', 'total'].includes(field) && typeof value === 'number' && Number.isFinite(value)) {
     return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(value);
   }
   if (typeof value === 'string' || typeof value === 'number') return String(value);
@@ -82,8 +84,17 @@ export default function AIChatActionProposalCard({
   const [request, setRequest] = useState<AIChatActionRequest | null>(initialRequest ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [clock, refreshClock] = useState(0);
 
   useEffect(() => { if (initialRequest) setRequest(initialRequest); }, [initialRequest]);
+
+  useEffect(() => {
+    if (request?.status !== 'pending' || !request.expires_at) return;
+    const expiresAt = Date.parse(request.expires_at);
+    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) return;
+    const timer = window.setTimeout(() => refreshClock(value => value + 1), Math.min(60_000, expiresAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [request?.status, request?.expires_at, clock]);
 
   useEffect(() => {
     if (initialRequest || !requestId) return;
@@ -115,7 +126,8 @@ export default function AIChatActionProposalCard({
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo confirmar la propuesta.');
-      await reload();
+      // A failed refresh must not hide the original confirmation error.
+      try { await reload(); } catch { /* Keep the last verified proposal visible. */ }
     } finally { setBusy(false); }
   };
 
@@ -158,11 +170,16 @@ export default function AIChatActionProposalCard({
       </p>
     </header>
     {typeof request.draft_content.count === 'number' && <p className="mt-2 text-xs font-semibold">Alcanza {request.draft_content.count} {request.draft_content.count === 1 ? 'elemento' : 'elementos'}.</p>}
-    {(before.length > 0 || after.length > 0) && <div className="mt-3 grid gap-3 sm:grid-cols-2">
+    {['quote.create','order.create'].includes(request.action_key) && <div className="mt-3 space-y-1 rounded-lg bg-[var(--brand-soft)] p-3 text-xs">
+      {after.filter(([key])=>key!=='items'&&key!=='customer_id').map(([key,value])=><p key={key}><strong>{fieldLabel(key)}:</strong> {printable(value,key)}</p>)}
+      {samples.map((sample,index)=><SampleDetails key={index} sample={sample} actionKey={request.action_key}/>)}
+      <p>La confirmación crea el registro. No reserva stock, cobra ni envía mensajes.</p>
+    </div>}
+    {!['quote.create','order.create'].includes(request.action_key) && (before.length > 0 || after.length > 0) && <div className="mt-3 grid gap-3 sm:grid-cols-2">
       {before.length > 0 && <div className="rounded-lg bg-[var(--surface-muted)] p-2.5"><p className="text-[11px] font-bold uppercase tracking-wide text-[var(--ink-muted)]">Antes</p>{before.map(([key, value]) => <p key={key} className="mt-1 break-words text-xs"><span className="font-semibold">{fieldLabel(key)}:</span> {printable(value, key)}</p>)}</div>}
       {after.length > 0 && <div className="rounded-lg bg-[var(--brand-soft)] p-2.5"><p className="text-[11px] font-bold uppercase tracking-wide text-[var(--ink-muted)]">Después</p>{after.map(([key, value]) => <p key={key} className="mt-1 break-words text-xs"><span className="font-semibold">{fieldLabel(key)}:</span> {printable(value, key)}</p>)}</div>}
     </div>}
-    {samples.length > 0 && request.draft_content.count !== 1 && <div className="mt-3 space-y-1.5"><p className="text-xs font-bold">Ejemplos</p>{samples.slice(0, 5).map((sample, index) => <SampleDetails key={index} sample={sample} actionKey={request.action_key}/>)}</div>}
+    {samples.length > 0 && request.draft_content.count !== 1 && !['quote.create','order.create'].includes(request.action_key) && <div className="mt-3 space-y-1.5"><p className="text-xs font-bold">Ejemplos</p>{samples.slice(0, 5).map((sample, index) => <SampleDetails key={index} sample={sample} actionKey={request.action_key}/>)}</div>}
     {request.status === 'failed' && request.error && <p role="alert" className="mt-3 rounded-lg bg-[var(--danger-surface)] p-2.5 text-xs text-[var(--danger-ink)]">{request.error}</p>}
     {error && <p role="alert" className="mt-3 rounded-lg bg-[var(--danger-surface)] p-2.5 text-xs text-[var(--danger-ink)]">{error}</p>}
     {pending && <div className="mt-3 flex flex-wrap justify-end gap-2">

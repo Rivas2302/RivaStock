@@ -1,4 +1,5 @@
 import AgentTrainingPanel from './AgentTrainingPanel';
+import CustomerMemoryPanel from './CustomerMemoryPanel';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, ChevronDown, History, Inbox, Instagram, Link2, LoaderCircle,
@@ -236,6 +237,7 @@ export default function ChannelsPanel() {
     </section>
 
     <AgentTrainingPanel />
+    <CustomerMemoryPanel />
     <section aria-labelledby="preferences-title" className="space-y-3">
       <h3 id="preferences-title" className="text-base font-semibold">Asistencia y privacidad</h3>
       <div className={'divide-y rounded-2xl border bg-[var(--surface)] ' + line + ' divide-[var(--line)]'}>

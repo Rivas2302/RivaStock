@@ -9,7 +9,8 @@ import { codexMcpConfig } from '../src/providers.ts';
 
 test('all published read tools carry honest, idempotent read-only annotations', () => {
   const definitions = readToolMcpDefinitions();
-  assert.equal(definitions.length, 14);
+  assert.equal(definitions.length, new Set(READ_TOOLS.map(tool => tool.name)).size);
+  assert.ok(definitions.some(tool => tool.name === 'agente_consultar'));
   assert.ok(definitions.every((tool) => tool.annotations.readOnlyHint === true
     && tool.annotations.destructiveHint === false && tool.annotations.idempotentHint === true));
   assert.equal(READ_TOOLS.some((tool) => tool.name === 'pedido_ver'), true);
@@ -27,10 +28,14 @@ test('change proposals publish exact parameter lists and reject unlisted keys', 
   assert.equal(validateToolArguments(CHANGE_PREVIEW_TOOL, {
     accion: 'product.update', parametros: { product_id: '00000000-0000-4000-8000-000000000000', mostrar_en_catalogo: false },
   }), true);
-  const schema = CHANGE_PREVIEW_TOOL.inputSchema as { oneOf: Array<{ properties: Record<string, { const: string; }>; }>; };
-  assert.deepEqual(schema.oneOf.map((choice) => choice.properties.accion.const).sort(), [
-    'catalog.announcement', 'knowledge.create_document', 'price.bulk_update', 'product.create', 'product.update', 'stock.adjust',
+  const schema = CHANGE_PREVIEW_TOOL.inputSchema as { oneOf: Array<{ properties: Record<string, { const?: string; enum?: string[] }> }> };
+  assert.deepEqual(schema.oneOf.flatMap(choice => choice.properties.accion.enum ?? [choice.properties.accion.const!]).sort(), [
+    'catalog.announcement', 'knowledge.create_document', 'order.create', 'price.bulk_update', 'product.create', 'product.update', 'quote.create', 'stock.adjust',
   ]);
+  const commercial = {customer_id:'10000000-0000-4000-8000-000000000001',items:[{product_id:'20000000-0000-4000-8000-000000000001',quantity:2}]};
+  assert.equal(validateToolArguments(CHANGE_PREVIEW_TOOL,{accion:'quote.create',parametros:commercial}),true);
+  assert.equal(validateToolArguments(CHANGE_PREVIEW_TOOL,{accion:'order.create',parametros:{...commercial,valid_days:'15'}}),false);
+  assert.equal(validateToolArguments(CHANGE_PREVIEW_TOOL,{accion:'quote.create',parametros:{...commercial,items:[...commercial.items,...commercial.items]}}),false);
 });
 
 test('MCP child receives only a one-turn pipe, nonce, and required system paths', () => {

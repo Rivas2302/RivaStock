@@ -5,7 +5,8 @@ import { contactIdentity } from '../_shared/contact-identity.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { isChannel, record, readBytesLimited } from '../_shared/omnichannel.ts';
 import { providerId, ZernioError, ZernioV2 } from '../_shared/zernio.ts';
-import { dispatchOutbox, formatReplyText } from '../_shared/omniDispatch.ts';
+import { dispatchOutbox } from '../_shared/omniDispatch.ts';
+import { deliveryCandidate } from '../_shared/omniDeliveryEvidence.ts';
 import { importHistoryPage } from '../_shared/omniHistory.ts';
 import { forwardMessage } from '../_shared/omniForward.ts';
 
@@ -119,7 +120,7 @@ async function attachment(owner: string, messageId: string, index: number, origi
 }
 async function reconcile(owner: string, id: string, confirmId: unknown): Promise<Record<string, unknown>> {
   if (!db) throw new Error('config');
-  const { data: out, error } = await db.from('omni_outbox').select('conversation_id,body,media_id,created_at,status,reply_to_external_id,reply_to_platform_id,reply_preview')
+  const { data: out, error } = await db.from('omni_outbox').select('conversation_id,body,media_id,auto_product_id,auto_product_price,created_at,status,reply_to_external_id,reply_to_platform_id,reply_preview')
     .eq('owner_uid',owner).eq('id',id).single();
   if (error || !out || out.status !== 'uncertain') throw new Error('outbox');
   const { data: conv, error: ce } = await db.from('omni_conversations').select('external_id,connection_id')
@@ -130,26 +131,13 @@ async function reconcile(owner: string, id: string, confirmId: unknown): Promise
   if (ae || !conn) throw new Error('account');
   const result = await provider.request(`/conversations/${encodeURIComponent(conv.external_id)}/messages?accountId=${encodeURIComponent(conn.account_id)}&limit=100`);
   const rows = Array.isArray(result.data) ? result.data : [];
-  const start = Date.parse(out.created_at);
   const {data: media} = out.media_id ? await db.from('omni_media_uploads').select('filename,kind')
     .eq('owner_uid',owner).eq('id',out.media_id).maybeSingle() : {data:null};
-  const matches = rows.map(record).filter((m): m is Record<string,unknown> => {
-    if (!m || m.direction !== 'outgoing' || typeof m.id !== 'string') return false;
-    if (out.media_id) {
-      if (!media || !Array.isArray(m.attachments) || !m.attachments.some(a => {
-        const v=record(a); return !!v && v.type === media.kind && (v.filename === media.filename || v.name === media.filename);
-      })) return false;
-    } else {
-      const native=conn.channel === 'whatsapp' && typeof out.reply_to_platform_id === 'string'
-        && /^wamid\.[a-zA-Z0-9_.:+/=-]{1,194}$/.test(out.reply_to_platform_id);
-      const expected=out.reply_to_external_id && !native ? formatReplyText(out.body,out.reply_preview) : out.body;
-      if (m.message !== expected) return false;
-    }
-    const at = Date.parse(String(m.createdAt ?? ''));
-    return Number.isFinite(at) && at >= start - 30_000 && at <= start + 300_000;
-  });
-  if (matches.length !== 1) return { candidate: null };
-  const candidate = matches[0];
+  const photo = out.auto_product_id ? await db.rpc('omni_agent_photo', {
+    p_owner:owner,p_product:out.auto_product_id,p_price:out.auto_product_price,
+  }) : {data:null,error:null};
+  const candidate = deliveryCandidate(rows,out,conn.channel,media,typeof photo.data === 'string' ? photo.data : null,conv.external_id);
+  if (!candidate) return { candidate: null };
   if (confirmId !== undefined) {
     if (confirmId !== candidate.id) throw new Error('candidate changed');
     const { data, error: re } = await db.rpc('omni_outbox_reconcile',{p_owner:owner,p_id:id,p_message:candidate.id});

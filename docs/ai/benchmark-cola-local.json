@@ -1,0 +1,53 @@
+{
+  "scope": "Cola local con proveedor simulado de 8 ms, tarea de fondo de 30 ms y un reintento por carga. Sin red ni modelo real.",
+  "results": [
+    {
+      "conversations": 1,
+      "turns": 4,
+      "retries": 1,
+      "wall_ms": 43.95,
+      "total_median_ms": 8.25,
+      "total_p95_ms": 16.37,
+      "wait_p95_ms": 0.02,
+      "provider_p95_ms": 16.3,
+      "cpu_ms": 5.32,
+      "rss_mib": 65
+    },
+    {
+      "conversations": 5,
+      "turns": 20,
+      "retries": 1,
+      "wall_ms": 104.69,
+      "total_median_ms": 22.66,
+      "total_p95_ms": 38.23,
+      "wait_p95_ms": 29.99,
+      "provider_p95_ms": 8.53,
+      "cpu_ms": 1.73,
+      "rss_mib": 65
+    },
+    {
+      "conversations": 10,
+      "turns": 40,
+      "retries": 1,
+      "wall_ms": 191.2,
+      "total_median_ms": 41.19,
+      "total_p95_ms": 55.42,
+      "wait_p95_ms": 47.07,
+      "provider_p95_ms": 10.79,
+      "cpu_ms": 2.88,
+      "rss_mib": 65
+    },
+    {
+      "conversations": 25,
+      "turns": 100,
+      "retries": 1,
+      "wall_ms": 443.11,
+      "total_median_ms": 102.35,
+      "total_p95_ms": 111.58,
+      "wait_p95_ms": 103.37,
+      "provider_p95_ms": 10.29,
+      "cpu_ms": 5.87,
+      "rss_mib": 65
+    }
+  ]
+}
