@@ -1,10 +1,11 @@
 import { lazyWithRetry } from '../lib/lazyWithRetry';
 import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Bot, Brain, Cable, Check, ChevronRight, Clock3, ClipboardCheck, Copy, Database, Download, Library, Loader2, ListChecks, MessageSquare, Monitor, ShieldAlert, Sparkles, Trash2, Wand2, Zap } from 'lucide-react';
+import { Bot, Check, ChevronRight, Clock3, Copy, Database, Download, Loader2, Monitor, ShieldAlert, Sparkles, Trash2, Zap } from 'lucide-react';
 import { useAuth } from '../AuthContext';
 import { useBusinessWriteAccess } from '../hooks/useBusinessWriteAccess';
 import AIChats from '../components/AIChats';
+import AISectionNavigation, { AISectionTabs, getAIHubView } from '../components/ai/AISectionNavigation';
 import ConnectionBadge from '../components/ai/ConnectionBadge';
 import CodexUsagePanel from '../components/ai/CodexUsagePanel';
 import KnowledgeSources from '../components/ai/KnowledgeSources';
@@ -122,13 +123,7 @@ export default function AIHub() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
-  const [view, setView] = useState<MobileAIHubView>(() => {
-    const initialView = searchParams.get('view');
-    if (isOwner && initialView === 'actions') return 'actions';
-    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches
-      && ['tasks', 'library', 'connection', 'memory'].includes(initialView ?? '')) return initialView as MobileAIHubView;
-    return 'chats';
-  });
+  const view = getAIHubView(searchParams.get('view'));
   const [selectedMemoryId, setSelectedMemoryId] = useState<string | null>(null);
   const [sourceChatId, setSourceChatId] = useState<string | null>(null);
   const [mobileChatFullScreen, setMobileChatFullScreen] = useState(() => Boolean(searchParams.get('chat')));
@@ -141,26 +136,21 @@ export default function AIHub() {
   mobileJobsRef.current = mergeJobsById(recentJobs, knowledgeOrganizeJobs);
 
   const navigateView = (next: MobileAIHubView) => {
-    setView(next);
     if (next !== 'chats') setSourceChatId(null);
     setMobileChatFullScreen(false);
-    const isMobile = window.matchMedia('(max-width: 1023px)').matches;
     setSearchParams(current => {
       const updated = new URLSearchParams(current);
-      if (isMobile) {
-        updated.set('view', next);
-        updated.delete('chat');
-        updated.delete('task');
-        updated.delete('new');
-        updated.delete('repeat');
-      } else if (next === 'actions') updated.set('view', 'actions');
-      else updated.delete('view');
+      if (next === 'chats') updated.delete('view');
+      else updated.set('view', next);
+      updated.delete('chat');
+      updated.delete('task');
+      updated.delete('new');
+      updated.delete('repeat');
       return updated;
-    }, { replace: !isMobile });
+    });
   };
 
   const setMobileChatLocation = (chatId: string, replace = false) => {
-    setView('chats');
     setMobileChatFullScreen(true);
     setSourceChatId(null);
     setSearchParams((current) => {
@@ -271,13 +261,6 @@ export default function AIHub() {
     }
   };
 
-  useEffect(() => {
-    if (!window.matchMedia('(max-width: 1023px)').matches) return;
-    const value = searchParams.get('view');
-    const next: MobileAIHubView = value === 'tasks' || value === 'library' || value === 'connection' || value === 'memory'
-      || value === 'actions' && isOwner ? value : 'chats';
-    setView(next);
-  }, [isOwner, searchParams]);
 
   const refreshRecent = useCallback(async () => {
     const mobile = window.matchMedia('(max-width: 1023px)').matches;
@@ -680,7 +663,7 @@ export default function AIHub() {
       <header className="hidden flex-wrap items-center justify-between gap-4 lg:flex">
         <div>
           <p className="mb-1 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--brand)]"><Sparkles size={15}/>RivaStock AI</p>
-          <h2 className="page-heading text-2xl font-bold md:text-3xl">IA</h2>
+          <h2 className="page-heading text-2xl font-bold md:text-3xl">Centro de IA</h2>
           <p className="mt-1 text-sm text-[var(--ink-muted)]">Chats, tareas y conocimiento de tu negocio en un solo lugar.</p>
         </div>
         <button type="button" onClick={() => navigateView('connection')} className="inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm font-semibold shadow-sm transition hover:border-[var(--line-strong)]" aria-label={`Estado de la PC: ${bridgeState === null ? 'consultando' : bridgeState === 'idle' ? 'conectada' : bridgeState === 'busy' ? 'ocupada' : 'desconectada'}. Abrir conexión`}>
@@ -691,17 +674,16 @@ export default function AIHub() {
 
       {error && !(view === 'tasks' && mobileTaskViewport) && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{error}</p>}
 
-      <nav className="hidden gap-1 overflow-x-auto border-b border-[var(--line)] lg:flex" aria-label="Secciones de IA">
-        {([
-          { id: 'chats', label: 'Chats', icon: MessageSquare },
-          { id: 'tasks', label: 'Tareas', icon: ListChecks },
-          ...(isOwner ? [{ id: 'actions' as const, label: 'Acciones', icon: ClipboardCheck }] : []),
-          { id: 'library', label: 'Skills', icon: Wand2 },
-          { id: 'memory', label: 'Memoria', icon: Brain },
-          { id: 'connection', label: 'Conexión', icon: Cable },
-        ] as const).map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => navigateView(id)} aria-current={view === id ? 'page' : undefined} className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${view === id ? 'border-[var(--brand)] text-[var(--brand)]' : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]'}`}><Icon size={17}/>{label}</button>)}
-        <Link to="/ia/conocimientos" className="inline-flex shrink-0 items-center gap-2 border-b-2 border-transparent px-4 py-3 text-sm font-semibold text-[var(--ink-muted)] transition-colors hover:text-[var(--ink)]"><Library size={17}/>Conocimientos</Link>
-      </nav>
+      <div className="hidden lg:block"><AISectionNavigation/></div>
+      {(view === 'tasks' || view === 'actions') && <div className="hidden lg:block"><AISectionTabs label="Actividad" active={`/ia?view=${view}`} items={[
+        {to:'/ia?view=tasks',label:'Tareas'}, {to:'/ia?view=actions',label:'Acciones por revisar'}, {to:'/ia/conocimientos/automatizaciones',label:'Automatizaciones'},
+      ]}/></div>}
+      {(view === 'library' || view === 'memory') && <div className="hidden lg:block"><AISectionTabs label="Conocimientos" active={`/ia?view=${view}`} items={[
+        {to:'/ia/conocimientos',label:'Documentos'}, {to:'/ia?view=library',label:'Skills'}, {to:'/ia?view=memory',label:'Memoria de chats internos'},
+      ]}/></div>}
+      {view === 'connection' && <div className="hidden lg:block"><AISectionTabs label="Configuración" active="/ia?view=connection" items={[
+        {to:'/ia?view=connection',label:'Conexión del Bridge'}, {to:'/ia/conocimientos/admin',label:'Administración de conocimientos'},
+      ]}/></div>}
 
       {view === 'chats' && <AIChats
         initialChatId={window.innerWidth < 1024

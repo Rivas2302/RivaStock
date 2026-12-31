@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { FlaskConical, Send, AlertCircle } from 'lucide-react';
 import { rpc } from '../../lib/omnichannel/api';
 
 type Turn = { id:string; proposal:string|null; status:string };
@@ -79,8 +80,8 @@ export default function TeachingSimulator() {
     catch {setError('No se pudo cancelar la prueba.');}
   }
   return <section className="space-y-4">
-    <h2 className="text-lg font-bold">Probar enseñanza</h2>
-    <p className="text-sm text-[var(--ink-muted)]">Compará dos conversaciones independientes con un catálogo sintético. No se envían mensajes ni se crean pedidos.</p>
+    <div className="flex items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]"><FlaskConical size={23}/></span><div><h2 className="text-lg font-bold">Probar una conversación</h2><p className="text-sm text-[var(--ink-muted)]">Luna responde a varios mensajes seguidos usando un catálogo ficticio. No se envían mensajes ni se crean pedidos.</p></div></div>
+    <div className="space-y-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
     <label className="block space-y-1 text-sm">Propuesta para comparar
       <select className="block w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2" value={candidate} onChange={e=>setCandidate(e.target.value)}>
         <option value="">Solo probar reglas vigentes</option>
@@ -91,19 +92,24 @@ export default function TeachingSimulator() {
       <textarea className="block w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3" rows={5}
         value={questions} onChange={e=>setQuestions(e.target.value)}/>
     </label>
-    <button className={button} disabled={busy || !questions.trim()} onClick={()=>void start()}>Iniciar prueba</button>
+    <div className="flex flex-wrap items-center gap-2"><span className="text-xs text-[var(--ink-muted)]">Ejemplos:</span>
+      <button className={button} onClick={()=>setQuestions(example)}>Productos y continuidad</button>
+      <button className={button} onClick={()=>setQuestions('¿Tienen auriculares S20?\nMe interesa el rosa.\n¿Me lo podrías mandar?\nSoy de General Pico.')}>Contexto y envío</button>
+      <button className={button} onClick={()=>setQuestions('¿Tenés parlantes?\n¿El primero está disponible?\n¿Puedo ir a retirarlo?')}>Stock y retiro</button>
+    </div>
+    <button className={button+' inline-flex items-center gap-2 bg-[var(--action-bg)] text-[var(--action-ink)]'} disabled={busy || !questions.trim() || !!id&&simulationPending} onClick={()=>void start()}><Send size={15}/> {busy?'Iniciando…':'Iniciar prueba'}</button>
+    </div>
     {error && <p role="alert">{error}</p>}
     {simulation && <div className="space-y-3 rounded-xl border border-[var(--line)] p-4">
       <p role="status">Estado · {({queued:'En espera',processing:'En curso',completed:'Completada',failed:'Falló',cancelled:'Cancelada'} as Record<string,string>)[simulation.status]} · {simulation.model}</p>
       {['queued','processing'].includes(simulation.status) && <button className={button} onClick={()=>void cancel()}>Cancelar</button>}
-      {simulation.status==='failed' && <p>La prueba no se completó ({simulation.error_code}). Revisá el Bridge y las enseñanzas antes de reintentar.</p>}
-      {simulation.result && <div className="grid gap-4 md:grid-cols-2">
-        {(['current','candidate'] as const).map(side=><div key={side} className="space-y-3">
+      {simulation.status==='failed' && <div role="alert" className="flex items-start gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface-muted)] p-3"><AlertCircle size={18} className="shrink-0"/><div><p className="font-semibold">No se obtuvo una respuesta validada</p><p className="mt-1 text-sm text-[var(--ink-muted)]">El resultado no se considera aprobado. Revisá la conexión del Bridge y, si está disponible, volvé a probar.</p><Link to="/ia?view=connection" className="mt-2 inline-flex text-sm font-semibold text-[var(--brand)]">Ver conexión</Link><details className="mt-2 text-xs"><summary>Detalle técnico</summary>{simulation.error_code??'Sin código de error'}</details></div></div>}
+      {simulation.result && <div className={`grid gap-4 ${simulation.candidate_id?'md:grid-cols-2':''}`}>
+        {(simulation.candidate_id?(['current','candidate'] as const):(['current'] as const)).map(side=><div key={side} className="space-y-3">
           <h3 className="font-semibold">{side==='current'?'Actual':'Con el cambio'}</h3>
           {simulation.result?.[side].map((t,i)=><article key={i} className="space-y-1 rounded-lg border border-[var(--line)] p-3 text-sm">
-            <p><strong>Cliente</strong> · {t.question}</p><p className="whitespace-pre-wrap"><strong>Asistente</strong> · {t.answer}</p>
-            <p className="text-[var(--ink-muted)]">Productos mencionados · {t.shown_ids.join(', ')||'Ninguno identificado'}</p>
-            <p className="text-[var(--ink-muted)]">Productos consultados · {t.selected_ids.join(', ')||'Ninguno'}</p>
+            <div className="ml-auto max-w-[90%] rounded-xl bg-[var(--brand-soft)] p-3"><span className="mb-1 block text-xs font-semibold">Cliente</span>{t.question}</div><div className="mr-auto max-w-[95%] whitespace-pre-wrap rounded-xl bg-[var(--surface-muted)] p-3"><span className="mb-1 block text-xs font-semibold">Asistente</span>{t.answer}</div>
+            <details className="text-xs text-[var(--ink-muted)]"><summary>{t.selected_ids.length} productos consultados · {t.shown_ids.length} mencionados</summary>{t.selected_ids.join(', ')||'Ninguno'}</details>
           </article>)}
         </div>)}
       </div>}

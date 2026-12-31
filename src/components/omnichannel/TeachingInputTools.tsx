@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Paperclip, Mic } from 'lucide-react';
 import { readTeachingAttachment, type TeachingExtraction } from '../../lib/teachingAttachment';
 import { readTeachingMedia, teachingMediaFormat } from '../../lib/teachingMedia';
 
@@ -17,13 +18,24 @@ export default function TeachingInputTools({onApply}:{onApply:(text:string)=>boo
   const [recording,setRecording]=useState(false);
   const [error,setError]=useState('');
   useEffect(()=>()=>{controller.current?.abort();speech.current?.abort();},[]);
-  async function read(file:File) {
+  const read=useCallback(async(file:File)=>{
     controller.current?.abort();
     const c=new AbortController();controller.current=c;setBusy(true);setError('');setExtract(null);
     try {const result=await (teachingMediaFormat(file)?readTeachingMedia(file,c.signal):readTeachingAttachment(file,c.signal));if(!c.signal.aborted)setExtract(result);}
     catch(e){if(!c.signal.aborted)setError(e instanceof Error?e.message:'No se pudo leer el archivo.');}
     finally{if(controller.current===c)setBusy(false);}
-  }
+  },[]);
+  useEffect(()=>{
+    const form=input.current?.closest('form');
+    if(!form)return;
+    function paste(event:ClipboardEvent){
+      const image=Array.from(event.clipboardData?.files??[]).find(file=>/^image\/(png|jpeg|webp)$/.test(file.type));
+      if(!image)return;
+      event.preventDefault();void read(image);
+    }
+    form.addEventListener('paste',paste);
+    return()=>form.removeEventListener('paste',paste);
+  },[read]);
   function cancel(){controller.current?.abort();controller.current=null;setBusy(false);setExtract(null);setError('');}
   function dictate(){
     if(recording){speech.current?.stop();return;}
@@ -42,10 +54,10 @@ export default function TeachingInputTools({onApply}:{onApply:(text:string)=>boo
     <div className="flex flex-wrap gap-2">
       <input ref={input} type="file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,.mp3,.wav,.ogg,.m4a,.mp4,.mov,.webm" className="sr-only"
         onChange={e=>{const f=e.target.files?.[0];if(f)void read(f);e.target.value='';}}/>
-      <button type="button" className={button} disabled={busy||recording} onClick={()=>input.current?.click()}>Leer archivo</button>
-      <button type="button" className={button} disabled={busy} onClick={dictate}>{recording?'Detener dictado':'Dictar'}</button>
+      <button type="button" className={button+' inline-flex items-center gap-2'} disabled={busy||recording} onClick={()=>input.current?.click()}><Paperclip size={15}/> Adjuntar captura o archivo</button>
+      <button type="button" className={button+' inline-flex items-center gap-2'} disabled={busy} onClick={dictate}><Mic size={15}/>{recording?'Detener dictado':'Dictar'}</button>
     </div>
-    <p className="text-xs text-[var(--ink-muted)]">El dictado puede usar el reconocimiento del navegador. Los documentos se leen en este dispositivo. El audio y video se procesan en el Bridge mediante almacenamiento privado temporal, hasta 16 MB.</p>
+    <details className="text-xs text-[var(--ink-muted)]"><summary className="cursor-pointer">También podés pegar una captura en el mensaje</summary><p className="mt-1">Se extrae el texto de la captura para revisarlo antes de enviar. El dictado puede usar el reconocimiento del navegador. Los documentos se leen en este dispositivo. El audio y video se procesan en el Bridge mediante almacenamiento privado temporal, hasta 16 MB.</p></details>
     {busy && <p role="status">Procesando archivo… <button type="button" onClick={cancel}>Cancelar</button></p>}
     {extract && <div className="space-y-2 rounded-lg border border-[var(--line)] p-3">
       <p className="text-xs text-[var(--ink-muted)]">{extract.notice}</p>

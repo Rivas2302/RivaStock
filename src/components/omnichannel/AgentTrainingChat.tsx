@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
-import { Check, MessageCircle, Pencil, Send, Trash2 } from 'lucide-react';
+import { Bot, Check, Pencil, Send, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import { rpc } from '../../lib/omnichannel/api';
@@ -29,6 +29,11 @@ export default function AgentTrainingChat({ initialMessage = '', sourceSuggestio
   const [editing, setEditing] = useState<{ id: string; expected: string; text: string } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [notice, setNotice] = useState('');
+  const logRef=useRef<HTMLDivElement>(null);
+  const followLatest=useRef(true);
+  useEffect(()=>{
+    if(followLatest.current&&logRef.current)logRef.current.scrollTop=logRef.current.scrollHeight;
+  },[turns]);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const savedDraft = useRef('');
   const [draftRevision,setDraftRevision] = useState<number|null>(null);
@@ -142,6 +147,7 @@ export default function AgentTrainingChat({ initialMessage = '', sourceSuggestio
           p_action: action, p_text: action === 'submit' ? message.trim() : null,
           p_id: action === 'submit' ? replaceId : id,
         });
+      if(action==='submit')followLatest.current=true;
       setTurns(rows);
       if (action === 'approve' && id) setExpiryDrafts(current => {
         const next = { ...current }; delete next[id]; return next;
@@ -169,19 +175,22 @@ export default function AgentTrainingChat({ initialMessage = '', sourceSuggestio
     setMessage('Quiero corregir esta enseñanza: ' + (t.proposal ?? ''));
     inputRef.current?.focus();
   }
-  return <section className="space-y-3 rounded-xl border border-[var(--line)] p-3 sm:p-4" aria-labelledby="training-chat-title">
-    <div className="flex items-center gap-2"><MessageCircle size={19}/><h4 id="training-chat-title" className="font-semibold">Entrenar por chat</h4></div>
-    <p className="text-sm text-[var(--ink-muted)]">Explicale cómo atendés, corregí una enseñanza o pedile ejemplos. Revisá cada propuesta antes de activarla para tus clientes.</p>
-    <div className="max-h-96 space-y-3 overflow-y-auto rounded-lg bg-[var(--surface-muted)] p-3" role="log" aria-label="Conversación de entrenamiento">
-      {!turns.length && <p className="text-sm text-[var(--ink-muted)]">Por ejemplo, «Cuando alguien elige un producto, preguntale si quiere retirarlo o recibirlo».</p>}
+  return <section className="mx-auto max-w-5xl overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]" aria-labelledby="training-chat-title">
+    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-4 sm:px-6">
+      <div className="flex items-center gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]"><Bot size={23}/></span><div><h2 id="training-chat-title" className="font-bold">Entrenar atención al cliente</h2><p className="text-xs text-[var(--ink-muted)]">Conversá con el asistente y aprobá las correcciones.</p></div></div>
+      <Link to="/ia/conocimientos/aprendido" className={button}>{loaded?`${turns.filter(t=>t.status==='approved').length} enseñanzas activas`:'Ver enseñanzas'}</Link>
+    </header>
+    <div ref={logRef} onScroll={e=>{const el=e.currentTarget;followLatest.current=el.scrollHeight-el.scrollTop-el.clientHeight<120;}} className="min-h-52 max-h-[min(60dvh,44rem)] space-y-5 overflow-y-auto px-4 py-5 sm:px-6" role="log" aria-label="Conversación de entrenamiento">
+      {!loaded&&<p role="status" className="text-sm text-[var(--ink-muted)]">Cargando conversación…</p>}
+      {loaded&&!turns.length&&<div className="mx-auto max-w-md py-8 text-center"><Bot size={36} className="mx-auto mb-3 text-[var(--brand)]"/><h3 className="font-bold">¿Qué querés enseñarle a la IA?</h3><p className="mt-2 text-sm text-[var(--ink-muted)]">Contame cómo atendés o qué respuesta querés corregir.</p><button className={button+' mt-4'} onClick={()=>{setMessage('Cuando un cliente pregunta por envío, primero consultale de qué localidad es.');inputRef.current?.focus();}}>Ejemplo de envío</button></div>}
       {turns.map(t => <div key={t.id} className="space-y-2">
-        {!t.parent_turn_id && <div className="ml-auto max-w-[90%] whitespace-pre-wrap rounded-xl bg-[var(--brand-soft)] p-3 text-sm text-[var(--ink)]"><span className="mb-1 block text-xs font-semibold">Vos</span>{t.instruction}</div>}
-        <div className="max-w-[95%] space-y-2 rounded-xl bg-[var(--surface)] p-3 text-sm">
+        {!t.parent_turn_id && <div className="ml-auto max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-[var(--brand-soft)] px-4 py-3 text-sm text-[var(--ink)]"><span className="mb-1 block text-xs font-semibold">Vos</span>{t.instruction}</div>}
+        <div className="max-w-[95%] space-y-3 text-sm sm:max-w-[88%]">
           <span className="block text-xs font-semibold">Asistente</span>
           {t.reply && <p className="whitespace-pre-wrap">{t.reply}</p>}
           {pending(t) && <p role="status" className="text-[var(--ink-muted)]">Luna está preparando una respuesta…</p>}
           {t.status === 'failed' && <p>No se pudo preparar la respuesta. Podés volver a enviar la enseñanza.</p>}
-          {t.proposal && <p className="whitespace-pre-wrap"><strong>Enseñanza propuesta</strong><br/>{t.proposal}</p>}
+          {t.proposal && <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-muted)] p-3"><p className="mb-1 text-xs font-semibold text-[var(--ink-muted)]">{t.status==='approved'?'Enseñanza guardada':'Enseñanza propuesta'}</p>{t.proposal.trim()===t.instruction.trim()&&t.status==='approved'?<p>Guardé tu instrucción tal como la escribiste.</p>:<p className="whitespace-pre-wrap">{t.proposal}</p>}</div>}
           {editing?.id === t.id && <div className="space-y-2">
             <textarea className={field} aria-label="Editar propuesta" maxLength={1200} rows={4}
               value={editing.text} onChange={e => setEditing({ ...editing, text: e.target.value })}/>
@@ -215,19 +224,19 @@ export default function AgentTrainingChat({ initialMessage = '', sourceSuggestio
         </div>
       </div>)}
     </div>
-    {replaceId && <div className="flex items-center gap-2 text-sm"><span>Corrigiendo una enseñanza activa.</span>
+    {replaceId && <div className="flex items-center gap-2 px-4 py-2 text-sm"><span>Corrigiendo una enseñanza activa.</span>
       <button className={button} onClick={() => { setReplaceId(null); setMessage(''); }}>Cancelar</button></div>}
-    <form className="space-y-2" onSubmit={e => { e.preventDefault(); if (message.trim().length >= 2 && loaded && !waiting) void act('submit'); }}>
+    <form className="space-y-2 border-t border-[var(--line)] bg-[var(--surface-muted)] p-3 sm:p-4" onSubmit={e => { e.preventDefault(); if (message.trim().length >= 2 && loaded && !waiting) void act('submit'); }}>
       <textarea ref={inputRef} className={field} rows={3} maxLength={1200} disabled={!draftLoaded} value={message} onChange={e => setMessage(e.target.value)}
-        placeholder="Escribí una enseñanza o preguntale cómo respondería…" aria-label="Mensaje de entrenamiento"/>
+        placeholder="Explicá qué debería saber, cómo responder o qué hizo mal…" aria-label="Mensaje de entrenamiento"/>
       <Suspense fallback={null}><TeachingInputTools onApply={text=>{
         const combined=[message.trim(),text].filter(Boolean).join('\n');
         if(combined.length>1200)return false;
         setMessage(combined);return true;
       }}/></Suspense>
-      <button className={button} disabled={!loaded || busy || waiting || message.trim().length < 2}><Send size={15}/> Enviar al asistente</button>
+      <button className={button+' bg-[var(--action-bg)] text-[var(--action-ink)]'} disabled={!loaded || busy || waiting || message.trim().length < 2}><Send size={15}/> {waiting?'Esperando respuesta…':'Enviar al asistente'}</button>
     </form>
     {draftConflict && <button className={button} onClick={()=>void retryDraft()}>Reintentar con mi borrador</button>}
-    {notice && <p role="status" className="text-sm text-[var(--ink-muted)]">{notice}</p>}
+    {notice && <p role="status" className="px-4 pb-3 text-sm text-[var(--ink-muted)]">{notice}</p>}
   </section>;
 }

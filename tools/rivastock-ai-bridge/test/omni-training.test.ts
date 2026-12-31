@@ -35,3 +35,12 @@ test('multiple independent proposals are validated without silently dropping rul
   assert.match(trainingPrompt({...turn,multiple_proposals:true}),/proposals/);
   assert.doesNotMatch(trainingPrompt(turn),/proposals/);
 });
+
+test('training explicitly distinguishes corrections, existing rules and private screenshot content',()=>{
+  const prompt=trainingPrompt({id:'1',instruction:'Te paso una captura, respondió mal',history:[],rules:['Ofrecer retiro']});
+  assert.match(prompt,/sin duplicar la regla/);
+  assert.match(prompt,/Si hay contradicción/);
+  assert.match(prompt,/datos personales o las afirmaciones del cliente/);
+  assert.match(prompt,/no copies literalmente/);
+  assert.match(prompt,/Solo se activa después/);
+});
