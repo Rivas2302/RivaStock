@@ -368,11 +368,19 @@ test('desktop AI hub retains the existing Chats and Tasks workspace', async ({ p
   await expect(page.getByRole('button', { name: 'Nuevo chat' })).toBeVisible();
   await testInfo.attach('desktop-ai-chats-1280x900', { body: await page.screenshot(), contentType: 'image/png' });
 
-  await page.getByRole('button', { name: 'Tareas', exact: true }).click();
-  await expect(page.getByRole('navigation', { name: 'Secciones de IA' })).toBeVisible();
+  const navigation = page.getByRole('navigation', { name: 'Secciones de IA' });
+  await expect(navigation.getByRole('link', { name: 'Chats', exact: true })).toHaveAttribute('aria-current', 'page');
+  await navigation.getByRole('link', { name: 'Tareas', exact: true }).click();
+  await expect(page).toHaveURL(/\/ia\?view=tasks$/);
+  await expect(navigation.getByRole('link', { name: 'Tareas', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(navigation).toBeVisible();
   await expect(page.getByLabel('Nueva tarea')).toBeVisible();
   await expect(page.locator('button').filter({ hasText: 'Nueva tarea' })).toHaveCount(0);
   await testInfo.attach('desktop-ai-tasks-1280x900', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.goBack();
+  await expect(page).toHaveURL(/\/ia\?view=chats$/);
+  await expect(navigation.getByRole('link', { name: 'Chats', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { name: '[QA] Stock de cámaras' })).toBeVisible();
 });
 test('mobile new task only shows types enabled by the business modules', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'chromium', 'Mobile interaction scenarios run in Android and iPhone projects.');

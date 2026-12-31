@@ -32,7 +32,7 @@ export default function AISectionNavigation() {
     { id:'activity',label:'Tareas',to:'/ia?view=tasks',icon:ListChecks },
     { id:'settings',label:'Configuración',to:'/ia?view=connection',icon:Settings2 },
   ];
-  return <nav aria-label="Centro de IA" className="flex gap-1 overflow-x-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-1.5">
+  return <nav aria-label="Secciones de IA" className="flex gap-1 overflow-x-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-1.5">
     {items.map(({id,label,to,icon:Icon})=><Link key={id} to={to} aria-current={selected===id?'page':undefined}
       className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand)] ${selected===id?'bg-[var(--brand-soft)] text-[var(--brand)]':'text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]'}`}>
       <Icon size={17} aria-hidden="true"/>{label}</Link>)}
