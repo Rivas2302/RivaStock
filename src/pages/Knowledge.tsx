@@ -5,7 +5,7 @@ import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'rea
 import { useBusinessWriteAccess } from '../hooks/useBusinessWriteAccess';
 import '../styles/knowledge.css';
 import AISectionNavigation, { AISectionTabs, aiSection } from '../components/ai/AISectionNavigation';
-import KnowledgePanel from '../components/knowledge/KnowledgePanel';
+const KnowledgePanel = lazyWithRetry('src/components/knowledge/KnowledgePanel.tsx', () => import('../components/knowledge/KnowledgePanel'));
 const AgentTrainingPanel = lazyWithRetry('src/components/omnichannel/AgentTrainingPanel.tsx', () => import('../components/omnichannel/AgentTrainingPanel'));
 const AgentTrainingChat = lazyWithRetry('src/components/omnichannel/AgentTrainingChat.tsx', () => import('../components/omnichannel/AgentTrainingChat'));
 const TrainingFromSuggestion = lazyWithRetry('src/components/omnichannel/TrainingFromSuggestion.tsx', () => import('../components/omnichannel/TrainingFromSuggestion'));
@@ -75,7 +75,7 @@ export default function Knowledge() {
       <Routes>
         <Route index element={<div className="space-y-4">
           <h3 className="text-lg font-bold">Conocimientos del negocio</h3>
-          <KnowledgePanel refreshKey={refreshKey}/>
+          <Suspense fallback={<KnowledgeLoader/>}><KnowledgePanel refreshKey={refreshKey}/></Suspense>
         </div>}/>
         <Route path="ensenar" element={canWrite
           ? <Suspense fallback={<KnowledgeLoader/>}>{suggestionId ? <TrainingFromSuggestion suggestionId={suggestionId}/> : <AgentTrainingChat/>}</Suspense>
