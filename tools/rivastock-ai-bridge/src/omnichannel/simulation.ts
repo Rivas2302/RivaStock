@@ -21,6 +21,13 @@ const fixtures: Fixture[] = [
   {id:'per-1',name:'Perfume 9PM Night Out',category:'perfumes',description:'Perfume',availability:'in_stock',price:28000},
   {id:'tec-1',name:'P9 Pro Max',category:'tecnologia',description:'Producto de prueba',availability:'in_stock',price:24000},
 ];
+// Use the production price-reference protocol for the simulated catalog too.
+// Keep the existing fixture aliases in evidence and regression records.
+function catalogFixtureId(alias:string):string {
+  const index=fixtures.findIndex(product=>product.id===alias);
+  if(index<0)throw new Error('Unknown simulation fixture');
+  return '00000000-0000-4000-8000-'+String(index+1).padStart(12,'0');
+}
 const norm = (s:string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function category(s:string): string | null {
   const text=norm(s);
@@ -87,7 +94,8 @@ export async function runTeachingSimulation(job:TeachingSimulation, generateCode
       deadline.throwIfAborted();
       const products=selectSimulationProducts(question,previous,shown,lastShown);
       const retrievalQuestion=contextualQuestion(question,history);
-      const answer=await answerTurn({question,retrievalQuestion,history,sources:[],products,
+      const answer=await answerTurn({question,retrievalQuestion,history,sources:[],
+        products:products.map(product=>({...product,id:catalogFixtureId(product.id)})),catalogPriceIdentity:true,
         model:candidate ? job.candidate_model??job.model : job.model,rules,forceGeneration:job.change_protocol===1,
         destination:job.simulation_destination,
         skills:(candidate ? job.candidate_skills_by_turn : undefined)?.[index]??job.skills_by_turn?.[index]??[],

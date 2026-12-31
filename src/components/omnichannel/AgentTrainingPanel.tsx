@@ -61,10 +61,10 @@ export default function AgentTrainingPanel() {
   return <section className="space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5" aria-labelledby="agent-training-title">
     <div className="flex items-start gap-3">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]"><BookOpen size={20}/></span>
-      <div><h3 id="agent-training-title" className="font-semibold">Entrenar la IA de la bandeja</h3>
+      <div><h3 id="agent-training-title" className="font-semibold">Configuración de atención</h3>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">Definí cómo saluda, qué hace si no sabe y cómo responde las preguntas frecuentes.</p></div>
     </div>
-    <Link to="/ia/conocimientos/ensenar" className="inline-flex rounded-lg border border-[var(--line)] px-3 py-2 text-sm font-semibold">Abrir Enseñar en Conocimientos</Link>
+    <Link to="/ia/conocimientos/ensenar" className="inline-flex rounded-lg border border-[var(--line)] px-3 py-2 text-sm font-semibold">Entrenar mediante conversación</Link>
     <fieldset disabled={!loaded || busy || !!pendingModel} className="space-y-4">
       <label className="block space-y-1 text-sm">
         <span className="font-semibold">Modelo de respuestas</span>
@@ -111,7 +111,7 @@ export default function AgentTrainingPanel() {
         </div>)}
         <button type="button" className={button} disabled={config.faq.length>=40} onClick={()=>update({faq:[...config.faq,{question:'',answer:''}]})}><Plus size={16}/> Agregar pregunta</button>
       </div>
-      <button type="button" className={button} disabled={!dirty} onClick={()=>void save()}><Save size={16}/> Guardar entrenamiento</button>
+      <button type="button" className={button} disabled={!dirty} onClick={()=>void save()}><Save size={16}/> Guardar configuración</button>
     </fieldset>
     {pendingModel&&<AIChangeReview kind="model" payload={{model:pendingModel}} onCancel={()=>{
       setPendingModel(null);setConfig(old=>({...old,textModel:savedModel}));

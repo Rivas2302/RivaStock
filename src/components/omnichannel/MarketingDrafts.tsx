@@ -94,22 +94,22 @@ export default function MarketingDrafts() {
     } catch(e){setError(e instanceof Error?e.message:'No se pudo verificar el producto.');}finally{setBusy(false);}
   }
   return <section className="space-y-4">
-    <h2 className="text-lg font-bold">Borradores de Instagram</h2>
-    <p className="text-sm text-[var(--ink-muted)]">Elegí un producto y su foto. La imagen usa el logo del catálogo y el precio guardado. Podés editar el texto y descargar el PNG.</p>
+    <h2 className="text-lg font-bold">Composición de imágenes de producto</h2>
+    <p className="text-sm text-[var(--ink-muted)]">Herramienta auxiliar de diseño: compone una imagen con la foto, el logo y el precio del catálogo. No genera imágenes con IA ni publica en redes.</p>
     <div className="flex flex-wrap gap-2"><input className={field+' flex-1'} value={query} onChange={e=>setQuery(e.target.value)}
-      placeholder="P9 Pro Max o preparame una publicación de Instagram del P9 Pro Max" maxLength={160}/>
+      placeholder="Buscar por nombre de producto" maxLength={160}/>
       <button className={button} disabled={busy||query.trim().length<2} onClick={()=>void search()}>Buscar producto</button>
       <button className={button} onClick={reset}>Nuevo borrador</button></div>
-    {products.map(p=><button key={p.id} className={button+' block'} onClick={()=>choose(p)}>{p.name} · $ {p.price.toLocaleString('es-AR')}</button>)}
+    {products.length>0&&<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{products.map(p=><button key={p.id} className={`flex items-center gap-3 rounded-xl border p-3 text-left ${product?.id===p.id?'border-[var(--brand)] bg-[var(--brand-soft)]':'border-[var(--line)] bg-[var(--surface)]'}`} onClick={()=>choose(p)}>
+      {p.photos[0]?<img src={p.photos[0]} alt="" loading="lazy" className="size-16 shrink-0 rounded-lg object-cover"/>:<span className="grid size-16 shrink-0 place-items-center rounded-lg bg-[var(--surface-muted)] text-xs">Sin foto</span>}<span className="min-w-0"><strong className="block text-sm">{p.name}</strong><span className="text-sm text-[var(--ink-muted)]">$ {p.price.toLocaleString('es-AR')}</span></span></button>)}</div>}
     {(product||draft) && <div className="space-y-3 rounded-xl border border-[var(--line)] p-4">
-      {product && <label className="block text-sm">Foto<select className={field} value={photo} onChange={e=>setPhoto(e.target.value)}>
-        <option value="">Elegir foto</option>{product.photos.map(p=><option key={p} value={p}>{p}</option>)}</select></label>}
+      {product && <fieldset className="space-y-2"><legend className="text-sm font-semibold">Foto del producto</legend><div className="flex flex-wrap gap-2">{product.photos.map((p,i)=><button type="button" key={p} aria-label={`Seleccionar foto ${i+1}`} aria-pressed={photo===p} className={`rounded-lg border-2 p-0.5 ${photo===p?'border-[var(--brand)]':'border-[var(--line)]'}`} onClick={()=>setPhoto(p)}><img src={p} alt={`Foto ${i+1}`} className="size-16 rounded-md object-cover"/></button>)}</div></fieldset>}
       <label className="block text-sm">Título<input className={field} value={title} maxLength={140} onChange={e=>setTitle(e.target.value)}/></label>
       <label className="block text-sm">Texto de la publicación<textarea className={field} value={caption} maxLength={2000} rows={4} onChange={e=>setCaption(e.target.value)}/></label>
       {preview && <img src={preview} alt="Vista previa de la publicación" className="max-h-96 rounded-lg object-contain"/>}
       <div className="flex flex-wrap gap-2">
         <button className={button} disabled={busy||!art||!photo||stale} onClick={()=>void save()}>Guardar borrador</button>
-        <button className={button} disabled={!art} onClick={()=>setRevision(v=>v+1)}>Regenerar imagen</button>
+        <button className={button} disabled={!art} onClick={()=>setRevision(v=>v+1)}>Actualizar vista previa</button>
         <button className={button} disabled={busy||!art} onClick={()=>void download()}>Descargar PNG</button>
       </div>
     </div>}

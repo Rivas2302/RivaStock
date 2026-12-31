@@ -15,7 +15,7 @@ test('comparison uses independent histories and the same model and effort', asyn
     current_rules:['Regla anterior'],candidate_rules:['Regla nueva'],model:'codex-luna'},async request=>{
     assert.equal(request.model,'gpt-6-luna'); assert.equal(request.effort,'xhigh');
     prompts.push(request.prompt);
-    return prompts.length%2===1?'Auricular S20 Rosa':'Auricular S20 Azul';
+    return prompts.length%2===1?'[[PRODUCTO:00000000-0000-4000-8000-000000000001]]':'[[PRODUCTO:00000000-0000-4000-8000-000000000002]]';
   });
   assert.equal(prompts.length,4);
   assert.match(prompts[0],/Regla anterior/); assert.doesNotMatch(prompts[0],/Regla nueva/);
@@ -73,4 +73,18 @@ test('destination review uses internal instructions and isolates proposed Skills
   assert.match(prompts[1],/Solicitar comprobante/);
   assert.equal(result.destination_review_protocol,1);
   assert.equal(result.simulation_destination,'ventas');
+});
+
+test('simulation uses production price references, preserves fixture aliases and rejects unverified amounts',async()=>{
+  const job={id:'price',questions:['Busco auriculares hasta $30.000','¿Tenés más opciones?'],current_rules:[],candidate_rules:[],model:'codex-luna',regression_replay:true};
+  const result=await runTeachingSimulation(job,async request=>{
+    assert.match(request.prompt,/productReference/);
+    if(request.prompt.includes('[[PRODUCTO:00000000-0000-4000-8000-000000000001]]'))return '[[PRODUCTO:00000000-0000-4000-8000-000000000001]]';
+    return '[[PRODUCTO:00000000-0000-4000-8000-000000000002]]';
+  });
+  assert.match(result.candidate[0].answer,/21[.,]900/);
+  assert.deepEqual(result.candidate[0].shown_ids,['aur-1']);
+  assert.match(result.candidate[1].answer,/25[.,]900/);
+  assert.deepEqual(result.candidate[1].selected_ids,['aur-2','aur-3']);
+  await assert.rejects(runTeachingSimulation({...job,questions:[job.questions[0]]},async()=> 'Auricular S20 Rosa cuesta $1.000.'),/respaldada/);
 });

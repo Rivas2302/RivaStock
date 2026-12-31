@@ -1,10 +1,12 @@
 import { lazyWithRetry } from '../lib/lazyWithRetry';
-import { Loader2, Sparkles, Upload } from 'lucide-react';
+import { Loader2, Plus, Upload } from 'lucide-react';
 import { Suspense, useState } from 'react';
-import { Link, Navigate, NavLink, Route, Routes, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import { useBusinessWriteAccess } from '../hooks/useBusinessWriteAccess';
 import '../styles/knowledge.css';
+import AISectionNavigation, { AISectionTabs, aiSection } from '../components/ai/AISectionNavigation';
 import KnowledgePanel from '../components/knowledge/KnowledgePanel';
+const AgentTrainingPanel = lazyWithRetry('src/components/omnichannel/AgentTrainingPanel.tsx', () => import('../components/omnichannel/AgentTrainingPanel'));
 const AgentTrainingChat = lazyWithRetry('src/components/omnichannel/AgentTrainingChat.tsx', () => import('../components/omnichannel/AgentTrainingChat'));
 const TrainingFromSuggestion = lazyWithRetry('src/components/omnichannel/TrainingFromSuggestion.tsx', () => import('../components/omnichannel/TrainingFromSuggestion'));
 const InternalAutomations = lazyWithRetry('src/components/omnichannel/InternalAutomations.tsx', () => import('../components/omnichannel/InternalAutomations'));
@@ -25,6 +27,9 @@ function KnowledgeLoader() {
 }
 
 export default function Knowledge() {
+  const { pathname } = useLocation();
+  const section = aiSection(pathname,'chats');
+  const base = '/ia/conocimientos';
   const { canWrite } = useBusinessWriteAccess();
   const [searchParams, setSearchParams] = useSearchParams();
   const [refreshKey, setRefreshKey] = useState(0);
@@ -45,51 +50,42 @@ export default function Knowledge() {
 
   return (
     <div className="mx-auto max-w-[1600px] space-y-5 text-[var(--ink)]">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="mb-1 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--brand)]"><Sparkles size={15}/>RivaStock AI</p>
-          <h2 className="page-heading text-2xl font-bold md:text-3xl">Conocimientos</h2>
-          <p className="mt-1 text-sm text-[var(--ink-muted)]">La base de conocimiento de tu negocio para la IA.</p>
-          <Link to="/ia" className="mt-3 inline-flex text-sm font-semibold text-[var(--brand)] hover:underline">← IA</Link>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link aria-disabled={!canWrite} tabIndex={canWrite ? undefined : -1} onClick={(event) => { if (!canWrite) event.preventDefault(); }} to="/ia/conocimientos/nuevo" className={`inline-flex items-center gap-2 rounded-lg bg-[var(--action-bg)] px-3.5 py-2.5 text-sm font-bold text-[var(--action-ink)] shadow-sm ${!canWrite ? 'pointer-events-none opacity-50' : ''}`}><Sparkles size={16}/>Nuevo documento</Link>
-          <button type="button" disabled={!canWrite} onClick={openUpload} className="inline-flex items-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3.5 py-2.5 text-sm font-bold shadow-sm disabled:opacity-50"><Upload size={16}/>Subir archivos</button>
-        </div>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="page-heading text-2xl font-bold md:text-3xl">Centro de IA</h2>
+        {section === 'knowledge' && <div className="flex flex-wrap gap-2">
+          <Link aria-disabled={!canWrite} tabIndex={canWrite ? undefined : -1} onClick={(event) => { if (!canWrite) event.preventDefault(); }} to="/ia/conocimientos/nuevo" className={`inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--action-bg)] px-3.5 text-sm font-bold text-[var(--action-ink)] ${!canWrite ? 'pointer-events-none opacity-50' : ''}`}><Plus size={16}/>Nuevo documento</Link>
+          <button type="button" disabled={!canWrite} onClick={openUpload} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3.5 text-sm font-bold disabled:opacity-50"><Upload size={16}/>Subir archivos</button>
+        </div>}
       </header>
-
-      <nav className="flex gap-1 overflow-x-auto border-b border-[var(--line)]" aria-label="Secciones de Conocimientos">
-        {[
-          { to: '.', label: 'Panel', end: true },
-          { to: 'ensenar', label: 'Enseñar', end: false },
-          { to: 'probar', label: 'Probar', end: false },
-          { to: 'aprendido', label: 'Lo aprendido', end: false },
-          { to: 'agentes', label: 'Agentes', end: false },
-          { to: 'marketing', label: 'Marketing', end: false },
-          { to: 'automatizaciones', label: 'Automatizaciones', end: false },
-          { to: 'mejoras', label: 'Mejoras', end: false },
-          { to: 'biblioteca', label: 'Biblioteca', end: false },
-          { to: 'admin', label: 'Administración', end: false },
-        ].map(({ to, label, end }) => (
-          <NavLink key={to} to={to} end={end} className={({ isActive }) => `inline-flex shrink-0 items-center border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${isActive ? 'border-[var(--brand)] text-[var(--brand)]' : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]'}`}>
-            {label}
-          </NavLink>
-        ))}
-      </nav>
-
+      <AISectionNavigation/>
+      {section === 'attention' && <AISectionTabs label="Atención al cliente" active={pathname} items={[
+        {to:base+'/ensenar',label:'Entrenar'}, {to:base+'/probar',label:'Probar conversación'}, {to:base+'/aprendido',label:'Enseñanzas vigentes'}, {to:base+'/atencion',label:'Configuración de atención'},
+        ...(pathname.endsWith('/mejoras')?[{to:base+'/mejoras',label:'Correcciones pendientes'}]:[]),
+      ]}/>}
+      {section === 'knowledge' && <AISectionTabs label="Conocimientos" active={pathname.startsWith(base+'/doc/') || pathname===base+'/nuevo' ? base+'/biblioteca' : pathname} items={[
+        {to:base,label:'Resumen'}, {to:base+'/biblioteca',label:'Documentos'}, {to:'/ia?view=library',label:'Skills'}, {to:'/ia?view=memory',label:'Memoria de chats internos'},
+      ]}/>}
+      {section === 'activity' && <AISectionTabs label="Actividad" active={pathname} items={[
+        {to:'/ia?view=tasks',label:'Tareas'}, {to:'/ia?view=actions',label:'Acciones por revisar'}, {to:base+'/automatizaciones',label:'Automatizaciones'},
+        ...(pathname.endsWith('/marketing')?[{to:base+'/marketing',label:'Borradores de producto'}]:[]),
+      ]}/>}
+      {section === 'settings' && <AISectionTabs label="Configuración" active={pathname} items={[
+        {to:'/ia?view=connection',label:'Conexión del Bridge'}, {to:base+'/admin',label:'Administración de conocimientos'},
+      ]}/>}
       <Routes>
         <Route index element={<div className="space-y-4">
-          {canWrite && <Link to="ensenar" className="inline-flex rounded-lg bg-[var(--action-bg)] px-4 py-3 text-sm font-bold text-[var(--action-ink)]">Enseñar por conversación</Link>}
+          <h3 className="text-lg font-bold">Conocimientos del negocio</h3>
           <KnowledgePanel refreshKey={refreshKey}/>
         </div>}/>
         <Route path="ensenar" element={canWrite
           ? <Suspense fallback={<KnowledgeLoader/>}>{suggestionId ? <TrainingFromSuggestion suggestionId={suggestionId}/> : <AgentTrainingChat/>}</Suspense>
           : <p role="alert">No tenés permiso para enseñar a la IA.</p>}/>
+        <Route path="atencion" element={canWrite ? <Suspense fallback={<KnowledgeLoader/>}><AgentTrainingPanel/></Suspense> : <p role="alert">No tenés permiso para configurar la atención.</p>}/>
         <Route path="probar" element={canWrite ? <Suspense fallback={<KnowledgeLoader/>}><TeachingSimulator/></Suspense> : <p role="alert">No tenés permiso para probar enseñanzas.</p>}/>
-        <Route path="automatizaciones" element={canWrite ? <Suspense fallback={<KnowledgeLoader/>}><InternalAutomations/></Suspense> : <p role="alert">No tenés permiso para administrar automatizaciones.</p>}/>
+        <Route path="automatizaciones" element={canWrite ? <Suspense fallback={<KnowledgeLoader/>}><div className="space-y-5"><InternalAutomations/><details className="rounded-xl border border-[var(--line)] p-4"><summary className="cursor-pointer text-sm font-semibold">Herramientas auxiliares</summary><Link to={base+'/marketing'} className="mt-3 inline-flex text-sm font-semibold text-[var(--brand)]">Borradores de imagen de producto (herramienta de composición)</Link></details></div></Suspense> : <p role="alert">No tenés permiso para administrar automatizaciones.</p>}/>
         <Route path="agentes" element={canWrite ? <Suspense fallback={<KnowledgeLoader/>}><InternalAgents/></Suspense> : <p role="alert">No tenés permiso para administrar agentes.</p>}/>
         <Route path="marketing" element={canWrite ? <Suspense fallback={<KnowledgeLoader/>}><MarketingDrafts/></Suspense> : <p role="alert">No tenés permiso para preparar borradores.</p>}/>
-        <Route path="aprendido" element={canWrite ? <Suspense fallback={<KnowledgeLoader/>}><LearnedTeachings/></Suspense> : <p role="alert">No tenés permiso para revisar enseñanzas.</p>}/>
+        <Route path="aprendido" element={canWrite ? <Suspense fallback={<KnowledgeLoader/>}><div className="space-y-6"><LearnedTeachings/><details className="rounded-xl border border-[var(--line)] p-4"><summary className="cursor-pointer text-sm font-semibold">Correcciones pendientes de revisar</summary><div className="pt-4"><LearningImprovements/></div></details></div></Suspense> : <p role="alert">No tenés permiso para revisar enseñanzas.</p>}/>
         <Route path="mejoras" element={canWrite ? <Suspense fallback={<KnowledgeLoader/>}><LearningImprovements/></Suspense> : <p role="alert">No tenés permiso para revisar mejoras.</p>}/>
         <Route path="biblioteca" element={<Suspense fallback={<KnowledgeLoader/>}><KnowledgeLibrary refreshKey={refreshKey}/></Suspense>}/>
         <Route path="nuevo" element={<Suspense fallback={<KnowledgeLoader/>}><KnowledgeEditorPage mode="create"/></Suspense>}/>

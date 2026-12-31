@@ -114,6 +114,10 @@ export default function MobileAIHubNavigation({ view, bridgeState, isOwner, canW
           >Más <ChevronDown size={15} aria-hidden="true"/>
           </button>
         </nav>
+        {isOwner&&<nav aria-label="Atención y agentes" className="flex gap-2">
+          <Link to="/ia/conocimientos/ensenar" className="flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] text-sm font-semibold">Entrenar atención</Link>
+          <Link to="/ia/conocimientos/agentes" className="flex min-h-10 flex-1 items-center justify-center rounded-xl border border-[var(--line)] text-sm font-semibold">Agentes</Link>
+        </nav>}
       </header>}
 
       {isMoreOpen && <BottomSheet
