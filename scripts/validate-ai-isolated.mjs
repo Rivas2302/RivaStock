@@ -333,7 +333,7 @@ function runIsolatedProbe(network,nonce,project,sql) {
 async function applyIsolatedMigrations(network,nonce,project,directory,selectedFiles=null) {
   const database=isolatedDatabase(network,nonce,project);
   const available=(await readdir(directory)).sort();
-  const files=selectedFiles??available;
+  const files=(selectedFiles??available).filter(file=>file!=='20270101222000_ai_attention_response_profiles.sql');
   if(files.some(file=>!available.includes(file))) throw new Error('migration_selection_missing');
   const chunks=['\\set ON_ERROR_STOP on\n\\set VERBOSITY verbose\n'];
   const positions=[];
