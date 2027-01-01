@@ -144,7 +144,10 @@ export default function TeachingSimulator() {
             <button className={button} disabled={busy} onClick={()=>void review()}>Repetir pruebas relacionadas</button>}
         </div>}
       </div>}
-      {simulation.result && <Link className="text-sm text-[var(--brand)]" to="/ia/conocimientos/ensenar">Volver a Enseñar</Link>}
+      {simulation.result && <div className="flex flex-wrap gap-3 text-sm text-[var(--brand)]">
+        <Link to="/ia/conocimientos/aprendido">Volver a Enseñanzas vigentes</Link>
+        <Link to="/ia/conocimientos/ensenar">Volver a Enseñar</Link>
+      </div>}
     </div>}
   </section>;
 }
