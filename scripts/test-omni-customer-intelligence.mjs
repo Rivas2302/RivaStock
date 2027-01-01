@@ -53,7 +53,7 @@ before(async()=>{
     CREATE TABLE omni_crm_proposals(owner_uid uuid,conversation_id uuid,kind text,status text,result_id uuid);
     CREATE TABLE ai_customer_memory_policy(owner_uid uuid PRIMARY KEY,enabled boolean,updated_at timestamptz DEFAULT now());
     CREATE TABLE ai_customer_preferences(owner_uid uuid,customer_id uuid,key text,value text,source_message_id uuid,
-      blocked boolean,observed_at timestamptz);
+      blocked boolean,observed_at timestamptz,expires_at timestamptz);
     CREATE FUNCTION ai_customer_preference_capture() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;
     CREATE TRIGGER ai_customer_preference_capture AFTER INSERT ON omni_messages FOR EACH ROW EXECUTE FUNCTION ai_customer_preference_capture();
     CREATE FUNCTION ai_customer_preferences_manage(text,uuid DEFAULT NULL,text DEFAULT NULL,text DEFAULT NULL) RETURNS jsonb
@@ -170,4 +170,18 @@ test('confirmed customer type and locality inform routing without authorizing a 
     [owner,worker,suggestion,'{}',JSON.stringify(plan)]);
   assert.equal(r.semantic_plan.audience,'wholesale');assert.equal(r.semantic_plan.locality,'General Pico');
   assert.equal(r.task_state.tarifa_envio,undefined);
+});
+
+test('enabling memory queues existing conversations for the owner only',async()=>{
+  await db.query('UPDATE ai_customer_memory_policy SET enabled=false WHERE owner_uid=$1',[owner]);
+  const otherConv='40000000-0000-4000-8000-000000000002';
+  await db.query("INSERT INTO omni_conversations VALUES($1,$2,NULL,'suggest',1,'instagram')",[otherConv,other]);
+  await db.query("INSERT INTO omni_messages VALUES($1,$2,$3,'incoming','Consulta de prueba','received',now())",
+    ['60000000-0000-4000-8000-000000000002',other,otherConv]);
+  await db.query('UPDATE ai_customer_memory_policy SET enabled=true WHERE owner_uid=$1',[owner]);
+  const job=await workerCall('claim');
+  assert.equal(job.conversation_id,conversation);
+  assert.equal(job.messages[0].id,msg);
+  const jobs=await query('SELECT owner_uid FROM omni_memory_jobs');
+  assert.ok(jobs.every(x=>x.owner_uid===owner));
 });
