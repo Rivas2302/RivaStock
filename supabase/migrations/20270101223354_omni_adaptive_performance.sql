@@ -1,4 +1,18 @@
 -- Operational measurements only. No message text or customer identifiers are stored.
+-- A pending model call is current only while its conversation version still matches.
+CREATE FUNCTION public.ai_omni_turn_current(p_owner uuid,p_worker uuid,p_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM omni_suggestions s
+    JOIN omni_conversations c ON c.id=s.conversation_id AND c.owner_uid=s.owner_uid
+    JOIN ai_bridge_devices d ON d.id=s.worker_id AND d.user_id=s.owner_uid AND d.revoked_at IS NULL
+    WHERE s.id=p_id AND s.owner_uid=p_owner AND s.worker_id=p_worker
+      AND s.status='processing' AND s.lease_until>now() AND c.control='suggest' AND c.version=s.version
+  )
+$$;
+REVOKE ALL ON FUNCTION public.ai_omni_turn_current(uuid,uuid,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.ai_omni_turn_current(uuid,uuid,uuid) TO service_role;
+
 CREATE TABLE public.omni_turn_performance (
   suggestion_id uuid PRIMARY KEY REFERENCES public.omni_suggestions(id) ON DELETE CASCADE,
   owner_uid uuid NOT NULL,
