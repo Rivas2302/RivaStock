@@ -1,0 +1,38 @@
+name: Verificación semántica de atención
+on:
+  push:
+    branches: ['fix/omni-semantic-20270101']
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/functions/omni-worker/**'
+      - 'supabase/functions/_shared/omniDeliveryFollowup.ts'
+      - 'supabase/migrations/20270101213000_omni_semantic_conversation.sql'
+      - 'tools/rivastock-ai-bridge/**'
+      - 'scripts/test-omni-*'
+      - '.github/workflows/omni-semantic-check.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - run: node --import tsx --test scripts/test-omni-delivery-edge.mjs scripts/test-omni-semantic-postgres.mjs scripts/test-omni-snapshot.mjs
+      - run: node --check tools/rivastock-ai-bridge/test/semantic-eval/replay.mjs
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with:
+          deno-version: '2.5.6'
+      - run: deno check --no-config --no-lock supabase/functions/omni-worker/index.ts
+      - run: npm ci --no-audit --no-fund
+        working-directory: tools/rivastock-ai-bridge
+      - run: npm run typecheck
+        working-directory: tools/rivastock-ai-bridge
+      - run: node --import tsx --test test/price-flow.test.ts test/worker-capacity.test.ts test/semantic-worker.test.mjs test/native-vision-conversation.test.ts
+        working-directory: tools/rivastock-ai-bridge
+

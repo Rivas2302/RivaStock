@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
+import { semanticTestProvider } from './semantic-test-provider.ts';
 import { runOmnichannelLoop } from '../src/omnichannel/loop.ts';
 
 test('worker completes catalog-grounded answers and fails crossed variant references', async () => {
@@ -26,7 +27,8 @@ test('worker completes catalog-grounded answers and fails crossed variant refere
     let data:unknown=null;
     switch(body.action) {
       case 'claim': data=tasks.shift()??null; break;
-      case 'context': data={sources:[],products,catalog_price_identity:true}; break;
+      case 'context': data={sources:[],products,catalog_price_identity:true,semantic_plan:body.semantic_plan}; break;
+      case 'semantic_scope': data={ok:true}; break;
       case 'media_config': data={enabled:false}; break;
       case 'memory_v2_read': case 'training_claim': case 'simulation_claim': case 'teaching_media_claim': break;
       case 'complete': case 'fail':
@@ -42,11 +44,11 @@ test('worker completes catalog-grounded answers and fails crossed variant refere
     endpoint:'https://local.invalid',token:'test',workerId:'test',
     isStopping:()=>completed.length===2||Date.now()>deadline,canProcess:()=>true,log:line=>logs.push(line),
     runtime:{fetch:transport,embedQuery:async()=>Array(384).fill(0),wait:()=>wait(5)},
-    generateCodex:async ({prompt,onUsage})=>{
+    generateCodex:semanticTestProvider(async ({prompt,onUsage})=>{
       onUsage?.({input_tokens:120,cached_input_tokens:30,cache_write_input_tokens:5,output_tokens:24,reasoning_output_tokens:12});
       return JSON.stringify({message:
         (prompt.includes('PREGUNTA ACTUAL: Precio cruzado')?'La Pava Eléctrica Blanca sale ':'')+'[[PRODUCTO:'+(prompt.includes('PREGUNTA ACTUAL: Precio cruzado')?black:white)+']]'});
-    },
+    }),
   });
   assert.deepEqual(unexpected,[]);
   assert.deepEqual(completed.sort((a,b)=>a.id.localeCompare(b.id)),[

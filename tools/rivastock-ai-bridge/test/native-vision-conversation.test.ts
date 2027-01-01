@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {semanticTestProvider} from './semantic-test-provider.ts';
 import assert from 'node:assert/strict';
 import {readFile,access} from 'node:fs/promises';
 import {withTeachingImage} from '../src/omnichannel/teachingImage.ts';
@@ -73,7 +74,8 @@ test('a superseded response is aborted and not published when another message ar
    const body=JSON.parse(String(init?.body));actions.push(body.action);let data:unknown=null;
    if(body.action==='claim'&&pending){pending=false;data={id:'stale',question:'Hola',model:'codex-luna',history:[]};}
    if(body.action==='media_config')data={enabled:false};
-   if(body.action==='context')data={sources:[],products:[]};
+   if(body.action==='context')data={sources:[],products:[],semantic_plan:body.semantic_plan};
+   if(body.action==='semantic_scope')data={ok:true};
    if(body.action==='turn_current')data={current:false};
    return Response.json({data});
  };
@@ -81,10 +83,10 @@ test('a superseded response is aborted and not published when another message ar
  await runOmnichannelLoop({endpoint:'https://test.invalid',token:'test',workerId:'test',canProcess:()=>true,
    isStopping:()=>aborted||Date.now()>deadline,log:()=>undefined,
    runtime:{fetch:transport,embedQuery:async()=>[],wait:()=>wait(5)},
-   generateCodex:async({signal})=>{
+   generateCodex:semanticTestProvider(async({signal})=>{
      await wait(6000,undefined,{signal}).catch(error=>{aborted=true;throw error;});
      return 'respuesta vieja';
-   },
+   }),
  });
  assert.equal(aborted,true);assert.ok(actions.includes('turn_current'));
  assert.ok(!actions.includes('complete'));assert.ok(!actions.includes('fail'));

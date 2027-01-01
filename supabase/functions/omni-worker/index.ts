@@ -4,7 +4,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { authorizeWorker, isUuid, jsonResponse, readJsonLimited } from '../_shared/workerAuth.ts';
 import { dispatchOutbox } from '../_shared/omniDispatch.ts';
 import { ZernioV2 } from '../_shared/zernio.ts';
-import { addDeliveryContext, defaultFallback, deliveryFailureAnswer, deliverySelection, isDeliveryFollowup, preserveDeliveryFallback } from '../_shared/omniDeliveryFollowup.ts';
+import { validSemanticPlan } from '../_shared/omniDeliveryFollowup.ts';
 
 const url = Deno.env.get('SUPABASE_URL') ?? '';
 const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -29,11 +29,13 @@ Deno.serve(async (req: Request) => {
   if (req.method !== 'POST' || req.headers.has('origin')) return jsonResponse({ error: 'Acceso denegado' }, 403);
   if (!db) return jsonResponse({ error: 'Sin configurar' }, 503);
   const body = await readJsonLimited(req, 65_536);
-  if (!body || !isUuid(body.worker_id) || !['claim','claim_v2','context','complete','fail','media','media_config','memory_read','memory_write','memory_v2_read','memory_v2_write','training_claim','training_complete','training_fail','turn_current','simulation_claim','simulation_check','simulation_complete','simulation_fail','teaching_media_claim','teaching_media_complete','teaching_media_fail'].includes(String(body.action))) {
+  if (!body || !isUuid(body.worker_id) || !['claim','claim_v2','context','semantic_scope','complete','fail','media','media_config','memory_read','memory_write','memory_v2_read','memory_v2_write','training_claim','training_complete','training_fail','turn_current','simulation_claim','simulation_check','simulation_complete','simulation_fail','teaching_media_claim','teaching_media_complete','teaching_media_fail'].includes(String(body.action))) {
     return jsonResponse({ error: 'Solicitud inválida' }, 400);
   }
   const owner = await authorizeWorker(req, body, db);
   if (!owner) return jsonResponse({ error: 'Worker inválido' }, 401);
+  if ((body.action==='claim' || body.action==='claim_v2') && body.semantic_protocol!==1)
+    return jsonResponse({error:'Actualizá el Bridge para usar la atención semántica.'},409);
   if ((body.action==='claim' || body.action==='claim_v2') && body.catalog_protocol!==1)
     return jsonResponse({error:'Actualizá el Bridge para validar el catálogo.'},409);
   if ((body.action==='claim' || body.action==='claim_v2') && body.unified_protocol!==1 && body.unified_protocol!==2) {
@@ -130,7 +132,13 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error:'Memoria inválida' },400);
     const {data,error}=await db.rpc('ai_conversation_compact',{p_action:body.action==='memory_v2_read'?'read':'write',
       p_owner:owner,p_worker:body.worker_id,p_suggestion:body.id,p_token:body.token??null,p_summary:body.summary??null});
-    return error ? jsonResponse({error:'No se pudo actualizar la memoria'},409) : jsonResponse({data});
+    if (error) return jsonResponse({error:'No se pudo actualizar la memoria'},409);
+    if (body.action==='memory_v2_read') {
+      const semantic=await db.rpc('ai_omni_semantic_memory',{p_owner:owner,p_worker:body.worker_id,p_id:body.id});
+      if(semantic.error) return jsonResponse({error:'No se pudo leer la memoria comercial'},409);
+      return jsonResponse({data:data?{...data,semantic:semantic.data}:null});
+    }
+    return jsonResponse({data});
   }
   if (body.action === 'memory_read' || body.action === 'memory_write') {
     const { data, error } = await db.rpc('omni_agent_conversation_memory', {
@@ -158,40 +166,28 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: 'Respuesta inválida' }, 400);
   }
   if (body.action === 'context') {
-    const { data, error } = await db.rpc('omni_suggestion_context_v2', {
-      p_owner: owner, p_worker: body.worker_id, p_id: body.id,
-      p_payload: { embedding: body.embedding, model: body.model, catalog_protocol:body.catalog_protocol,
-        question: typeof body.question === 'string' ? body.question.slice(0,1500) : '',
-        original_question: typeof body.original_question === 'string' ? body.original_question.slice(-6000) : undefined,
-        unified_protocol:body.unified_protocol===2?2:body.unified_protocol===1?1:null },
+    if(body.semantic_protocol!==1 || !validSemanticPlan(body.semantic_plan))
+      return jsonResponse({error:'Interpretación del turno inválida'},400);
+    const {data,error}=await db.rpc('ai_omni_semantic_context',{
+      p_owner:owner,p_worker:body.worker_id,p_id:body.id,
+      p_payload:{embedding:body.embedding,model:body.model,catalog_protocol:body.catalog_protocol,
+        question:typeof body.question==='string'?body.question.slice(0,1500):'',
+        original_question:typeof body.original_question==='string'?body.original_question.slice(-6000):'',
+        unified_protocol:2},p_plan:body.semantic_plan,
     });
-    if(error) return jsonResponse({ error: 'No se pudo obtener el contexto' },409);
-    if(isDeliveryFollowup(String(body.original_question??body.question??''))) {
-      try { return jsonResponse({data:await addDeliveryContext(db,owner,body.worker_id,String(body.id),data)}); }
-      catch { /* Preserve the validated original context if enrichment is unavailable. */ }
-    }
-    return jsonResponse({data});
+    return error?jsonResponse({error:'No se pudo obtener el contexto'},409):jsonResponse({data});
   }
-  let delivery:Awaited<ReturnType<typeof deliverySelection>>=null;
-  let workerAction=body.action;
-  let workerPayload=body.action==='complete' ? {answer:body.answer} : {};
-  if(body.action==='fail' || (body.action==='complete' && body.answer===defaultFallback)) {
-    try {
-      delivery=await deliverySelection(db,owner,body.worker_id,String(body.id));
-      const answer=await deliveryFailureAnswer(db,owner,delivery);
-      if(answer) {workerAction='complete';workerPayload={answer};}
-    }
-    catch { /* The original worker still handles the failure. */ }
+  if(body.action==='semantic_scope'){
+    const {data,error}=await db.rpc('ai_omni_semantic_scope',{p_owner:owner,p_worker:body.worker_id,p_id:body.id,p_indexes:body.indexes});
+    return error?jsonResponse({error:'No se pudieron verificar las fuentes'},409):jsonResponse({data});
   }
-  const { data, error } = await db.rpc('omni_suggestion_worker', {
-    p_action: workerAction, p_owner: owner, p_worker: body.worker_id, p_id: body.id ?? null,
-    p_payload: workerPayload,
-  });
+  const finishing=body.action==='complete'||body.action==='fail';
+  const {data,error}=finishing
+    ? await db.rpc('ai_omni_semantic_finish',{p_action:body.action,p_owner:owner,p_worker:body.worker_id,
+        p_id:body.id,p_payload:body.action==='complete'?{answer:body.answer}:{}})
+    : await db.rpc('omni_suggestion_worker',{p_action:body.action,p_owner:owner,p_worker:body.worker_id,
+        p_id:body.id??null,p_payload:{semantic_protocol:1}});
   if (error) return jsonResponse({ error: 'No se pudo procesar el turno' }, 409);
-  if(data && delivery) {
-    try { await preserveDeliveryFallback(db,owner,delivery); }
-    catch { /* Keep the existing fallback if the turn has changed. */ }
-  }
   if (body.action === 'claim' || body.action === 'claim_v2' || body.action === 'complete' || body.action === 'fail') {
     const work = flushAutomatic(owner).catch(() => undefined);
     const runtime = (globalThis as unknown as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime;

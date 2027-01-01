@@ -4,6 +4,7 @@ import { exactCatalogPriceReply, groundedQuickReply } from './quickReply.ts';
 import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type CatalogBotSource, type CatalogBotSkill } from './types.ts';
 import type { CodexModelId } from '../types.ts';
 import type { ProviderUsage } from './providerUsage.ts';
+import type { SemanticPlan } from './semanticConversation.ts';
 
 export type CodexGenerate = (input: {
   prompt: string; model: CodexModelId; signal: AbortSignal; effort?: 'low' | 'xhigh';
@@ -440,13 +441,13 @@ export async function answerTurn(input: {
   skills?: CatalogBotSkill[]; preferences?: Array<{key:string;value:string}>;
   catalogPriceIdentity?: boolean; destination?:string;
   generateCodex?: CodexGenerate;
-  taskState?: unknown; forceGeneration?: boolean;
+  taskState?: unknown; forceGeneration?: boolean; semanticPlan?: SemanticPlan;
   runInference?: <T>(work: () => Promise<T>) => Promise<T>;
 }): Promise<string | null> {
   const policyNotice = conflictingPolicyNotice(input.retrievalQuestion, input.sources);
-  if (policyNotice) return policyNotice;
+  if (policyNotice && !input.semanticPlan) return policyNotice;
   const acceptedPhoto = photoOfferSearchQuestion(input.question, input.history);
-  if (acceptedPhoto && input.products.length && input.products.every(product => product.imageUrl === null)) {
+  if (!input.semanticPlan && acceptedPhoto && input.products.length && input.products.every(product => product.imageUrl === null)) {
     const notice = input.taskState && typeof input.taskState === 'object' && 'search_notice' in input.taskState
       && typeof input.taskState.search_notice === 'string' ? input.taskState.search_notice : '';
     return notice.includes('No puedo compartir fotos')
@@ -460,12 +461,12 @@ export async function answerTurn(input: {
     && typeof input.taskState.search_notice === 'string' ? input.taskState.search_notice : null;
   // An exact, isolated catalog price needs no model call. Any contextual or
   // policy input keeps the normal inference path, including explicit overrides.
-  const exact = !input.forceGeneration && identityBacked && (!input.destination || input.destination === 'atencion')
+  const exact = !input.semanticPlan && !input.forceGeneration && identityBacked && (!input.destination || input.destination === 'atencion')
     && !input.history.length && !input.sources.length && !input.rules?.length && !input.skills?.length
     && !input.preferences?.length && !input.memorySummary && input.retrievalQuestion === input.question
     && redundantPriceContext(input.taskState, input.products)
     ? exactCatalogPriceReply(input.question, input.products) : null;
-  const quick = exact ?? (!input.forceGeneration && !codexId && !input.rules?.length && !input.skills?.length && !input.preferences?.length && input.retrievalQuestion === input.question
+  const quick = exact ?? (!input.semanticPlan && !input.forceGeneration && !codexId && !input.rules?.length && !input.skills?.length && !input.preferences?.length && input.retrievalQuestion === input.question
     ? (notice ?? ((input.sources.length || input.products.length) ? groundedQuickReply(input.question,input.products,identityBacked) : null)) : null);
   let answer = quick;
   const run = input.runInference ?? (<T>(work: () => Promise<T>) => work());
