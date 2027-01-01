@@ -39,6 +39,7 @@ export default function AgentTrainingChat({ initialMessage = '', sourceSuggestio
   const [draftRevision,setDraftRevision] = useState<number|null>(null);
   const [draftConflict,setDraftConflict] = useState(false);
   const [draftLoaded,setDraftLoaded] = useState(false);
+  const [offerInitial,setOfferInitial] = useState(false);
   const savingDraft = useRef(false);
   const pendingDraft = useRef<Promise<Draft>|null>(null);
   const latestDraft = useRef<{text:string;replace:string|null;revision:number|null;conflict:boolean}>(
@@ -49,8 +50,9 @@ export default function AgentTrainingChat({ initialMessage = '', sourceSuggestio
     let live=true;
     void rpc<Draft>('ai_training_draft_manage',{p_source:sourceSuggestionId??null}).then(d=>{
       if(!live)return;
-      const text=d.revision?d.text:initialMessage;
-      savedDraft.current=draftKey(text,d.replace_id);
+      const text=d.text||initialMessage;
+      savedDraft.current=draftKey(d.text,d.replace_id);
+      setOfferInitial(Boolean(initialMessage&&d.text&&d.text!==initialMessage));
       setMessage(text);setReplaceId(d.replace_id);setDraftRevision(d.revision);setDraftLoaded(true);
     }).catch(()=>{if(live){setDraftLoaded(true);setDraftConflict(true);setNotice('No se pudo recuperar el borrador guardado.');}});
     return ()=>{live=false;};
@@ -227,6 +229,11 @@ export default function AgentTrainingChat({ initialMessage = '', sourceSuggestio
     {replaceId && <div className="flex items-center gap-2 px-4 py-2 text-sm"><span>Corrigiendo una enseñanza activa.</span>
       <button className={button} onClick={() => { setReplaceId(null); setMessage(''); }}>Cancelar</button></div>}
     <form className="space-y-2 border-t border-[var(--line)] bg-[var(--surface-muted)] p-3 sm:p-4" onSubmit={e => { e.preventDefault(); if (message.trim().length >= 2 && loaded && !waiting) void act('submit'); }}>
+      {offerInitial&&<button type="button" className={button} onClick={()=>{
+        const combined=[message,initialMessage].filter(Boolean).join('\n');
+        if(combined.length>1200){setNotice('Acortá el borrador existente antes de incorporar la corrección.');return;}
+        setMessage(combined);setOfferInitial(false);setNotice('');
+      }}>Incorporar corrección de este chat</button>}
       <textarea ref={inputRef} className={field} rows={3} maxLength={1200} disabled={!draftLoaded} value={message} onChange={e => setMessage(e.target.value)}
         placeholder="Explicá qué debería saber, cómo responder o qué hizo mal…" aria-label="Mensaje de entrenamiento"/>
       <Suspense fallback={null}><TeachingInputTools onApply={text=>{

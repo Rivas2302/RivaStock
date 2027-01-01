@@ -1,7 +1,7 @@
 import { TurnTiming } from './turnTiming.ts';
 import type { ProviderUsage } from './providerUsage.ts';
 import { createInferenceQueue } from './inferenceQueue.ts';
-import { runTeachingSimulation, type TeachingSimulation } from './simulation.ts';
+import { runTeachingSimulation, SimulationStageError, type TeachingSimulation, type SimulationStage } from './simulation.ts';
 import { analyzeMedia, warmMedia } from './media.ts';
 import { readTeachingMediaBytes } from './teachingMedia.ts';
 import { availableParallelism } from 'node:os';
@@ -204,13 +204,16 @@ export async function runOmnichannelLoop(options: {
         if (!options.canProcess()) { await wait(3000); continue; }
         const job = await call<TeachingSimulation>('simulation_claim');
         if (!job) { await wait(5000); continue; }
+        let stage:SimulationStage='unknown';
         try {
           const result = await runTeachingSimulation(job, options.generateCodex, work => infer(work,true), async () =>
             (await call<{valid:boolean}>('simulation_check',{id:job.id}))?.valid===true);
+          stage='save_failed';
           await call('simulation_complete', { id:job.id, result });
-        } catch {
-          options.log('Bandeja IA: no se pudo completar la prueba aislada.');
-          await call('simulation_fail', { id:job.id }).catch(() => undefined);
+        } catch (error) {
+          if(error instanceof SimulationStageError)stage=error.stage;
+          options.log('Bandeja IA: prueba aislada falló en '+stage+'.');
+          await call('simulation_fail', { id:job.id, failure_stage:stage }).catch(() => undefined);
         }
       } catch { await wait(5000); }
     }

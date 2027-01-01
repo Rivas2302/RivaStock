@@ -18,6 +18,7 @@ export const DEFAULT_CODEX_SECURITY: CodexSecuritySettings = {
 
 export interface AIProviderOptions {
   restricted_agent?: boolean;
+  workspace_chat?: boolean;
   restricted_tools?: string[];
   restricted_delegates?: Array<{id:string;name:string}>;
   model_id?: string;
@@ -61,6 +62,8 @@ export interface AIJobContext {
   reasoning_effort: CodexReasoningEffort | null;
   chat_id?: string | null;
   provider_session_id?: string | null;
+  recovery_history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+  compaction?: {summary:string;token:string|null;batch:Array<{role:'user'|'assistant';content:string}>} | null;
   business_card_ms?: number | null;
   business?: {
     business_name?: string;

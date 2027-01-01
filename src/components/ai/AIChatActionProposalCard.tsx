@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Clock3, Loader2, RotateCcw, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../AuthContext';
 import { useBusinessWriteAccess } from '../../hooks/useBusinessWriteAccess';
 import { invalidateDbCache } from '../../lib/db';
@@ -121,7 +122,7 @@ export default function AIChatActionProposalCard({
       const result = await confirmAIChatAction(request.id);
       if (result.expired === true) setRequest((current) => current ? { ...current, status: 'expired' } : current);
       else {
-        invalidateDbCache('products', 'catalog_config', 'knowledge_documents', 'knowledge_document_versions');
+        invalidateDbCache('products', 'catalog_config', 'knowledge_documents', 'knowledge_document_versions', 'quotes', 'orders');
         await reload();
       }
     } catch (cause) {
@@ -159,6 +160,8 @@ export default function AIChatActionProposalCard({
   const before = displayFields(request.draft_content.before);
   const after = displayFields(request.draft_content.after);
   const samples = request.draft_content.samples ?? [];
+  const savedId=typeof request.result?.id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(request.result.id)
+    ? request.result.id:null;
 
   return <section aria-label="Propuesta de cambio de IA" className="mt-3 rounded-xl border border-[var(--brand-ring)] bg-[var(--surface)] p-3 text-sm shadow-sm sm:p-4">
     <header className="flex flex-wrap items-start justify-between gap-2">
@@ -181,6 +184,10 @@ export default function AIChatActionProposalCard({
     </div>}
     {samples.length > 0 && request.draft_content.count !== 1 && !['quote.create','order.create'].includes(request.action_key) && <div className="mt-3 space-y-1.5"><p className="text-xs font-bold">Ejemplos</p>{samples.slice(0, 5).map((sample, index) => <SampleDetails key={index} sample={sample} actionKey={request.action_key}/>)}</div>}
     {request.status === 'failed' && request.error && <p role="alert" className="mt-3 rounded-lg bg-[var(--danger-surface)] p-2.5 text-xs text-[var(--danger-ink)]">{request.error}</p>}
+    {confirmed&&savedId&&['quote.create','order.create'].includes(request.action_key)&&<div className="mt-3 space-y-1 text-xs">
+      <p>Registro creado · {savedId}</p>
+      <Link className="font-semibold underline underline-offset-2" to={request.action_key==='quote.create'?'/presupuestos?quote='+savedId:'/pedidos'}>Abrir {request.action_key==='quote.create'?'presupuesto':'pedidos'}</Link>
+    </div>}
     {error && <p role="alert" className="mt-3 rounded-lg bg-[var(--danger-surface)] p-2.5 text-xs text-[var(--danger-ink)]">{error}</p>}
     {pending && <div className="mt-3 flex flex-wrap justify-end gap-2">
       {!isOwner && <p className="mr-auto self-center text-xs text-[var(--ink-muted)]">Solo el dueño puede confirmar esta propuesta.</p>}

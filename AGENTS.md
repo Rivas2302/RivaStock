@@ -137,6 +137,11 @@ Cada negocio debe mantener aislados su vínculo, sus datos y su biblioteca. El o
 - Migración inicial de la integración: supabase/migrations/0076_ai_bridge.sql
 - Migración de chats persistentes: supabase/migrations/20261020014931_persistent_ai_chats.sql
 
+## Workspace productivo en desarrollo
+
+- La rama `feat/ia-workspace-productivo` contiene organización y paginación de chats, sesiones por política, compactación, correcciones revisables con extracción local e incidencias privadas, y entregables de herramientas autorizadas. El Bridge de desarrollo queda en 2.4.34.
+- La entrega sigue sin certificar con Luna real. No se aplicaron migraciones ni se publicó el paquete. Consultá `docs/ai/AVANCE_AI_WORKSPACE_PRODUCTIVO.md` antes de solicitar autorización de despliegue.
+
 ## Cómo mantener esta memoria
 
 - Usá este resumen como contexto inicial, pero verificá el código, las migraciones y el despliegue antes de afirmar que un estado sigue vigente.

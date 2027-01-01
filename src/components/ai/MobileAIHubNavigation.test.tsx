@@ -43,18 +43,19 @@ describe('mobile AI hub navigation', () => {
     vi.unstubAllGlobals();
   });
 
-  it('shows the two primary sections and opens an accessible More sheet', async () => {
+  it('shows primary sections and opens an accessible More sheet', async () => {
     const onNavigate = vi.fn();
     await renderWithChromeOutlet(<MobileAIHubNavigation view="chats" bridgeState="idle" isOwner onNavigate={onNavigate}/>);
-    expect(host.querySelector('h1')?.textContent).toBe('Asistente IA');
+    expect(host.querySelector('h1')?.textContent).toBe('Espacio de IA');
     expect(host.textContent).toContain('PC conectada');
     expect(host.querySelector('nav[aria-label="Secciones de IA"]')?.textContent).toContain('Chats');
-    expect(host.querySelector('nav[aria-label="Secciones de IA"]')?.textContent).toContain('Tareas');
+    expect(host.querySelector('nav[aria-label="Secciones de IA"]')?.textContent).toContain('Agentes');
 
     await click(host.querySelector('button[aria-haspopup="dialog"]'));
     const dialog = host.querySelector('[role="dialog"]');
     expect(dialog?.getAttribute('aria-modal')).toBe('true');
     expect(dialog?.textContent).toContain('Conocimientos');
+    expect(dialog?.textContent).toContain('Tareas');
     expect(dialog?.textContent).toContain('Skills');
     expect(dialog?.textContent).toContain('Memoria');
     expect(dialog?.textContent).toContain('Conexión');
@@ -78,7 +79,8 @@ describe('mobile AI hub navigation', () => {
   it('sends primary navigation choices to the hub', async () => {
     const onNavigate = vi.fn();
     await renderWithChromeOutlet(<MobileAIHubNavigation view="chats" bridgeState={null} isOwner onNavigate={onNavigate}/>);
-    await click(Array.from(host.querySelectorAll('nav[aria-label="Secciones de IA"] button')).find((button) => button.textContent?.includes('Tareas')) as HTMLButtonElement);
+    await click(host.querySelector('button[aria-haspopup="dialog"]'));
+    await click(Array.from(host.querySelectorAll('[role="dialog"] button')).find((button) => button.textContent?.includes('Tareas')) as HTMLButtonElement);
     expect(onNavigate).toHaveBeenCalledWith('tasks');
   });
 

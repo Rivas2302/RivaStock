@@ -277,6 +277,7 @@ async function executeJob(job: AIJob): Promise<void> {
       provider,
       signal: controller.signal,
       jobContext,
+        saveCompaction: (token,summary)=>client.saveCompaction(workerId,job.id,token,summary),
       workspaceFiles,
       projectFiles,
       knowledgeClient,
@@ -328,6 +329,7 @@ async function executeJob(job: AIJob): Promise<void> {
         enqueueTiming('context_ready_at', contextReadyElapsedMs);
       },
       providerOptions: {
+          workspace_chat: Boolean(jobContext.chat_id),
         restricted_agent: Boolean(jobContext.internal_agent),
         restricted_tools: jobContext.internal_agent?.tools,
         restricted_delegates: jobContext.internal_agent?.delegates,

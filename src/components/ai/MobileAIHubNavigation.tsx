@@ -32,7 +32,7 @@ interface MobileAIHubNavigationProps {
 }
 
 interface MoreItem {
-  view: Exclude<MobileAIHubView, 'chats' | 'tasks'>;
+  view: Exclude<MobileAIHubView, 'chats'>;
   label: string;
   description: string;
   icon: LucideIcon;
@@ -40,6 +40,7 @@ interface MoreItem {
 }
 
 const MORE_ITEMS: MoreItem[] = [
+  { view: 'tasks', label: 'Tareas', description: 'Actividad de la PC vinculada', icon: ListChecks },
   { view: 'library', label: 'Skills', description: 'Instrucciones reutilizables', icon: Wand2 },
   { view: 'memory', label: 'Memoria', description: 'Datos recordados entre chats', icon: Brain },
   { view: 'connection', label: 'Conexión', description: 'Estado y configuración de la PC', icon: Cable },
@@ -57,7 +58,7 @@ export default function MobileAIHubNavigation({ view, bridgeState, isOwner, canW
   useMobileAppChrome({ hideHeader: true, hideBottomNav: fullScreen });
   const [isMoreOpen, setMoreOpen] = useState(false);
   const connection = connectionState(bridgeState);
-  const moreIsCurrent = view !== 'chats' && view !== 'tasks';
+  const moreIsCurrent = view !== 'chats';
 
   const navigateFromSheet = (next: MobileAIHubView) => {
     setMoreOpen(false);
@@ -71,7 +72,7 @@ export default function MobileAIHubNavigation({ view, bridgeState, isOwner, canW
           <div className="flex min-w-0 items-center gap-3">
             <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]"><Sparkles size={21}/></span>
             <span className="min-w-0">
-              <h1 className="text-[22px] font-bold tracking-tight">Asistente IA</h1>
+              <h1 className="text-[22px] font-bold tracking-tight">Espacio de IA</h1>
               <button
                 type="button"
                 onClick={() => onNavigate('connection')}
@@ -91,33 +92,15 @@ export default function MobileAIHubNavigation({ view, bridgeState, isOwner, canW
           ><Plus size={19} aria-hidden="true"/>Nuevo chat</button>
         </div>
 
-        <nav className="grid grid-cols-3 gap-1 rounded-2xl border border-[var(--line)] bg-[var(--surface-muted)] p-1" aria-label="Secciones de IA">
-          <button
-            type="button"
-            onClick={() => onNavigate('chats')}
-            aria-current={view === 'chats' ? 'page' : undefined}
-            className={`min-h-11 rounded-xl px-3 text-sm font-semibold transition-colors ${view === 'chats' ? 'bg-[var(--action-bg)] text-[var(--action-ink)] shadow-sm' : 'text-[var(--ink-muted)] hover:bg-[var(--surface)] hover:text-[var(--ink)]'}`}
-          >Chats</button>
-          <button
-            type="button"
-            onClick={() => onNavigate('tasks')}
-            aria-current={view === 'tasks' ? 'page' : undefined}
-            className={`min-h-11 rounded-xl px-3 text-sm font-semibold transition-colors ${view === 'tasks' ? 'bg-[var(--action-bg)] text-[var(--action-ink)] shadow-sm' : 'text-[var(--ink-muted)] hover:bg-[var(--surface)] hover:text-[var(--ink)]'}`}
-          >Tareas</button>
-          <button
-            type="button"
-            onClick={() => setMoreOpen(true)}
-            aria-haspopup="dialog"
-            aria-expanded={isMoreOpen}
-            aria-current={moreIsCurrent ? 'page' : undefined}
-            className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-xl px-3 text-sm font-semibold transition-colors ${moreIsCurrent ? 'bg-[var(--action-bg)] text-[var(--action-ink)] shadow-sm' : 'text-[var(--ink-muted)] hover:bg-[var(--surface)] hover:text-[var(--ink)]'}`}
-          >Más <ChevronDown size={15} aria-hidden="true"/>
-          </button>
+        <nav className="grid grid-cols-[1fr_1fr_1.5fr_auto] gap-1 rounded-2xl border border-[var(--line)] bg-[var(--surface-muted)] p-1" aria-label="Secciones de IA">
+          <button type="button" onClick={()=>onNavigate('chats')} aria-current={view==='chats'?'page':undefined}
+            className={'min-h-11 rounded-xl px-2 text-sm font-semibold '+(view==='chats'?'bg-[var(--action-bg)] text-[var(--action-ink)]':'text-[var(--ink-muted)]')}>Chats</button>
+          <Link to="/ia/conocimientos/agentes" className="flex min-h-11 items-center justify-center rounded-xl px-2 text-sm font-semibold text-[var(--ink-muted)]">Agentes</Link>
+          <Link to="/ia/conocimientos" className="flex min-h-11 items-center justify-center rounded-xl px-2 text-sm font-semibold text-[var(--ink-muted)]">Conocimientos</Link>
+          <button type="button" onClick={()=>setMoreOpen(true)} aria-haspopup="dialog" aria-expanded={isMoreOpen}
+            aria-current={moreIsCurrent?'page':undefined} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl px-2 text-sm font-semibold text-[var(--ink-muted)]">
+            Más <ChevronDown size={15} aria-hidden="true"/></button>
         </nav>
-        {isOwner&&<nav aria-label="Atención y agentes" className="flex gap-2">
-          <Link to="/ia/conocimientos/ensenar" className="flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] text-sm font-semibold">Entrenar atención</Link>
-          <Link to="/ia/conocimientos/agentes" className="flex min-h-10 flex-1 items-center justify-center rounded-xl border border-[var(--line)] text-sm font-semibold">Agentes</Link>
-        </nav>}
       </header>}
 
       {isMoreOpen && <BottomSheet
@@ -138,6 +121,7 @@ export default function MobileAIHubNavigation({ view, bridgeState, isOwner, canW
             <span className="min-w-0 flex-1"><span className="block font-semibold">Conocimientos</span><span className="mt-0.5 block text-sm text-[var(--ink-muted)]">Documentos y guías de tu negocio</span></span>
             <ChevronRight size={18} aria-hidden="true" className="text-[var(--ink-muted)]"/>
           </Link>
+          {isOwner && <Link to="/ia/conocimientos/ensenar" onClick={()=>setMoreOpen(false)} className="flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-[var(--brand)]">Entrenar Atención</Link>}
           {MORE_ITEMS.filter((item) => !item.ownerOnly || isOwner).map(({ view: next, label, description, icon: Icon }) => (
             <button
               key={next}

@@ -65,6 +65,14 @@ Deno.serve(async (req: Request) => {
     if (body.action === 'simulation_complete' && (!body.result || typeof body.result !== 'object'
       || Array.isArray(body.result) || JSON.stringify(body.result).length > 60000))
       return jsonResponse({ error: 'Resultado inválido' },400);
+    if (body.action==='simulation_fail' && body.failure_stage!==undefined) {
+      if (typeof body.failure_stage!=='string' || !['context_failed','provider_failed','response_unverified','save_failed','cancelled','unknown'].includes(body.failure_stage))
+        return jsonResponse({error:'Etapa inválida'},400);
+      const {data,error}=await db.rpc('ai_teaching_simulation_fail_diagnostic',{
+        p_owner:owner,p_worker:body.worker_id,p_id:body.id,p_stage:body.failure_stage,
+      });
+      return error ? jsonResponse({error:'No se pudo registrar la etapa'},409) : jsonResponse({data});
+    }
     const { data, error } = await db.rpc('ai_teaching_simulation_worker', {
       p_action: String(body.action).replace('simulation_',''), p_owner:owner, p_worker:body.worker_id,
       p_id:body.id ?? null, p_result:body.action==='simulation_complete' ? body.result

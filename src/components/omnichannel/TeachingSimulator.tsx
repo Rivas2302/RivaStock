@@ -12,6 +12,13 @@ type Regression = { simulation_id:string; expected:string; valid:boolean; batch_
   checks:Array<{prior_candidate_id:string;simulation_id:string|null;status:string}> };
 const example='Busco auriculares hasta $30.000\n¿Tenés más opciones?';
 const button='rounded-lg border border-[var(--line)] px-3 py-2 text-sm font-semibold disabled:opacity-50';
+const failureHelp:Record<string,string>={
+  context_failed:'No se pudo preparar el contexto. Revisá las fuentes de la prueba y volvé a iniciarla.',
+  provider_failed:'El proveedor no pudo responder. Revisá la conexión y la sesión del Bridge.',
+  response_unverified:'La respuesta no superó la validación de fuentes y precios. Revisá la conversación y las reglas.',
+  save_failed:'La respuesta no pudo guardarse. Revisá la conexión antes de volver a probar.',
+  cancelled:'La prueba se canceló o venció mientras estaba en curso.',
+};
 
 export default function TeachingSimulator() {
   const [params,setParams]=useSearchParams();
@@ -103,7 +110,7 @@ export default function TeachingSimulator() {
     {simulation && <div className="space-y-3 rounded-xl border border-[var(--line)] p-4">
       <p role="status">Estado · {({queued:'En espera',processing:'En curso',completed:'Completada',failed:'Falló',cancelled:'Cancelada'} as Record<string,string>)[simulation.status]} · {simulation.model}</p>
       {['queued','processing'].includes(simulation.status) && <button className={button} onClick={()=>void cancel()}>Cancelar</button>}
-      {simulation.status==='failed' && <div role="alert" className="flex items-start gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface-muted)] p-3"><AlertCircle size={18} className="shrink-0"/><div><p className="font-semibold">No se obtuvo una respuesta validada</p><p className="mt-1 text-sm text-[var(--ink-muted)]">El resultado no se considera aprobado. Revisá la conexión del Bridge y, si está disponible, volvé a probar.</p><Link to="/ia?view=connection" className="mt-2 inline-flex text-sm font-semibold text-[var(--brand)]">Ver conexión</Link><details className="mt-2 text-xs"><summary>Detalle técnico</summary>{simulation.error_code??'Sin código de error'}</details></div></div>}
+      {simulation.status==='failed' && <div role="alert" className="flex items-start gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface-muted)] p-3"><AlertCircle size={18} className="shrink-0"/><div><p className="font-semibold">No se obtuvo una respuesta validada</p><p className="mt-1 text-sm text-[var(--ink-muted)]">{failureHelp[simulation.error_code??'']??'El resultado no se considera aprobado. Revisá la conexión del Bridge y volvé a probar.'}</p><Link to="/ia?view=connection" className="mt-2 inline-flex text-sm font-semibold text-[var(--brand)]">Ver conexión</Link><details className="mt-2 text-xs"><summary>Detalle técnico</summary>{simulation.error_code??'Sin código de error'}</details></div></div>}
       {simulation.result && <div className={`grid gap-4 ${simulation.candidate_id?'md:grid-cols-2':''}`}>
         {(simulation.candidate_id?(['current','candidate'] as const):(['current'] as const)).map(side=><div key={side} className="space-y-3">
           <h3 className="font-semibold">{side==='current'?'Actual':'Con el cambio'}</h3>

@@ -1,5 +1,5 @@
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
-import { Suspense, useEffect, useRef, useState, type FormEvent, type TouchEvent } from 'react';
+import { Suspense, useEffect, useRef, useState, type FormEvent, type TouchEvent, type ReactNode } from 'react';
 import { ArrowLeft, ArrowUp, Check, ChevronDown, Copy, Database, Loader2, MoreHorizontal, RefreshCw, Settings2, StopCircle, Trash2, WifiOff } from 'lucide-react';
 import type { AIChat, AIChatJob, AIChatMessage, AIBridgeState, AIJobStream, AIProviderId, CodexModelId, CodexReasoningEffort } from '../../lib/aiBridge';
 import type { KnowledgeJobSource } from '../../lib/knowledge/api';
@@ -9,6 +9,7 @@ import KnowledgeSources from './KnowledgeSources';
 import { shouldShowAIChatKnowledgeSources } from '../../lib/aiChatSources';
 import MobileAIChatSettings from './MobileAIChatSettings';
 import StreamingAssistantMessage from './StreamingAssistantMessage';
+import WorkspaceAssistantResponse from './WorkspaceAssistantResponse';
 import AIChatToolCalls from './AIChatToolCalls';
 import type { AIChatActionRequest } from '../../lib/aiActions';
 
@@ -36,6 +37,15 @@ export interface MobileAIChatConversationProps {
   canWrite: boolean;
   error: string;
   draft: string;
+  agentPicker?: ReactNode;
+  composerTools?: ReactNode;
+  trainingPanel?: ReactNode;
+  hasOlder?:boolean;
+  loadingOlder?:boolean;
+  onLoadOlder?:()=>Promise<void>;
+  onTrainAttention?: () => void;
+  onCorrectAgent?: (response:string) => void;
+  onCorrectAttention?: (response:string) => void;
   modelId: CodexModelId;
   reasoningEffort: CodexReasoningEffort;
   includeBusinessContext: boolean;
@@ -333,6 +343,10 @@ export default function MobileAIChatConversation(props: MobileAIChatConversation
     }} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 pt-3" aria-live="polite">
       {props.loading && !props.messages.length && <p role="status" className="flex items-center justify-center gap-2 py-12 text-sm text-[var(--ink-muted)]"><Loader2 size={16} className="animate-spin"/>Cargando conversación…</p>}
       {!props.messages.length && !props.loading && <div className="flex min-h-52 flex-col items-center justify-center text-center"><p className="text-sm font-semibold">Empezá una conversación</p><p className="mt-1 max-w-xs text-sm text-[var(--ink-muted)]">Escribí tu mensaje y tu PC te responde acá.</p></div>}
+      {props.hasOlder && <button type="button" disabled={props.loadingOlder} className="mx-auto mb-3 block rounded-lg border border-[var(--line)] px-3 py-2 text-sm font-semibold" onClick={async()=>{
+        const el=scrollerRef.current;const height=el?.scrollHeight??0;const top=el?.scrollTop??0;nearBottomRef.current=false;
+        await props.onLoadOlder?.();window.requestAnimationFrame(()=>{if(el)el.scrollTop=top+el.scrollHeight-height;});
+      }}>{props.loadingOlder?"Cargando.":"Cargar mensajes anteriores"}</button>}
       {groupedMessages.map((group) => <section key={group.label} aria-label={group.label}>
         <div className="my-4 flex items-center gap-3 text-xs text-[var(--ink-muted)]"><span className="h-px flex-1 bg-[var(--line)]"/><span>{group.label}</span><span className="h-px flex-1 bg-[var(--line)]"/></div>
         <div className="space-y-5">
@@ -344,7 +358,10 @@ export default function MobileAIChatConversation(props: MobileAIChatConversation
             const showSources = shouldShowAIChatKnowledgeSources(job?.provider, job?.tool_calls);
             if (message.role === 'user') return <article key={message.id} className="ml-auto max-w-[80%] rounded-2xl rounded-br-md bg-[var(--action-bg)] px-4 py-3 text-sm leading-6 text-[var(--action-ink)]"><p className="whitespace-pre-wrap break-words">{message.content}</p><p className="mt-1 text-right text-[11px] opacity-75">{timeLabel(message.created_at)}</p></article>;
             return <article key={message.id} className="w-full text-[var(--ink)]">
-              <StreamingAssistantMessage content={message.content}/>
+              <WorkspaceAssistantResponse content={message.content} messageId={message.id}
+                chatId={props.onCorrectAgent?props.chat?.id:undefined} canWrite={props.canWrite}/>
+              {props.onCorrectAgent && <button type="button" onClick={()=>props.onCorrectAgent?.(message.content)} className="mt-2 min-h-9 rounded-full border border-[var(--line)] px-3 text-xs font-semibold">Corregir agente</button>}
+              {props.onCorrectAttention && <button type="button" onClick={()=>props.onCorrectAttention?.(message.content)} className="mt-2 min-h-9 rounded-full border border-[var(--line)] px-3 text-xs font-semibold">Corregir para Atención</button>}
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {job?.include_business_context && <span className="inline-flex min-h-8 items-center gap-1 rounded-full border border-[var(--line)] px-3 text-xs text-[var(--ink-muted)]"><Database size={13}/>Tu stock</span>}
                 {Boolean(job?.chat_history_count) && (job?.chat_history_count ?? 0) > 0 && <span className="inline-flex min-h-8 items-center rounded-full border border-[var(--line)] px-3 text-xs text-[var(--ink-muted)]">Usé {job?.chat_history_count} {job?.chat_history_count === 1 ? 'chat anterior' : 'chats anteriores'}</span>}
@@ -374,10 +391,15 @@ export default function MobileAIChatConversation(props: MobileAIChatConversation
         if (scroller) scroller.scrollTop = scroller.scrollHeight;
         setShowNewText(false);
       }} className="sticky bottom-2 left-1/2 z-10 mx-auto block rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--brand)] shadow">↓ Nuevo texto</button>}
+      {props.trainingPanel}
     </div>
 
     {copyError && <p role="alert" className="px-4 py-1 text-xs text-[var(--danger-ink)]">{copyError}</p>}
+    {props.canWrite && props.onTrainAttention && <button type="button" onClick={props.onTrainAttention}
+      className="shrink-0 px-3 py-2 text-left text-sm font-semibold text-[var(--brand)]">Entrenar Atención</button>}
+    {props.agentPicker && <div className="shrink-0 px-3 py-2">{props.agentPicker}</div>}
     <form ref={composerRef} onSubmit={submit} className="shrink-0 space-y-2 border-t border-[var(--line)] bg-[var(--surface)] px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
+      {props.composerTools}
       <div className="flex gap-2 overflow-x-auto pb-0.5">
         <button type="button" onClick={() => setSheet('settings')} className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border border-[var(--line)] px-3 text-xs font-semibold text-[var(--ink-muted)] hover:bg-[var(--surface-muted)]">{nameModel} · {reasoningLabel(props.reasoningEffort)}<ChevronDown size={13}/></button>
         <button type="button" onClick={() => setSheet('settings')} aria-pressed={props.includeBusinessContext} className={`inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-semibold ${props.includeBusinessContext ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)]' : 'border-[var(--line)] text-[var(--ink-muted)]'}`}><Database size={13}/>Datos del negocio {props.includeBusinessContext ? '✓' : ''}</button>
@@ -387,6 +409,7 @@ export default function MobileAIChatConversation(props: MobileAIChatConversation
           ref={textareaRef}
           value={props.draft}
           onChange={(event) => props.onDraftChange(event.target.value)}
+          onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();event.currentTarget.form?.requestSubmit();}}}
           onFocus={() => { window.setTimeout(() => {
             const scroller = scrollerRef.current;
             if (!scroller) return;

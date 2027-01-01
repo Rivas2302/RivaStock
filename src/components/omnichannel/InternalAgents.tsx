@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../AuthContext';
 import { rpc } from '../../lib/omnichannel/api';
 import { agentAreas } from '../../lib/agentSetup';
+import { workspaceAgentTemplates } from '../../lib/workspaceAgentTemplates';
 import AgentSetupChat from './AgentSetupChat';
 
 export type AgentProfile = { id:string; name:string; goal:string; destination:string; tools:string[];
@@ -130,6 +131,14 @@ export default function InternalAgents() {
     {formMode&&<section className="space-y-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">{editing?'Editar '+editing.name:'Nuevo agente interno'}</h3><button className={button} onClick={()=>{setEditing(null);setForm(blank);setFormMode(null);}}>Cancelar</button></div>
       {!editing&&<div className="flex gap-2"><button className={button} aria-pressed={formMode==='guided'} onClick={()=>setFormMode('guided')}>Configuración guiada</button><button className={button} aria-pressed={formMode==='manual'} onClick={()=>setFormMode('manual')}>Configuración manual</button></div>}
+      {!editing&&formMode==='guided'&&<section className="space-y-2 rounded-xl border border-[var(--line)] p-4">
+        <h4 className="text-sm font-semibold">Empezar con una plantilla</h4>
+        <p className="text-xs text-[var(--ink-muted)]">Revisá las herramientas y el objetivo antes de crear el borrador.</p>
+        <div className="flex flex-wrap gap-2">{workspaceAgentTemplates.map(template=><button key={template.name} className={button}
+          onClick={()=>{if((form.name||form.goal||form.tools.length)&&!window.confirm('¿Reemplazar el borrador actual?'))return;
+            const available=new Set(registry.capabilities.map(c=>c.name));
+            setForm({...blank,...template,tools:template.tools.filter(t=>available.has(t))});setFormMode('manual');}}>{template.name}</button>)}</div>
+      </section>}
       {formMode==='guided'&&<AgentSetupChat onPrepare={data=>{
         if((form.name || form.goal || form.tools.length) && !window.confirm('¿Reemplazar el formulario actual con este borrador?'))return false;
         setForm({...blank,...data});setFormMode('manual');return true;

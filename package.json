@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test:ai-acceptance-evidence": "node scripts/collect-ai-acceptance-evidence.mjs",
+    "test:ai-workspace-postgres": "node --import tsx --test scripts/test-ai-workspace-postgres.mjs",
     "test:ai-worker-postgres": "node --import tsx --test scripts/test-ai-worker-postgres.mjs scripts/test-ai-price-context.mjs scripts/test-ai-automation-postgres.mjs",
     "test:ai-isolated": "node --import tsx scripts/validate-ai-isolated.mjs",
     "test:ai-isolated-guards": "node --import tsx --test scripts/test-ai-isolated.mjs scripts/test-ai-teaching-worker-qualification.mjs scripts/test-ai-budget-notice.mjs",

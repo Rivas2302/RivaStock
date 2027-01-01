@@ -4,6 +4,7 @@ import { authorizeWorkerRequest } from '../_shared/aiBridgeWorkerAuth.ts';
 import { safeAiToolError } from '../_shared/aiToolErrors.ts';
 import { createSupabaseApiKeyFetch, resolveSupabaseAdminKey, SUPABASE_PUBLISHABLE_KEY, withSupabaseAdminKeyMode } from '../_shared/supabaseAdminKey.ts';
 import { CHANGE_PREVIEW_TOOL, findReadTool, validateReadToolArguments, validateToolArguments } from '../_shared/aiToolDefinitions.ts';
+import { makeToolDeliverable } from '../_shared/aiToolDeliverable.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const { key: SUPABASE_ADMIN_KEY, mode: SUPABASE_ADMIN_KEY_MODE } = resolveSupabaseAdminKey(Deno.env.get('SUPABASE_SECRET_KEYS'));
@@ -210,6 +211,11 @@ serve(withSupabaseAdminKeyMode(async (req) => {
         })
         : await serviceClient.rpc(`ai_tool_${tool!.name}`, { p_owner: ownerUid, p_args: fullArgs });
     if (error) throw error;
+    if (data && typeof data === 'object' && 'error' in data) {
+      const missing = tool?.name === 'producto_ver' ? 'No se encontró el producto.'
+        : tool?.name === 'pedido_ver' ? 'No se encontró el pedido.' : 'No se pudo completar la consulta.';
+      throw { code: 'AI001', message: missing };
+    }
     result = data;
     ok = true;
     rowCount = data && typeof data === 'object' && 'items' in data && Array.isArray((data as { items: unknown }).items)
@@ -223,6 +229,15 @@ serve(withSupabaseAdminKeyMode(async (req) => {
     p_owner: ownerUid, p_id: callId, p_ok: ok, p_row_count: rowCount, p_duration_ms: Date.now() - startedAt,
     p_error: errorMessage,
   });
+  if (ok) {
+    const deliverable = makeToolDeliverable(tool!.name, result);
+    if (deliverable) {
+      // Failure to retain a snapshot must not alter the authorized query result.
+      try {
+        await serviceClient.rpc('ai_tool_save_deliverable', { p_owner: ownerUid, p_call: callId, p_data: deliverable });
+      } catch { /* The authorized read still succeeds if the snapshot cannot be stored. */ }
+    }
+  }
   if (!ok) return response({ ok: false, error: errorMessage ?? 'No se pudo completar la consulta.' }, 200, origin);
   const bounded = truncateResult(result);
   return response({ ok: true, data: bounded.data, truncated: bounded.truncated }, 200, origin);
