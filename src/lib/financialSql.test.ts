@@ -41,6 +41,8 @@ beforeAll(async () => {
   for (const file of readdirSync(migrations).sort()) {
     // The dedicated omnichannel SQL test supplies the catalog baseline.
     if (file === '20270101183227_omni_conversational_photo_search.sql') continue;
+    // Attention response profiles depend on the AI and suspension schema, tested separately.
+    if (file === '20270101222000_ai_attention_response_profiles.sql') continue;
     // Knowledge, AI memory, and suspension guards have dedicated PGlite fixtures.
     if (file.includes('_knowledge_') || file.includes('_ai_memory_')
       || file === '20270101090000_ai_workspace_review_deliverables.sql'
