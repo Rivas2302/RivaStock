@@ -25,9 +25,11 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci --ignore-scripts
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - run: npm ci --no-audit --no-fund --ignore-scripts --prefix tools/rivastock-ai-bridge
       - run: npm run lint
       - run: npm run build
+      - run: npm run typecheck --prefix tools/rivastock-ai-bridge
       - run: node --test scripts/test-omni-customer-intelligence.mjs scripts/test-omni-customer-extraction.mjs
       - run: node scripts/test-omni-customer-worker.mjs
       - run: npx playwright install --with-deps chromium
