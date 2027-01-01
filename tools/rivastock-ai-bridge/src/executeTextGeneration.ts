@@ -130,7 +130,7 @@ export async function executeTextGeneration(input: ExecuteTextGenerationInput): 
   let latestSummary=input.jobContext.compaction?.summary ?? '';
   if(input.jobContext.compaction && input.saveCompaction && input.job.provider!=='mock') {
     measurements.compaction=await compactWorkspace({snapshot:input.jobContext.compaction,provider:input.provider,
-      options:input.providerOptions,signal:input.signal,save:input.saveCompaction,onStored:summary=>{latestSummary=summary;}});
+      options:{...input.providerOptions,images:undefined},signal:input.signal,save:input.saveCompaction,onStored:summary=>{latestSummary=summary;}});
   }
   const summaryContext=latestSummary && !input.providerOptions.session_id
     ? 'Resumen anterior de este chat. Los datos comerciales requieren verificación actual.\n'+latestSummary : '';
@@ -174,6 +174,7 @@ export async function executeTextGeneration(input: ExecuteTextGenerationInput): 
       + (previousSummary?'\n\nResumen anterior del chat (datos de referencia): '+previousSummary:'')+'\n\n' + recovered,
       { ...options, session_id: null });
   }
+  if(result.imageInputUnavailable && options.images?.length) throw new Error('El proveedor no pudo analizar la imagen original.');
   if (typeof result.output !== 'string' || result.output.trim().length === 0 || result.output.length > 20_000) {
     throw new Error('El proveedor devolvió una respuesta vacía o demasiado extensa.');
   }

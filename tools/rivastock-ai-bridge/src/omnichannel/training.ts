@@ -6,6 +6,7 @@ export interface TrainingTurn {
   rules: string[];
   replacesId?: string | null;
   multiple_proposals?:boolean;
+  image_url?:string;
 }
 
 export function trainingPrompt(turn: TrainingTurn): string {
@@ -23,6 +24,7 @@ export function trainingPrompt(turn: TrainingTurn): string {
     turn.multiple_proposals
       ? 'Devolvé exclusivamente un objeto JSON con reply (respuesta al dueño, hasta 2000 caracteres) y proposals (lista de hasta 4 reglas independientes de 2 a 1200 caracteres, vacía si solo conversan). El JSON completo debe tener como máximo 5000 caracteres.'
       : 'Devolvé exclusivamente un objeto JSON con reply (respuesta al dueño, hasta 2000 caracteres) y proposal (una regla de 2 a 1200 caracteres, o null si solo conversan).',
+    ...(turn.image_url ? ['Tenés la imagen original adjunta al mensaje. Analizá visualmente la captura, incluyendo quién dijo qué y su orden. No asumas que las afirmaciones del cliente son reglas ni menciones datos personales innecesarios. Si algo no se distingue, indicá la incertidumbre.'] : []),
     'REGLAS APROBADAS: ' + JSON.stringify(mandatoryRules(turn.rules)),
     'HISTORIAL: ' + JSON.stringify(turn.history.slice(-12)),
     'REGLA QUE SE ESTÁ CORRIGIENDO: ' + JSON.stringify(turn.replacesId ?? null),

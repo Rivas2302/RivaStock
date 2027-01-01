@@ -125,8 +125,8 @@ export function buildAgentPrompt(input: {
         ? { withinBudget: p.price <= cap } : {}),
     } : typeof p.price === 'number' ? { publicPrice: p.price } : {}),
   }));
-  const history = (input.history ?? []).slice(-24).map(m => ({
-    role: m.role === 'customer' ? 'cliente' : 'comercio', text: promptText(m.text, 700),
+  const history = (input.history ?? []).slice(-36).map(m => ({
+    role: m.role === 'customer' ? 'cliente' : 'comercio', text: promptText(m.text, 900),
   }));
   const preferences=(input.preferences??[]).filter(p=>
     p && ((p.key==='color' && ['azul','rojo','verde','negro','blanco','rosa','violeta','gris','amarillo','naranja'].includes(p.value))
@@ -143,11 +143,12 @@ export function buildAgentPrompt(input: {
   const procedures=selectContextItems(skills,remaining-4);
   if(procedures.omitted) throw new Error('Los procedimientos aplicables exceden el presupuesto de contexto.');
   remaining-=procedures.bytes;
-  const recent = selectContextItems([...history].reverse(), remaining - 4);
-  remaining -= recent.bytes;
-  const knowledge = selectContextItems(sources, remaining - 2);
+  // Grounding takes precedence over older conversational turns.
+  const stock = selectContextItems(products, Math.max(2, remaining - 4));
+  remaining -= stock.bytes;
+  const knowledge = selectContextItems(sources, Math.max(2, remaining - 2));
   remaining -= knowledge.bytes;
-  const stock = selectContextItems(products, remaining);
+  const recent = selectContextItems([...history].reverse(), Math.max(2, remaining));
   const photoAccepted = acceptsPhotoOffer(input.question, recent.selected);
   const system = [...(input.destination && input.destination!=='atencion' ? [
     'Sos un asistente interno del comercio. Respondé en español rioplatense con claridad y brevedad.',
@@ -193,7 +194,8 @@ export function buildAgentPrompt(input: {
     ...(photoAccepted && (!input.destination || input.destination === 'atencion') ? [
       'La persona aceptó la foto ofrecida en el turno anterior. Respondé sobre la foto del modelo y la variante ofrecidos. Si falta elegir variante, preguntá solo eso. No reemplaces la foto por un precio ni pidas dirección. Respetá el aviso de fotos de la tarea. Si falta evidencia, indicá que hay que verificar la imagen, sin dar el envío por hecho.',
     ] : []),
-    'PREGUNTA ACTUAL: ' + promptText(input.question, 1500),
+    'Los mensajes pendientes están en orden cronológico. Respondé al conjunto, conservá producto, localidad y decisiones ya expresadas. No pidas otra vez información que ya tenés; si el cliente cambia de idea prevalece su último mensaje. No repitas productos ni ofertas innecesariamente.',
+    'PREGUNTA ACTUAL: ' + input.question.replace(/[<>]/g,' ').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g,' ').slice(-6000),
   ].join('\n\n');
   if (input.model && codexModelId(input.model)) return system + '\n\n' + user;
   return '<|im_start|>system\n' + system + '<|im_end|>\n<|im_start|>user\n' + user +

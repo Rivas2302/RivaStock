@@ -8,6 +8,7 @@ import type { ProviderUsage } from './providerUsage.ts';
 export type CodexGenerate = (input: {
   prompt: string; model: CodexModelId; signal: AbortSignal; effort?: 'low' | 'xhigh';
   onUsage?: (usage: ProviderUsage) => void;
+  images?: Array<{id:string;path:string}>;
 }) => Promise<string>;
 
 function normalizePriceEvidence(value: string): string {

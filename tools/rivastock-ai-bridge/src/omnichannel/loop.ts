@@ -4,6 +4,7 @@ import { createInferenceQueue } from './inferenceQueue.ts';
 import { runTeachingSimulation, SimulationStageError, type TeachingSimulation, type SimulationStage } from './simulation.ts';
 import { analyzeMedia, warmMedia } from './media.ts';
 import { readTeachingMediaBytes } from './teachingMedia.ts';
+import { withTeachingImage } from './teachingImage.ts';
 import { availableParallelism } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { EMBEDDING_MODEL, embedQuery } from '../knowledge/embed.ts';
@@ -97,9 +98,10 @@ export async function runOmnichannelLoop(options: {
       const task = await call<Task>(mediaReady ? 'claim_v2' : 'claim');
       if (!task) { await wait(1500 + Math.floor(Math.random() * 500)); continue; }
       const timing = new TurnTiming();
+      const superseded=new AbortController();
       const timingDetails: { turn_id: string; model?: string; effort?: string; context_bytes?: number; provider_usage?: ProviderUsage } = { turn_id: task.id };
       try {
-        let question=clean(task.question);
+        let question=(typeof task.question==='string'?task.question:'').replace(/<\|[^<>]{0,80}\|>/g,' ').slice(-6000);
         if (mediaReady && task.media?.length) {
           const descriptions:string[]=[];
           for (const ref of task.media.slice(0,3)) {
@@ -107,9 +109,9 @@ export async function runOmnichannelLoop(options: {
             catch {options.log('Bandeja IA: no se pudo interpretar un adjunto.');}
           }
           if (!descriptions.length && !question.trim()) {await call('fail',{id:task.id});continue;}
-          question=[question,...descriptions].filter(Boolean).join('\n').slice(0,1500);
+          question=[question,...descriptions].filter(Boolean).join('\n').slice(-6000);
         }
-        const history = Array.isArray(task.history) ? task.history.slice(-24) : [];
+        const history = Array.isArray(task.history) ? task.history.slice(-36) : [];
         const memory = await timing.measure('memory', () => call<ConversationMemoryState>('memory_v2_read', { id: task.id })).catch(() => null);
         const selectedModel = agentTextModel(task.model);
         const codexId = codexModelId(selectedModel);
@@ -126,20 +128,34 @@ export async function runOmnichannelLoop(options: {
         const products = context.products.map(p => ({ ...p, name: clean(p.name), category: clean(p.category), description: clean(p.description) }));
         timingDetails.context_bytes = Buffer.byteLength(JSON.stringify({ sources, products, history,
           rules: context.rules, skills: context.skills, task_state: context.task_state, memory: memory?.summary }), 'utf8');
+        let checking=false;
+        const check=async()=>{
+          if(checking||superseded.signal.aborted)return;
+          checking=true;
+          try{
+            const status=await call<{current:boolean}>('turn_current',{id:task.id});
+            if(status?.current===false)superseded.abort(new Error('Llegó un mensaje más reciente.'));
+          }catch{/* Older servers or temporary network errors keep the normal version guard. */}
+          finally{checking=false;}
+        };
+        const timer=setInterval(()=>void check(),2500);
         const answer = await timing.measure('generation', () => answerTurn({
           question, retrievalQuestion, sources, products, history, model:selectedModel,
           memorySummary:memory?.summary, rules:context.rules, skills:context.skills, taskState:context.task_state, preferences:context.preferences,
           catalogPriceIdentity:context.catalog_price_identity === true,
           generateCodex:options.generateCodex ? request => options.generateCodex!({ ...request,
+            signal:AbortSignal.any([request.signal,superseded.signal]),
             onUsage:usage => { timingDetails.provider_usage = usage; },
           }) : undefined, runInference:work => {
             const queuedAt = performance.now();
             return infer(() => {
+              superseded.signal.throwIfAborted();
               timing.record('inference_queue', performance.now() - queuedAt);
               return timing.measure('provider', work);
             });
           },
-        }));
+        })).finally(()=>clearInterval(timer));
+        if(superseded.signal.aborted)continue;
         if (answer) {
           const completed = await timing.measure('complete', () => call<{ ok: boolean }>('complete', { id: task.id, answer }));
           if (completed?.ok && memory) scheduleCompaction(task.id, memory, selectedModel);
@@ -148,6 +164,7 @@ export async function runOmnichannelLoop(options: {
           await call('fail', { id: task.id });
         }
       } catch {
+        if(superseded.signal.aborted)continue;
         options.log('Bandeja IA: falló la generación de la sugerencia.');
         await call('fail', { id: task.id }).catch(() => undefined);
       } finally {
@@ -182,18 +199,21 @@ export async function runOmnichannelLoop(options: {
     while (!options.isStopping()) {
       try {
         if (!options.canProcess()) { await wait(3000); continue; }
-        const turn = await call<TrainingTurn>('training_claim');
+        const turn = await call<TrainingTurn>('training_claim',{vision_protocol:1});
         if (!turn) { await wait(5000); continue; }
         try {
-          const output = await infer(() => options.generateCodex!({
-            prompt: trainingPrompt(turn), model: 'gpt-6-luna', effort: 'xhigh', signal: AbortSignal.timeout(120_000),
+          const generate=(images?:Array<{id:string;path:string}>)=>infer(() => options.generateCodex!({
+            prompt: trainingPrompt(turn), model: 'gpt-6-luna', effort: 'xhigh', signal: AbortSignal.timeout(120_000),images,
           }),true);
+          const output=turn.image_url
+            ? await withTeachingImage(turn.image_url,options.endpoint,request,generate)
+            : await generate();
           const reply = parseTrainingReply(output);
           if (!reply || (reply.proposals && !turn.multiple_proposals)) throw new Error('Respuesta de entrenamiento inválida.');
-          await call('training_complete', { id: turn.id, text: JSON.stringify(reply) });
+          await call('training_complete', { id: turn.id, text: JSON.stringify(reply),vision_protocol:1 });
         } catch {
           options.log('Bandeja IA: no se pudo preparar la enseñanza.');
-          await call('training_fail', { id: turn.id }).catch(() => undefined);
+          await call('training_fail', { id: turn.id,vision_protocol:1 }).catch(() => undefined);
         }
       } catch { await wait(5000); }
     }

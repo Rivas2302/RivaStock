@@ -28,7 +28,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== 'POST' || req.headers.has('origin')) return jsonResponse({ error: 'Acceso denegado' }, 403);
   if (!db) return jsonResponse({ error: 'Sin configurar' }, 503);
   const body = await readJsonLimited(req, 65_536);
-  if (!body || !isUuid(body.worker_id) || !['claim','claim_v2','context','complete','fail','media','media_config','memory_read','memory_write','memory_v2_read','memory_v2_write','training_claim','training_complete','training_fail','simulation_claim','simulation_check','simulation_complete','simulation_fail','teaching_media_claim','teaching_media_complete','teaching_media_fail'].includes(String(body.action))) {
+  if (!body || !isUuid(body.worker_id) || !['claim','claim_v2','context','complete','fail','media','media_config','memory_read','memory_write','memory_v2_read','memory_v2_write','training_claim','training_complete','training_fail','turn_current','simulation_claim','simulation_check','simulation_complete','simulation_fail','teaching_media_claim','teaching_media_complete','teaching_media_fail'].includes(String(body.action))) {
     return jsonResponse({ error: 'Solicitud inválida' }, 400);
   }
   const owner = await authorizeWorker(req, body, db);
@@ -38,6 +38,13 @@ Deno.serve(async (req: Request) => {
   if ((body.action==='claim' || body.action==='claim_v2') && body.unified_protocol!==1 && body.unified_protocol!==2) {
     const {data,error}=await db.from('ai_unified_attention').select('owner_uid').eq('owner_uid',owner).maybeSingle();
     if(error || data) return jsonResponse({error:'Actualizá el Bridge para usar la atención unificada.'},409);
+  }
+  if(body.action==='turn_current'){
+    if(!isUuid(body.id))return jsonResponse({error:'Turno inválido'},400);
+    const {data,error}=await db.from('omni_suggestions').select('id')
+      .eq('id',body.id).eq('owner_uid',owner).eq('worker_id',body.worker_id).eq('status','processing')
+      .gt('lease_until',new Date().toISOString()).maybeSingle();
+    return error?jsonResponse({error:'No se pudo consultar el turno'},409):jsonResponse({data:{current:!!data}});
   }
   if (String(body.action).startsWith('teaching_media_')) {
     const action=String(body.action).replace('teaching_media_','');
@@ -94,11 +101,26 @@ Deno.serve(async (req: Request) => {
     if (body.action !== 'training_claim' && !isUuid(body.id)) return jsonResponse({ error: 'Turno inválido' },400);
     if (body.action === 'training_complete' && (typeof body.text !== 'string' || body.text.length > 5000))
       return jsonResponse({ error: 'Enseñanza inválida' },400);
-    const { data, error } = await db.rpc('omni_training_worker', {
+    const vision=body.vision_protocol===1;
+    const trainingRpc=vision?'ai_training_vision_worker':'omni_training_worker';
+    const { data, error } = await db.rpc(trainingRpc, {
       p_action: String(body.action).replace('training_',''), p_owner: owner, p_worker: body.worker_id,
       p_id: body.id ?? null, p_text: body.action === 'training_complete' ? body.text : null,
     });
-    return error ? jsonResponse({ error: 'No se pudo procesar la enseñanza' },409) : jsonResponse({ data });
+    if(error)return jsonResponse({error:'No se pudo procesar la enseñanza'},409);
+    if(vision && body.action==='training_claim' && data?.image_path){
+      const signed=await db.storage.from('ai-teaching-media').createSignedUrl(data.image_path,120);
+      if(signed.error||!signed.data?.signedUrl){
+        await db.rpc(trainingRpc,{p_action:'fail',p_owner:owner,p_worker:body.worker_id,p_id:data.id,p_text:null});
+        return jsonResponse({data:null});
+      }
+      const {image_path: _privatePath,...turn}=data;
+      return jsonResponse({data:{...turn,image_url:signed.data.signedUrl}});
+    }
+    if(vision && body.action!=='training_claim'){
+      try{await cleanupTeachingMedia(db);}catch{/* Cleanup retries automatically. */}
+    }
+    return jsonResponse({data});
   }
   if (body.action !== 'claim' && body.action !== 'claim_v2' && !isUuid(body.id)) return jsonResponse({ error: 'Turno inválido' }, 400);
   if (body.action === 'memory_v2_read' || body.action === 'memory_v2_write') {
@@ -139,15 +161,14 @@ Deno.serve(async (req: Request) => {
       p_owner: owner, p_worker: body.worker_id, p_id: body.id,
       p_payload: { embedding: body.embedding, model: body.model, catalog_protocol:body.catalog_protocol,
         question: typeof body.question === 'string' ? body.question.slice(0,1500) : '',
-        original_question: typeof body.original_question === 'string' ? body.original_question.slice(0,1500) : undefined,
+        original_question: typeof body.original_question === 'string' ? body.original_question.slice(-6000) : undefined,
         unified_protocol:body.unified_protocol===2?2:body.unified_protocol===1?1:null },
     });
     return error ? jsonResponse({ error: 'No se pudo obtener el contexto' },409) : jsonResponse({ data });
   }
   const { data, error } = await db.rpc('omni_suggestion_worker', {
     p_action: body.action, p_owner: owner, p_worker: body.worker_id, p_id: body.id ?? null,
-    p_payload: body.action === 'context' ? { embedding: body.embedding, model: body.model, question: typeof body.question === 'string' ? body.question.slice(0,1500) : undefined }
-      : body.action === 'complete' ? { answer: body.answer } : {},
+    p_payload: body.action === 'complete' ? { answer: body.answer } : {},
   });
   if (error) return jsonResponse({ error: 'No se pudo procesar el turno' }, 409);
   if (body.action === 'claim' || body.action === 'claim_v2' || body.action === 'complete' || body.action === 'fail') {

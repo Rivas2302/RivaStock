@@ -3,6 +3,7 @@ import { Bot, Check, Pencil, Send, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import { rpc } from '../../lib/omnichannel/api';
+import { submitTrainingImage } from '../../lib/teachingImage';
 
 const TeachingInputTools = lazyWithRetry('src/components/omnichannel/TeachingInputTools.tsx', () => import('./TeachingInputTools'));
 
@@ -11,6 +12,7 @@ type Turn = {
   status: 'queued' | 'processing' | 'proposed' | 'answered' | 'approved' | 'rejected' | 'failed' | 'superseded';
   replaces_id: string | null;
   parent_turn_id?:string|null;
+  image_attached?:boolean;
   expires_at?:string|null;
 };
 type Draft = { text:string; replace_id:string|null; revision:number };
@@ -24,6 +26,14 @@ export default function AgentTrainingChat({ initialMessage = '', sourceSuggestio
   const [expiryDrafts, setExpiryDrafts] = useState<Record<string,string>>({});
   const [expiryRefresh, setExpiryRefresh] = useState(0);
   const [message, setMessage] = useState(initialMessage);
+  const [image,setImage]=useState<File|null>(null);
+  const [imagePreview,setImagePreview]=useState('');
+  useEffect(()=>{
+    if(!image){setImagePreview('');return;}
+    const url=URL.createObjectURL(image);
+    setImagePreview(url);
+    return ()=>URL.revokeObjectURL(url);
+  },[image]);
   const [replaceId, setReplaceId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ id: string; expected: string; text: string } | null>(null);
@@ -143,6 +153,8 @@ export default function AgentTrainingChat({ initialMessage = '', sourceSuggestio
       }
       const rows = expiryTime && id
         ? await rpc<Turn[]>('ai_teaching_approve_until', { p_id: id, p_expires_at: expiryTime.toISOString() })
+        : action === 'submit' && image
+        ? await submitTrainingImage<Turn[]>(image, message.trim().length>=2 ? message.trim() : 'Analizá esta imagen y explicame qué corregirías.', replaceId, sourceSuggestionId??null)
         : action === 'submit' && sourceSuggestionId && !replaceId
         ? await rpc<Turn[]>('ai_training_submit_from_suggestion', { p_suggestion: sourceSuggestionId, p_text: message.trim() })
         : await rpc<Turn[]>('omni_training_manage', {
@@ -154,7 +166,7 @@ export default function AgentTrainingChat({ initialMessage = '', sourceSuggestio
       if (action === 'approve' && id) setExpiryDrafts(current => {
         const next = { ...current }; delete next[id]; return next;
       });
-      if (action === 'submit') { setMessage(''); setReplaceId(null); }
+      if (action === 'submit') { setMessage(''); setReplaceId(null); setImage(null); }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'No se pudo guardar el cambio.');
     } finally { setBusy(false); }
@@ -186,7 +198,7 @@ export default function AgentTrainingChat({ initialMessage = '', sourceSuggestio
       {!loaded&&<p role="status" className="text-sm text-[var(--ink-muted)]">Cargando conversación…</p>}
       {loaded&&!turns.length&&<div className="mx-auto max-w-md py-8 text-center"><Bot size={36} className="mx-auto mb-3 text-[var(--brand)]"/><h3 className="font-bold">¿Qué querés enseñarle a la IA?</h3><p className="mt-2 text-sm text-[var(--ink-muted)]">Contame cómo atendés o qué respuesta querés corregir.</p><button className={button+' mt-4'} onClick={()=>{setMessage('Cuando un cliente pregunta por envío, primero consultale de qué localidad es.');inputRef.current?.focus();}}>Ejemplo de envío</button></div>}
       {turns.map(t => <div key={t.id} className="space-y-2">
-        {!t.parent_turn_id && <div className="ml-auto max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-[var(--brand-soft)] px-4 py-3 text-sm text-[var(--ink)]"><span className="mb-1 block text-xs font-semibold">Vos</span>{t.instruction}</div>}
+        {!t.parent_turn_id && <div className="ml-auto max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-[var(--brand-soft)] px-4 py-3 text-sm text-[var(--ink)]"><span className="mb-1 block text-xs font-semibold">Vos</span>{t.image_attached&&<span className="mb-1 block text-xs text-[var(--ink-muted)]">Imagen adjunta</span>}{t.instruction}</div>}
         <div className="max-w-[95%] space-y-3 text-sm sm:max-w-[88%]">
           <span className="block text-xs font-semibold">Asistente</span>
           {t.reply && <p className="whitespace-pre-wrap">{t.reply}</p>}
@@ -228,7 +240,7 @@ export default function AgentTrainingChat({ initialMessage = '', sourceSuggestio
     </div>
     {replaceId && <div className="flex items-center gap-2 px-4 py-2 text-sm"><span>Corrigiendo una enseñanza activa.</span>
       <button className={button} onClick={() => { setReplaceId(null); setMessage(''); }}>Cancelar</button></div>}
-    <form className="space-y-2 border-t border-[var(--line)] bg-[var(--surface-muted)] p-3 sm:p-4" onSubmit={e => { e.preventDefault(); if (message.trim().length >= 2 && loaded && !waiting) void act('submit'); }}>
+    <form className="space-y-2 border-t border-[var(--line)] bg-[var(--surface-muted)] p-3 sm:p-4" onSubmit={e => { e.preventDefault(); if ((message.trim().length >= 2 || image) && loaded && !waiting && !busy) void act('submit'); }}>
       {offerInitial&&<button type="button" className={button} onClick={()=>{
         const combined=[message,initialMessage].filter(Boolean).join('\n');
         if(combined.length>1200){setNotice('Acortá el borrador existente antes de incorporar la corrección.');return;}
@@ -236,12 +248,17 @@ export default function AgentTrainingChat({ initialMessage = '', sourceSuggestio
       }}>Incorporar corrección de este chat</button>}
       <textarea ref={inputRef} className={field} rows={3} maxLength={1200} disabled={!draftLoaded} value={message} onChange={e => setMessage(e.target.value)}
         placeholder="Explicá qué debería saber, cómo responder o qué hizo mal…" aria-label="Mensaje de entrenamiento"/>
-      <Suspense fallback={null}><TeachingInputTools onApply={text=>{
+      {image && <div className="flex items-center gap-3 rounded-lg border border-[var(--line)] p-2">
+        {imagePreview && <img src={imagePreview} alt="Captura adjunta" className="max-h-28 max-w-40 rounded object-contain"/>}
+        <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{image.name||'Captura'}</p><p className="text-xs text-[var(--ink-muted)]">Análisis visual directo · sin OCR</p></div>
+        <button type="button" aria-label="Quitar imagen" className={button} disabled={busy} onClick={()=>setImage(null)}><Trash2 size={15}/></button>
+      </div>}
+      <Suspense fallback={null}><TeachingInputTools onImage={setImage} disabled={busy||waiting} onApply={text=>{
         const combined=[message.trim(),text].filter(Boolean).join('\n');
         if(combined.length>1200)return false;
         setMessage(combined);return true;
       }}/></Suspense>
-      <button className={button+' bg-[var(--action-bg)] text-[var(--action-ink)]'} disabled={!loaded || busy || waiting || message.trim().length < 2}><Send size={15}/> {waiting?'Esperando respuesta…':'Enviar al asistente'}</button>
+      <button className={button+' bg-[var(--action-bg)] text-[var(--action-ink)]'} disabled={!loaded || busy || waiting || (message.trim().length < 2 && !image)}><Send size={15}/> {waiting?'Esperando respuesta…':'Enviar al asistente'}</button>
     </form>
     {draftConflict && <button className={button} onClick={()=>void retryDraft()}>Reintentar con mi borrador</button>}
     {notice && <p role="status" className="px-4 pb-3 text-sm text-[var(--ink-muted)]">{notice}</p>}
