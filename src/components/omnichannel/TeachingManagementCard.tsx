@@ -22,10 +22,11 @@ function localDateTime(value?: string | null) {
   return local.toISOString().slice(0,16);
 }
 
-export default function TeachingManagementCard({ teaching, activeDestinations, busy, onDestination, onDraft, onExpiry, onRemove }: {
+export default function TeachingManagementCard({ teaching, activeDestinations, busy, onDestination, onDraft, onDirect, onExpiry, onRemove }: {
   teaching: ManagedTeaching; activeDestinations: string[]; busy: boolean;
   onDestination: (key: string, active: boolean) => void;
   onDraft: (expected: string, content: string) => Promise<boolean>;
+  onDirect: (expected: string, content: string) => Promise<boolean>;
   onExpiry: (expected: string | null, expiry: string | null) => Promise<boolean>;
   onRemove: () => Promise<boolean>;
 }) {
@@ -83,8 +84,10 @@ export default function TeachingManagementCard({ teaching, activeDestinations, b
     }}>
       <label htmlFor={id+'-content'} className="text-sm font-semibold">Texto de la enseñanza</label>
       <textarea id={id+'-content'} className={field} rows={5} maxLength={1200} value={content} onChange={e=>setContent(e.target.value)}/>
-      <p className="text-xs text-[var(--ink-muted)]">El cambio queda como propuesta. La versión vigente seguirá activa hasta que pruebes y apruebes la corrección.</p>
+      <p className="text-xs text-[var(--ink-muted)]">Podés aplicar el cambio directamente o guardarlo como propuesta para probarlo antes.</p>
       <div className="flex flex-wrap gap-2">
+        <button type="button" className={button} disabled={busy || content.trim().length<2 || content.trim()===expected}
+          onClick={()=>void onDirect(expected,content.trim()).then(ok=>{if(ok)setPanel(null);})}>Aplicar cambio</button>
         <button className={button} disabled={busy || content.trim().length<2 || content.trim()===expected}>Guardar propuesta</button>
         <button type="button" className={button} disabled={busy} onClick={()=>setPanel(null)}>Cancelar</button>
       </div>

@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider, useAuth } from '../../src/AuthContext';
 import { BusinessPlanProvider } from '../../src/hooks/useBusinessPlan';
 import AIChatActionProposalCard from '../../src/components/ai/AIChatActionProposalCard';
@@ -21,5 +22,5 @@ function Review() {
 }
 
 createRoot(document.getElementById('root')!).render(
-  <AuthProvider><BusinessPlanProvider><Review /></BusinessPlanProvider></AuthProvider>,
+  <BrowserRouter><AuthProvider><BusinessPlanProvider><Review /></BusinessPlanProvider></AuthProvider></BrowserRouter>,
 );

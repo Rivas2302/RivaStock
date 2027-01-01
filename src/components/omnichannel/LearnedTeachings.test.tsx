@@ -35,7 +35,7 @@ afterEach(()=>{
 
 it('creates a proposed correction from the active teaching',async()=>{
   await act(async()=>button('Editar').click());
-  const input=element.querySelector('textarea')!;
+  const input=element.querySelector<HTMLTextAreaElement>('textarea[id$="-content"]')!;
   expect(input.value).toBe('Ofrecer retiro');
   await act(async()=>setValue(input,'Ofrecer retiro en el local'));
   await act(async()=>button('Guardar propuesta').click());
