@@ -57,13 +57,44 @@ test('Luna is required for planning and source review, malformed results fail cl
   const generate=async request=>{calls.push(request);return calls.length===1?JSON.stringify(plan):'invalid';};
   const result=await planConversation(input,generate);
   assert.equal(result?.intent,'delivery');
-  assert.equal(await scopeConversation({question:input.question,plan:result,sources:[],rules:[],skills:[]},generate),null);
-  assert.equal(calls.length,2);
-  assert.ok(calls.every(c=>c.model==='gpt-6-luna' && c.effort==='xhigh'));
+  assert.equal(await scopeConversation({question:input.question,plan:result,sources:[],rules:['Regla'],skills:[]},generate),null);
+  assert.equal(calls.length,3);
+  assert.ok(calls.every(c=>c.model==='gpt-6-luna'));
+  assert.deepEqual(calls.map(c=>c.effort),['xhigh','low','xhigh']);
   assert.equal(await planConversation(input,async()=>'{broken'),null);
 });
 test('invalid plans and unsupported audiences are rejected at the edge',()=>{
   assert.equal(validSemanticPlan({...plan,audience:'all'}),false);
   assert.equal(validSemanticPlan({...plan,selected:'true'}),false);
   assert.equal(validSemanticPlan({...plan,retrievalQuery:'x'.repeat(301)}),false);
+});
+
+test('compact scope recovers after malformed output without accepting wholesale sources for retail',async()=>{
+  const calls=[], stages=[];
+  const sources=[{title:'Minorista',content:'Entrega local'},{title:'Revendedores',content:'Venta mayorista'}];
+  const result=await scopeConversation({question:'Quiero comprar los auriculares',plan:{...plan,intent:'purchase'},
+    sources,rules:['Regla de atención'],skills:[]},async request=>{
+      calls.push(request.effort);
+      if(calls.length===1) return '{incompleto';
+      return JSON.stringify({sources:[[0,'r',1],[1,'w',1]],rules:[[0,'s',1]],skills:[]});
+    },{report:stage=>stages.push(stage)});
+  assert.deepEqual(calls,['low','xhigh']);
+  assert.deepEqual(stages,['low_invalid']);
+  assert.deepEqual(result?.sourceIndexes,[0]);
+  assert.deepEqual(result?.ruleIndexes,[0]);
+  assert.deepEqual(result?.sources,[sources[0]]);
+});
+test('scope handles provider errors and rejects incomplete or duplicate decisions',async()=>{
+  let calls=0;
+  const result=await scopeConversation({question:'Consulta',plan,sources:[],rules:['Una regla','Otra regla'],skills:[]},
+    async()=>{if(++calls===1)throw Error('provider');return JSON.stringify({sources:[],rules:[[0,'s',1],[0,'r',1]],skills:[]});});
+  assert.equal(result,null);
+  assert.equal(calls,2);
+});
+test('empty scope needs no inference and cancellation never retries',async()=>{
+  const empty=await scopeConversation({question:'Hola',plan,sources:[],rules:[],skills:[]},async()=>{throw Error('unexpected');});
+  assert.deepEqual(empty?.sourceIndexes,[]);
+  const controller=new AbortController();controller.abort();
+  await assert.rejects(scopeConversation({question:'Hola',plan,sources:[],rules:['Regla'],skills:[]},
+    async()=>{throw Error('unexpected');},{signal:controller.signal}));
 });
