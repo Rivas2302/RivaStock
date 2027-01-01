@@ -186,7 +186,7 @@ END $$;
 REVOKE ALL ON FUNCTION ai_agent_profile_manage(text,uuid,jsonb,integer) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION ai_agent_profile_manage(text,uuid,jsonb,integer) TO authenticated;
 
-CREATE FUNCTION public.ai_chat_agent_manage(p_chat uuid,p_profile uuid DEFAULT NULL,p_change boolean DEFAULT false)
+CREATE OR REPLACE FUNCTION public.ai_chat_agent_manage(p_chat uuid,p_profile uuid DEFAULT NULL,p_change boolean DEFAULT false)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE own uuid:=omni_owner_for('admin'); result jsonb;
 BEGIN

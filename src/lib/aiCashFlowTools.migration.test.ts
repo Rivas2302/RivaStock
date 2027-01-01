@@ -23,6 +23,8 @@ beforeAll(async () => {
     );
     CREATE FUNCTION public.omni_owner_for(text) RETURNS uuid LANGUAGE sql STABLE
       AS $$ SELECT nullif(current_setting('test.uid',true),'')::uuid $$;
+    CREATE FUNCTION public.ai_chat_agent_manage(p_chat uuid,p_profile uuid DEFAULT NULL,p_change boolean DEFAULT false)
+      RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;
     CREATE FUNCTION public.business_require_active(uuid) RETURNS void LANGUAGE plpgsql AS $$ BEGIN RETURN; END $$;
     CREATE FUNCTION public.business_module_enabled(uuid,text) RETURNS boolean LANGUAGE sql STABLE
       AS $$ SELECT $1 = '${owner}'::uuid $$;
