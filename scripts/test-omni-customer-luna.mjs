@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {isAbsolute} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {processCustomerIntelligence} from '../tools/rivastock-ai-bridge/src/omnichannel/customerIntelligence.ts';
-const sdk=process.env.CODEX_SDK_MODULE || '@openai/codex-sdk';
+const sdk=process.env.CODEX_SDK_MODULE || new URL('../tools/rivastock-ai-bridge/node_modules/@openai/codex-sdk/dist/index.js',import.meta.url).href;
 const {Codex}=await import(isAbsolute(sdk)?pathToFileURL(sdk).href:sdk);
 const first='60000000-0000-4000-8000-000000000001',second='60000000-0000-4000-8000-000000000002';
 const base={conversation_id:'40000000-0000-4000-8000-000000000001',token:'synthetic',linked:true,
