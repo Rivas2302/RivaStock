@@ -17,7 +17,13 @@ export default function AttentionResponseProfile() {
   const [instructions,setInstructions]=useState('');
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
-  const apply=useCallback((p:Profile)=>{setSaved(p);setMode(p.mode);setInstructions(p.instructions);},[]);
+  const apply=useCallback((p:Profile)=>{
+    if (!p || !modes.some(m=>m.value===p.mode) || typeof p.instructions!=='string'
+      || !Number.isSafeInteger(p.revision) || p.revision<0) {
+      throw new Error('La configuración recibida no es válida. Recargá para volver a intentar.');
+    }
+    setSaved(p);setMode(p.mode);setInstructions(p.instructions);
+  },[]);
   const load=useCallback(async()=>{
     setBusy(true);
     try { apply(await rpc<Profile>('ai_attention_response_profile_manage',{p_action:'get'})); }
