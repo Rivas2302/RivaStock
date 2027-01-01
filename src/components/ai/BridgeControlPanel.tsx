@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { CircleHelp, Loader2, RefreshCw } from 'lucide-react';
+import { checkPublishedBridgeRelease, type BridgeReleaseCheck } from '../../lib/bridgeReleaseCheck';
 import { requestAIBridgeControl, type AIBridgeControlAction, type AIBridgeProfile, type AIBridgeStatus } from '../../lib/aiBridge';
 
 const profiles: Array<[AIBridgeProfile, string]> = [
@@ -16,10 +18,19 @@ export default function BridgeControlPanel({ status, canWrite, refresh }: {
 }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [checkResult, setCheckResult] = useState<BridgeReleaseCheck | null>(null);
+  const [checkError, setCheckError] = useState('');
+  const checkController = useRef<AbortController | null>(null);
+  useEffect(() => () => checkController.current?.abort(), []);
   const control = status?.control;
   if (!control?.reportedAt || !status?.device) return null;
   const fresh = Date.now() - Date.parse(control.reportedAt) < 180000;
-  const disabled = !canWrite || !fresh || busy || control.pending;
+  const disabled = !canWrite || !fresh || busy || control.pending || checking;
+  const validCheckResult = checkResult?.installedVersion === control.version ? checkResult : null;
+  const availableVersion = validCheckResult
+    ? validCheckResult.state === 'available' ? validCheckResult.version : null
+    : control.availableVersion;
   const send = async (action: AIBridgeControlAction, value?: string | boolean) => {
     setBusy(true); setNotice('');
     try {
@@ -28,6 +39,24 @@ export default function BridgeControlPanel({ status, canWrite, refresh }: {
       await refresh();
     } catch (error) { setNotice(error instanceof Error ? error.message : 'No se pudo enviar el control.'); }
     finally { setBusy(false); }
+  };
+  const checkForUpdates = async () => {
+    if (!control.version || checkController.current) return;
+    const controller = new AbortController();
+    checkController.current = controller;
+    setChecking(true);
+    setCheckResult(null);
+    setCheckError('');
+    setNotice('');
+    try {
+      const result = await checkPublishedBridgeRelease(control.version, controller.signal);
+      if (!controller.signal.aborted) setCheckResult(result);
+    } catch {
+      if (!controller.signal.aborted) setCheckError('No se pudo verificar la versión publicada. Revisá la conexión y volvé a intentar.');
+    } finally {
+      if (checkController.current === controller) checkController.current = null;
+      if (!controller.signal.aborted) setChecking(false);
+    }
   };
   const download = () => {
     const blob = new Blob([JSON.stringify(control, null, 2)], { type: 'application/json' });
@@ -46,7 +75,7 @@ export default function BridgeControlPanel({ status, canWrite, refresh }: {
     <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
       {[
         ['Versión instalada', control.version ?? 'Sin datos'],
-        ['Versión disponible', control.availableVersion ?? 'Sin actualización informada'],
+        ['Versión disponible', availableVersion ?? (validCheckResult?.state === 'current' ? 'Al día' : 'Sin actualización informada')],
         ['CPU del worker', control.cpuPercent == null ? 'Sin datos' : control.cpuPercent.toFixed(2) + ' %'],
         ['Memoria del worker', size(control.memoryBytes)],
         ['Disco libre', size(control.freeBytes)],
@@ -74,14 +103,25 @@ export default function BridgeControlPanel({ status, canWrite, refresh }: {
         {control.state === 'paused' ? 'Reanudar' : 'Pausar'}</button>
       <button className={button} disabled={disabled} onClick={() => void send('restart')}>Reiniciar</button>
       <button className={button} disabled={disabled} onClick={() => void send('stop')}>Detener Bridge</button>
-      <button className={button} disabled={disabled} onClick={() => void send('check')}>Buscar actualizaciones</button>
-      <button className={button} disabled={disabled || !control.signedUpdates || !control.availableVersion}
+      <button className={button + ' inline-flex items-center gap-2'} disabled={disabled || !control.version} onClick={() => void checkForUpdates()}>
+        {checking ? <Loader2 size={16} className="animate-spin"/> : <RefreshCw size={16}/>}
+        {checking ? 'Buscando actualizaciones…' : 'Buscar actualizaciones'}</button>
+      <button className={button} disabled={disabled || !control.signedUpdates || !availableVersion}
         onClick={() => void send('update')}>Actualizar ahora</button>
       <button className={button} disabled={disabled || !control.availableVersion}
         onClick={() => void send('defer')}>Posponer 24 h</button>
       <button className={button} disabled={disabled} onClick={() => void send('diagnose')}>Diagnóstico</button>
       <button className={button} onClick={download}>Descargar diagnóstico y eventos</button>
     </div>
+    {(checking || validCheckResult || checkError || availableVersion) && <p role="status" aria-live="polite"
+      className="flex items-center gap-2 rounded-lg bg-[var(--surface-muted)] p-3 text-sm text-[var(--ink)]">
+      {checking ? <Loader2 size={16} className="shrink-0 animate-spin"/> : <CircleHelp size={16} className="shrink-0"/>}
+      {checking ? 'Buscando actualizaciones en segundo plano…' : checkError || (availableVersion
+        ? 'Hay una versión disponible: ' + availableVersion + '.' : 'Tu Bridge está actualizado.')}
+    </p>}
+    <p className="text-xs text-[var(--ink-muted)]">{control.autoUpdate
+      ? 'La instalación automática está habilitada. El Bridge revisa aproximadamente cada 6 horas e instala versiones firmadas cuando puede hacerlo de forma segura.'
+      : 'La instalación automática está desactivada. Podés habilitarla con la casilla de arriba.'}</p>
     {notice && <p role="status" className="text-sm text-[var(--ink-muted)]">{notice}</p>}
     {control.deferredUntil && Date.parse(control.deferredUntil) > Date.now()
       && <p className="text-sm text-[var(--ink-muted)]">Actualización pospuesta hasta {new Date(control.deferredUntil).toLocaleString('es-AR')}.</p>}
