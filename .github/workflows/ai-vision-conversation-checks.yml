@@ -23,6 +23,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefix tools/rivastock-ai-bridge --no-audit --no-fund
       - run: npm run lint
       - run: node --import tsx --test scripts/test-ai-native-vision-conversation.mjs
       - run: npx vitest run src/components/omnichannel/TeachingInputTools.vision.test.tsx src/lib/financialSql.test.ts

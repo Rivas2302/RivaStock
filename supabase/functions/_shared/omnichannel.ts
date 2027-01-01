@@ -106,11 +106,11 @@ export async function verifyStandardWebhook(
   const bytes = new Uint8Array(prefix.length + raw.length);
   bytes.set(prefix);
   bytes.set(raw, prefix.length);
-  const cryptoKey = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+  const cryptoKey = await crypto.subtle.importKey('raw', new Uint8Array(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
   for (const part of signatures.split(/\s+/)) {
     if (!part.startsWith('v1,')) continue;
     const sig = decode64(part.slice(3));
-    if (sig?.length === 32 && await crypto.subtle.verify('HMAC', cryptoKey, sig, bytes)) return true;
+    if (sig?.length === 32 && await crypto.subtle.verify('HMAC', cryptoKey, new Uint8Array(sig), bytes)) return true;
   }
   return false;
 }
