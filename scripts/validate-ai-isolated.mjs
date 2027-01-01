@@ -326,7 +326,7 @@ function isolatedDatabase(network,nonce,project) {
 }
 function runIsolatedProbe(network,nonce,project,sql) {
   const database=isolatedDatabase(network,nonce,project);
-  const result=spawnSync('docker',['exec','-i',database,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{
+  const result=spawnSync('docker',['exec','-i',database,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-f','-'],{
     input:sql,encoding:'utf8',env:safeEnv(),windowsHide:true,timeout:120000,maxBuffer:4*1024*1024});
   if(result.error||result.status!==0) throw new Error('isolated_version_probe_failed');
 }
