@@ -346,12 +346,14 @@ async function applyIsolatedMigrations(network,nonce,project,directory,selectedF
   for(const file of files) {
     if(!/^\d+_[a-zA-Z0-9_]+\.sql$/.test(file)) throw new Error('unexpected_migration');
     const sql=await readFile(join(directory,file),'utf8');
+    const traceGuard=file==='20990101000000_riva_ai_isolated_guard.sql';
+    if(traceGuard) {chunks.push('\\set ECHO queries\n');line++;}
     positions.push({file,start:line+1});
     chunks.push(`\\echo RIVA_AI_MIGRATION_${file}\n`,sql,'\n');
     line+=2+(sql.match(/\n/g)?.length??0);
   }
-  const guardOnly=selectedFiles?.length===1 && selectedFiles[0]==='20990101000000_riva_ai_isolated_guard.sql';
-  const result=spawnSync('docker',['exec','-i',database,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-f','-',...(guardOnly?['-e']:[])],{
+  const guardOnly=files.includes('20990101000000_riva_ai_isolated_guard.sql');
+  const result=spawnSync('docker',['exec','-i',database,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1' ,'-f','-'],{
     input:chunks.join(''),encoding:'utf8',env:safeEnv(),windowsHide:true,timeout:600000,maxBuffer:32*1024*1024});
   if(result.error||result.status!==0) {
     const error=new Error('isolated_migration_failed');
