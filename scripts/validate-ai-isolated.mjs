@@ -326,7 +326,7 @@ function isolatedDatabase(network,nonce,project) {
 }
 function runIsolatedProbe(network,nonce,project,sql) {
   const database=isolatedDatabase(network,nonce,project);
-  const result=spawnSync('docker',['exec','-i',database,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-f','-'],{
+  const result=spawnSync('docker',['exec','-i',database,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{
     input:sql,encoding:'utf8',env:safeEnv(),windowsHide:true,timeout:120000,maxBuffer:4*1024*1024});
   if(result.error||result.status!==0) throw new Error('isolated_version_probe_failed');
 }
@@ -345,7 +345,7 @@ async function applyIsolatedMigrations(network,nonce,project,directory,selectedF
     chunks.push(`\\echo RIVA_AI_MIGRATION_${file}\n`,sql,'\n');
     line+=2+(sql.match(/\n/g)?.length??0);
   }
-  const result=spawnSync('docker',['exec','-i',database,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{
+  const result=spawnSync('docker',['exec','-i',database,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-f','-'],{
     input:chunks.join(''),encoding:'utf8',env:safeEnv(),windowsHide:true,timeout:600000,maxBuffer:32*1024*1024});
   if(result.error||result.status!==0) {
     const error=new Error('isolated_migration_failed');
