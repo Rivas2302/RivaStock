@@ -371,7 +371,8 @@ async function applyIsolatedMigrations(network,nonce,project,directory,selectedF
     const token=detail.match(/at or near ["']([^"'\r\n]{1,80})["']/i)?.[1];
     const guardContext=position?.file==='20990101000000_riva_ai_isolated_guard.sql'
       ? (result.stderr??'').match(/^LINE \d+:\s*([^\r\n]+)/m)?.[1]?.replace(/'[^']*'/g,"'[redacted]'").slice(0,180) : null;
-    const guardLastSql=guardOnly ? (result.stdout??'').slice(-600).replace(/'[^']*'/g,"'[redacted]'") : null;
+    const guardLastSql=guardOnly ? (result.stderr??'').match(/ERROR:[\s\S]*/)?.[0]?.slice(0,1400)
+      .replace(/'(?:''|[^'])*'/g,"'[redacted]'").replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi,'[redacted]') : null;
     error.diagnostic={operation:'psql_migrations',...(guardLastSql?{guard_last_sql:guardLastSql}:{}),...(guardContext?{guard_context:guardContext}:{}),...(markers.length?{last_migration:markers.at(-1)[1]}:{}),
       ...(state?{sqlstate:state}:{}),...(position?{line:localLine-position.start+1}:{}),
       ...(kind?{kind}:{}),...(words?{words}:{}),...(token?{token_sha256:createHash('sha256').update(token).digest('hex').slice(0,16)}:{})};
