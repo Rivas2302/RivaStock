@@ -167,7 +167,7 @@ Deno.serve(async (req: Request) => {
     });
     if(error) return jsonResponse({ error: 'No se pudo obtener el contexto' },409);
     if(isDeliveryFollowup(String(body.original_question??body.question??''))) {
-      try { return jsonResponse({data:await addDeliveryContext(db,owner,body.worker_id,body.id,data)}); }
+      try { return jsonResponse({data:await addDeliveryContext(db,owner,body.worker_id,String(body.id),data)}); }
       catch { /* Preserve the validated original context if enrichment is unavailable. */ }
     }
     return jsonResponse({data});
