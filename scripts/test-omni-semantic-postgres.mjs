@@ -51,7 +51,7 @@ before(async()=>{
       RETURN jsonb_build_object('products',p,'sources','[]'::jsonb,'rules',ai_teaching_rules($1,'atencion'),'skills','[]'::jsonb,'task_state','{}'::jsonb);
     END $$;
   `);
-  const migration=await readFile(new URL('../supabase/migrations/20270101213000_omni_semantic_conversation.sql',import.meta.url),'utf8');
+  const migration=await readFile(new URL('../supabase/migrations/20270101211314_omni_semantic_conversation.sql',import.meta.url),'utf8');
   await db.exec(migration);
 }, {timeout:60000});
 after(async()=>{await db?.close();});

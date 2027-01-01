@@ -7,7 +7,7 @@ on:
     paths:
       - 'supabase/functions/omni-worker/**'
       - 'supabase/functions/_shared/omniDeliveryFollowup.ts'
-      - 'supabase/migrations/20270101213000_omni_semantic_conversation.sql'
+      - 'supabase/migrations/20270101211314_omni_semantic_conversation.sql'
       - 'tools/rivastock-ai-bridge/**'
       - 'scripts/test-omni-*'
       - '.github/workflows/omni-semantic-check.yml'
