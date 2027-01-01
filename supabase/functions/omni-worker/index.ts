@@ -4,6 +4,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { authorizeWorker, isUuid, jsonResponse, readJsonLimited } from '../_shared/workerAuth.ts';
 import { dispatchOutbox } from '../_shared/omniDispatch.ts';
 import { ZernioV2 } from '../_shared/zernio.ts';
+import { addDeliveryContext, defaultFallback, deliveryFailureAnswer, deliverySelection, isDeliveryFollowup, preserveDeliveryFallback } from '../_shared/omniDeliveryFollowup.ts';
 
 const url = Deno.env.get('SUPABASE_URL') ?? '';
 const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -164,13 +165,33 @@ Deno.serve(async (req: Request) => {
         original_question: typeof body.original_question === 'string' ? body.original_question.slice(-6000) : undefined,
         unified_protocol:body.unified_protocol===2?2:body.unified_protocol===1?1:null },
     });
-    return error ? jsonResponse({ error: 'No se pudo obtener el contexto' },409) : jsonResponse({ data });
+    if(error) return jsonResponse({ error: 'No se pudo obtener el contexto' },409);
+    if(isDeliveryFollowup(String(body.original_question??body.question??''))) {
+      try { return jsonResponse({data:await addDeliveryContext(db,owner,body.worker_id,body.id,data)}); }
+      catch { /* Preserve the validated original context if enrichment is unavailable. */ }
+    }
+    return jsonResponse({data});
+  }
+  let delivery:Awaited<ReturnType<typeof deliverySelection>>=null;
+  let workerAction=body.action;
+  let workerPayload=body.action==='complete' ? {answer:body.answer} : {};
+  if(body.action==='fail' || (body.action==='complete' && body.answer===defaultFallback)) {
+    try {
+      delivery=await deliverySelection(db,owner,body.worker_id,String(body.id));
+      const answer=await deliveryFailureAnswer(db,owner,delivery);
+      if(answer) {workerAction='complete';workerPayload={answer};}
+    }
+    catch { /* The original worker still handles the failure. */ }
   }
   const { data, error } = await db.rpc('omni_suggestion_worker', {
-    p_action: body.action, p_owner: owner, p_worker: body.worker_id, p_id: body.id ?? null,
-    p_payload: body.action === 'complete' ? { answer: body.answer } : {},
+    p_action: workerAction, p_owner: owner, p_worker: body.worker_id, p_id: body.id ?? null,
+    p_payload: workerPayload,
   });
   if (error) return jsonResponse({ error: 'No se pudo procesar el turno' }, 409);
+  if(data && delivery) {
+    try { await preserveDeliveryFallback(db,owner,delivery); }
+    catch { /* Keep the existing fallback if the turn has changed. */ }
+  }
   if (body.action === 'claim' || body.action === 'claim_v2' || body.action === 'complete' || body.action === 'fail') {
     const work = flushAutomatic(owner).catch(() => undefined);
     const runtime = (globalThis as unknown as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime;
