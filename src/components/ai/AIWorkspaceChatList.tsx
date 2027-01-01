@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Archive, Folder, MoreHorizontal, Plus, Search, Star, Trash2 } from 'lucide-react';
+import { Archive, ChevronDown, Folder, MoreHorizontal, Plus, Search, Star, Trash2 } from 'lucide-react';
 import { listWorkspaceChats, organizeWorkspaceChat, type WorkspaceAgent, type WorkspaceChat } from '../../lib/aiWorkspaceChats';
 import { renameAIChat } from '../../lib/aiBridge';
 
@@ -58,16 +58,18 @@ export default function AIWorkspaceChatList({selectedId, agents, canWrite, revis
     } catch(e){setError(e instanceof Error?e.message:'No se pudieron cargar más chats.');}
     finally{setBusy(false);}
   }
-  return <aside aria-label="Conversaciones" className={mobile?'space-y-3':'flex min-h-0 flex-col gap-3 border-r border-[var(--line)] p-3'}>
+  return <aside aria-label="Conversaciones" data-ai-chat-list="" className={mobile?'space-y-3':'flex min-h-0 flex-col gap-3 border-r border-[var(--line)] p-3'}>
     {!mobile && <button type="button" onClick={onNew} disabled={!canWrite} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[var(--action-bg)] px-3 text-sm font-semibold text-[var(--action-ink)] disabled:opacity-50"><Plus size={17}/>Nuevo chat</button>}
     <label className="relative block"><span className="sr-only">Buscar chats</span><Search size={16} className="pointer-events-none absolute left-3 top-3 text-[var(--ink-muted)]"/>
       <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar chats" className={field+' pl-9'} /></label>
+    <details className="ai-chat-list-filters"><summary><span>Filtros</span><ChevronDown size={15} aria-hidden="true"/></summary><div className="space-y-2 pt-2">
     <label className="block"><span className="sr-only">Filtrar por agente</span><select className={field} value={agent} onChange={e=>setAgent(e.target.value)}>
       <option value="">Todos los agentes</option>{agents.filter(a=>a.status==='active').map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
     </select></label>
     <label className="block"><span className="sr-only">Filtrar por proyecto</span><select className={field} value={project} onChange={e=>setProject(e.target.value)}>
       <option value="">Todos los proyectos</option>{[...new Set([...projects,...(project?[project]:[])])].map(p=><option key={p} value={p}>{p}</option>)}
     </select></label>
+    </div></details>
     <button type="button" onClick={()=>setArchived(v=>!v)} aria-pressed={archived} className="inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-[var(--ink-muted)]"><Archive size={15}/>{archived?'Ver recientes':'Ver archivados'}</button>
     <div className="min-h-0 flex-1 space-y-1 overflow-y-auto" aria-busy={loading}>
       {error&&<p role="alert" className="text-sm text-[var(--danger-ink)]">{error} <button className="underline" onClick={()=>setRefresh(n=>n+1)}>Reintentar</button></p>}

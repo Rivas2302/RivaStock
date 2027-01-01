@@ -1,6 +1,6 @@
 import { lazyWithRetry } from '../lib/lazyWithRetry';
 import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
-import { BookOpen, Check, Copy, Database, Loader2, MessageSquare, PanelRight, RefreshCw, Send, Sparkles, StopCircle, Undo2 } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, Copy, Database, Loader2, MessageSquare, PanelRight, RefreshCw, Send, StopCircle, Undo2 } from 'lucide-react';
 import {
   deleteAIChat,
   getAIChat,
@@ -35,6 +35,7 @@ import { rpc } from '../lib/omnichannel/api';
 import { submitChatImage } from '../lib/teachingImage';
 import { mergeChatItems } from '../lib/aiChatHistory';
 import AIWorkspaceChatList from './ai/AIWorkspaceChatList';
+import AIChatWelcome from './ai/AIChatWelcome';
 import { listWorkspaceAgents, sendNewAgentChat, type WorkspaceAgent, type WorkspaceChat } from '../lib/aiWorkspaceChats';
 
 const ChatAgentBinding = lazyWithRetry('src/components/ai/ChatAgentBinding.tsx', () => import('./ai/ChatAgentBinding'));
@@ -671,14 +672,14 @@ export default function AIChats({
         />
       </Suspense>}
 
-      {!isMobileViewport && <div className="relative hidden min-h-[40rem] overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-sm lg:grid lg:h-[calc(100dvh-16rem)] lg:min-h-[34rem] lg:grid-cols-[17rem_minmax(0,1fr)]">
+      {!isMobileViewport && <div className="ai-chat-refresh relative hidden min-h-[40rem] overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-sm lg:grid lg:h-[calc(100dvh-16rem)] lg:min-h-[34rem] lg:grid-cols-[17rem_minmax(0,1fr)]">
         <AIWorkspaceChatList selectedId={selectedChatId} agents={agents} canWrite={canWriteBusiness}
           revision={listRevision} onOpen={openWorkspaceChat} onNew={startNewChat} onDelete={chat=>void deleteWorkspaceChat(chat)}/>
 
-        <div className="flex min-h-[34rem] min-w-0 flex-col lg:min-h-0">
-          <header className="flex items-center gap-3 border-b border-[var(--line)] px-4 py-3 md:px-5">
+        <div className="ai-chat-refresh-main flex min-h-[34rem] min-w-0 flex-col lg:min-h-0">
+          <header className="ai-chat-refresh-header flex items-center gap-3 border-b border-[var(--line)] px-4 py-3 md:px-5">
             <span className="rounded-xl bg-[var(--brand-soft)] p-2 text-[var(--brand)]"><MessageSquare size={18}/></span>
-            <div className="min-w-0 flex-1"><h3 className="truncate font-bold">{currentChat?.title ?? 'Nuevo chat'}</h3><p className="mt-0.5 text-xs text-[var(--ink-muted)]">{currentChat ? [providerLabel(currentChat.provider),currentChat.model_id,currentChat.reasoning_effort].filter(Boolean).join(' · ') : 'Conversación privada de este negocio'}</p></div>
+            <div className="min-w-0 flex-1"><h3 className="truncate font-bold">{currentChat?.title ?? 'Nuevo chat'}</h3><button type="button" className="ai-chat-session-pill" onClick={()=>setShowContext(true)}>{currentChat ? providerLabel(currentChat.provider) : agents.find(a=>a.id===newAgentId)?.name ?? 'Chat general'} <ChevronDown size={13}/></button></div>
             {canWriteBusiness && <button type="button" onClick={()=>setTrainingOpen(true)} className="rounded-lg border border-[var(--line)] px-3 py-2 text-xs font-semibold">Entrenar Atención</button>}
             <button type="button" aria-label="Mostrar contexto y configuración" aria-expanded={showContext} onClick={()=>setShowContext(v=>!v)} className="rounded-lg border border-[var(--line)] p-2 text-[var(--ink-muted)]"><PanelRight size={18}/></button>
           </header>
@@ -694,7 +695,7 @@ export default function AIChats({
             if (nearBottom) setShowNewText(false);
           }} className="relative min-h-0 flex-1 space-y-4 overflow-y-auto p-4 md:p-5" aria-live="polite">
             {loadingMessages && !messages.length && <p className="flex items-center justify-center gap-2 py-12 text-sm text-[var(--ink-muted)]"><Loader2 size={16} className="animate-spin"/>Cargando historial…</p>}
-            {!messages.length && !loadingMessages && <div className="flex min-h-64 flex-col items-center justify-center text-center"><Sparkles size={27} className="text-[var(--brand)]"/><p className="mt-3 text-sm font-semibold">Empezá una conversación</p><p className="mt-1 max-w-sm text-xs text-[var(--ink-muted)]">El historial queda guardado en este negocio y el agente conserva su sesión en tu PC.</p></div>}
+            {!messages.length && !loadingMessages && <AIChatWelcome canWrite={canWriteBusiness} onSuggest={text => updateDraft(draft.trim() ? `${draft}\n${text}` : text)}/>}
             {hasOlder && <button type="button" disabled={loadingOlder} className="mx-auto block rounded-lg border border-[var(--line)] px-3 py-2 text-sm font-semibold" onClick={async()=>{
               const el=messagesScrollerRef.current;const height=el?.scrollHeight??0;const top=el?.scrollTop??0;
               await loadOlder();window.requestAnimationFrame(()=>{if(el)el.scrollTop=top+el.scrollHeight-height;});
@@ -728,16 +729,17 @@ export default function AIChats({
           </div>
 
           {attentionPanel}
-          <form onSubmit={(event) => void send(event)} className="space-y-3 border-t border-[var(--line)] p-3 md:p-4">
-            {agentPicker}
-            {composerTools}
+          <form onSubmit={(event) => void send(event)} className="ai-chat-refresh-composer space-y-3 border-t border-[var(--line)] p-3 md:p-4">
+            <div className="ai-chat-compose-box">
             <label className="block"><span className="sr-only">Mensaje</span><textarea aria-label="Mensaje para la IA" value={draft} onChange={(event) => updateDraft(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();event.currentTarget.form?.requestSubmit();}}} disabled={!canWriteBusiness} maxLength={8000} rows={3} placeholder="Escribí tu mensaje…" className="w-full resize-y rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-3 text-sm leading-6 text-[var(--ink)] placeholder:text-[var(--ink-muted)] disabled:opacity-60"/><span className="mt-1 block text-right text-[11px] text-[var(--ink-muted)]">{draft.length}/8000</span></label>
-            <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-[var(--ink-muted)]">Un chat procesa un mensaje por vez.</p>{hasPendingJob ? <button type="button" onClick={() => void stopActiveChatJob()} disabled={!canWriteBusiness} className="inline-flex items-center gap-2 rounded-xl border border-[var(--danger-line)] bg-[var(--danger-surface)] px-4 py-2.5 text-sm font-bold text-[var(--danger-ink)] disabled:opacity-50"><StopCircle size={16}/>Detener</button> : <button type="submit" disabled={!canWriteBusiness || !draft.trim() || sending} className="inline-flex items-center gap-2 rounded-xl bg-[var(--action-bg)] px-4 py-2.5 text-sm font-bold text-[var(--action-ink)] hover:bg-[var(--action-bg-hover)] disabled:cursor-not-allowed disabled:opacity-50">{sending ? <Loader2 size={16} className="animate-spin"/> : <Send size={16}/>}Enviar</button>}</div>
+            <div className="ai-chat-compose-tools flex flex-wrap items-center justify-between gap-3">{composerTools}<p className="ai-chat-compose-hint text-xs text-[var(--ink-muted)]">Un chat procesa un mensaje por vez.</p>{hasPendingJob ? <button type="button" onClick={() => void stopActiveChatJob()} disabled={!canWriteBusiness} className="inline-flex items-center gap-2 rounded-xl border border-[var(--danger-line)] bg-[var(--danger-surface)] px-4 py-2.5 text-sm font-bold text-[var(--danger-ink)] disabled:opacity-50"><StopCircle size={16}/>Detener</button> : <button type="submit" disabled={!canWriteBusiness || !draft.trim() || sending} className="inline-flex items-center gap-2 rounded-xl bg-[var(--action-bg)] px-4 py-2.5 text-sm font-bold text-[var(--action-ink)] hover:bg-[var(--action-bg-hover)] disabled:cursor-not-allowed disabled:opacity-50">{sending ? <Loader2 size={16} className="animate-spin"/> : <Send size={16}/>}Enviar</button>}</div>
+            </div>
           </form>
         </div>
 
-        <aside aria-label="Contexto y configuración" className={`absolute right-0 top-0 z-20 h-full w-72 max-w-full space-y-5 overflow-y-auto border-l border-[var(--line)] bg-[var(--surface)] p-4 shadow-lg ${showContext ? "" : "hidden"}`}>
+        <aside aria-label="Contexto y configuración" className={`ai-chat-refresh-settings absolute right-0 top-0 z-20 h-full w-72 max-w-full space-y-5 overflow-y-auto border-l border-[var(--line)] bg-[var(--surface)] p-4 shadow-lg ${showContext ? "" : "hidden"}`}>
           <button type="button" onClick={()=>setShowContext(false)} className="text-sm font-semibold text-[var(--brand)]">Cerrar panel</button>
+          {agentPicker}
           <section className="space-y-3"><div><h3 className="text-sm font-bold">Sesión</h3><p className="mt-1 text-xs text-[var(--ink-muted)]">La configuración queda fija al crear el chat.</p></div>
             <label className="block space-y-1.5"><span className="text-xs font-semibold">Agente</span><select value={provider} disabled={Boolean(selectedChatId || newAgentId)} onChange={(event) => setProvider(event.target.value as AIProviderId)} className="w-full rounded-lg border border-[var(--line)] bg-[var(--surface-raised)] p-2.5 text-sm text-[var(--ink)] disabled:opacity-70">{PROVIDERS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
             {provider === 'codex' && <>

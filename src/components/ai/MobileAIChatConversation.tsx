@@ -8,6 +8,7 @@ import { modelLabel, reasoningLabel } from '../../lib/aiOptions';
 import KnowledgeSources from './KnowledgeSources';
 import { shouldShowAIChatKnowledgeSources } from '../../lib/aiChatSources';
 import MobileAIChatSettings from './MobileAIChatSettings';
+import AIChatWelcome from './AIChatWelcome';
 import StreamingAssistantMessage from './StreamingAssistantMessage';
 import WorkspaceAssistantResponse from './WorkspaceAssistantResponse';
 import AIChatToolCalls from './AIChatToolCalls';
@@ -322,7 +323,7 @@ export default function MobileAIChatConversation(props: MobileAIChatConversation
   const headerProvider = providerLabel(props.provider);
 
   return <section
-    className="fixed left-0 right-0 z-[60] flex flex-col bg-[var(--surface)] text-[var(--ink)] lg:hidden"
+    className="ai-mobile-chat-refresh fixed left-0 right-0 z-[60] flex flex-col bg-[var(--surface)] text-[var(--ink)] lg:hidden"
     style={{ height: `${viewport.height}px`, top: `${viewport.top}px` }}
     aria-label="Conversación de IA"
   >
@@ -342,7 +343,7 @@ export default function MobileAIChatConversation(props: MobileAIChatConversation
       if (nearBottomRef.current) setShowNewText(false);
     }} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 pt-3" aria-live="polite">
       {props.loading && !props.messages.length && <p role="status" className="flex items-center justify-center gap-2 py-12 text-sm text-[var(--ink-muted)]"><Loader2 size={16} className="animate-spin"/>Cargando conversación…</p>}
-      {!props.messages.length && !props.loading && <div className="flex min-h-52 flex-col items-center justify-center text-center"><p className="text-sm font-semibold">Empezá una conversación</p><p className="mt-1 max-w-xs text-sm text-[var(--ink-muted)]">Escribí tu mensaje y tu PC te responde acá.</p></div>}
+      {!props.messages.length && !props.loading && <AIChatWelcome canWrite={props.canWrite} onSuggest={text => props.onDraftChange(props.draft.trim() ? `${props.draft}\n${text}` : text)}/>}
       {props.hasOlder && <button type="button" disabled={props.loadingOlder} className="mx-auto mb-3 block rounded-lg border border-[var(--line)] px-3 py-2 text-sm font-semibold" onClick={async()=>{
         const el=scrollerRef.current;const height=el?.scrollHeight??0;const top=el?.scrollTop??0;nearBottomRef.current=false;
         await props.onLoadOlder?.();window.requestAnimationFrame(()=>{if(el)el.scrollTop=top+el.scrollHeight-height;});
@@ -398,7 +399,7 @@ export default function MobileAIChatConversation(props: MobileAIChatConversation
     {props.canWrite && props.onTrainAttention && <button type="button" onClick={props.onTrainAttention}
       className="shrink-0 px-3 py-2 text-left text-sm font-semibold text-[var(--brand)]">Entrenar Atención</button>}
     {props.agentPicker && <div className="shrink-0 px-3 py-2">{props.agentPicker}</div>}
-    <form ref={composerRef} onSubmit={submit} className="shrink-0 space-y-2 border-t border-[var(--line)] bg-[var(--surface)] px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
+    <form ref={composerRef} onSubmit={submit} className="ai-mobile-chat-composer shrink-0 space-y-2 border-t border-[var(--line)] bg-[var(--surface)] px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
       {props.composerTools}
       <div className="flex gap-2 overflow-x-auto pb-0.5">
         <button type="button" onClick={() => setSheet('settings')} className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border border-[var(--line)] px-3 text-xs font-semibold text-[var(--ink-muted)] hover:bg-[var(--surface-muted)]">{nameModel} · {reasoningLabel(props.reasoningEffort)}<ChevronDown size={13}/></button>
