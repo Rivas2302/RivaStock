@@ -39,14 +39,17 @@ try {
     },signal:request.signal});
     const counted=async request=>{calls++;return generate(request);};
     const signal=AbortSignal.timeout(240000);
-    let plan=await planConversation(item,counted,{signal,effort:mode==='before'?'xhigh':'low'});
+    let plan=null;
+    try { plan=await planConversation(item,counted,{signal,effort:mode==='before'?'xhigh':'low'}); }
+    catch(error) { signal.throwIfAborted(); if(mode==='before')throw error; }
     if(mode==='after'&&(!plan||plan.confidence==='low'||!plan.complexity))
       plan=await planConversation(item,counted,{signal,effort:'xhigh'});
     if(!plan)throw new Error('invalid_semantic_plan');
     const input={...item,model:'codex-luna',retrievalQuestion:plan.retrievalQuery,semanticPlan:plan,catalogPriceIdentity:true};
     let answer;
     if(mode==='before') {
-      const scoped=await scopeConversation({question:item.question,plan,sources:item.sources,rules:item.rules,skills:[]},counted,{signal,effort:'xhigh'});
+      const baselineGenerate=request=>counted({...request,effort:'xhigh'});
+      const scoped=await scopeConversation({question:item.question,plan,sources:item.sources,rules:item.rules,skills:[]},baselineGenerate,{signal});
       if(!scoped)throw new Error('invalid_scope');
       answer=await answerTurn({...input,...scoped,generateCodex:counted,signal,effort:'xhigh'});
     } else {
