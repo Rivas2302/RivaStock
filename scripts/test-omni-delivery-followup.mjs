@@ -38,7 +38,7 @@ async function fixture() {
     CREATE FUNCTION ai_omni_stock_page(o uuid,q text,c uuid) RETURNS jsonb LANGUAGE sql AS $$
       SELECT jsonb_build_object('stockQuery',q,'products',coalesce((
         SELECT jsonb_agg(jsonb_build_object('id',id,'name',name)) FROM products
-        WHERE user_id=o AND q='quiero ver '||name),'[]'::jsonb))
+        WHERE user_id=o AND q LIKE 'quiero ver %'),'[]'::jsonb))
     $$;
     CREATE FUNCTION omni_suggestion_worker(a text,o uuid,w uuid,i uuid,p jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$
     BEGIN
@@ -66,11 +66,15 @@ async function scalar(db,sql,params=[]) { return (await db.query(sql,params)).ro
 test('delivery follow-up keeps the selected item and existing policy context',async()=>{
   const db=await fixture();
   try {
+    await db.exec(`INSERT INTO products VALUES ('00000000-0000-0000-0000-000000000008','${owner}','Marcadores de colores',false,1,'Librería','')`);
     const selected=await scalar(db,'SELECT omni_delivery_followup_product($1,$2,$3) value',[owner,conversation,question]);
     assert.equal(selected.id,product);
     const result=await scalar(db,'SELECT omni_suggestion_context_v2($1,$2,$3,$4) value',
       [owner,worker,suggestion,JSON.stringify({question,original_question:question})]);
     assert.equal(result.products[0].id,product);
+    assert.equal(result.products.length,1);
+    const saved=await scalar(db,'SELECT sources value FROM omni_suggestions WHERE id=$1',[suggestion]);
+    assert.deepEqual(saved.products.map(p=>p.id),[product]);
     assert.equal(result.task_state.existing,true);
     assert.equal(result.task_state.producto_seleccionado,selected.nombre);
     assert.deepEqual(result.rules,[question]);
