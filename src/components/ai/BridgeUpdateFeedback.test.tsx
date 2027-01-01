@@ -5,7 +5,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AIBridgeStatus } from '../../lib/aiBridge';
 
 const mocks = vi.hoisted(() => ({ check: vi.fn(), control: vi.fn() }));
-vi.mock('../../lib/bridgeReleaseCheck', () => ({ checkPublishedBridgeRelease: mocks.check }));
+vi.mock('../../lib/bridgeReleaseCheck', async importOriginal => ({
+  ...await importOriginal<typeof import('../../lib/bridgeReleaseCheck')>(), checkPublishedBridgeRelease: mocks.check,
+}));
 vi.mock('../../lib/aiBridge', () => ({ requestAIBridgeControl: mocks.control }));
 import BridgeControlPanel from './BridgeControlPanel';
 
@@ -49,4 +51,55 @@ it.each([
     await act(async () => button.click());
     expect(container.textContent).toContain(message);
   } finally { await act(async () => root.unmount()); }
+});
+
+it('treats the installed version as current even when the PC reports it as available', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<BridgeControlPanel status={{ ...status, control: {
+      ...status.control!, availableVersion: '2.4.35',
+    } }} canWrite refresh={async () => {}}/>));
+    expect(container.textContent).toContain('Tu Bridge está actualizado.');
+    expect(container.textContent).not.toContain('Hay una versión disponible');
+    const update = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Actualizar ahora'))!;
+    expect(update.disabled).toBe(true);
+  } finally { await act(async () => root.unmount()); }
+});
+
+it('keeps the local update check available while a remote command is pending', async () => {
+  mocks.check.mockResolvedValue({ installedVersion: '2.4.35', state: 'current', version: '2.4.35' });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<BridgeControlPanel status={{ ...status, control: {
+      ...status.control!, pending: true,
+    } }} canWrite refresh={async () => {}}/>));
+    const button = (text: string) => [...container.querySelectorAll('button')].find(b => b.textContent?.includes(text))!;
+    expect(button('Buscar actualizaciones').disabled).toBe(false);
+    expect(button('Pausar').disabled).toBe(true);
+    expect(container.textContent).toContain('Esperando confirmación de la PC');
+    await act(async () => button('Buscar actualizaciones').click());
+    expect(mocks.check).toHaveBeenCalledWith('2.4.35', expect.any(AbortSignal));
+    expect(container.textContent).toContain('Tu Bridge está actualizado.');
+  } finally { await act(async () => root.unmount()); }
+});
+
+it('does not leave controls locked when the request never returns', async () => {
+  vi.useFakeTimers();
+  mocks.control.mockReturnValue(new Promise(() => {}));
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<BridgeControlPanel status={status} canWrite refresh={async () => {}}/>));
+    const button = (text: string) => [...container.querySelectorAll('button')].find(b => b.textContent?.includes(text))!;
+    await act(async () => button('Pausar').click());
+    expect(button('Buscar actualizaciones').disabled).toBe(false);
+    await act(async () => { await vi.advanceTimersByTimeAsync(15001); });
+    expect(container.textContent).toContain('No se pudo confirmar el envío');
+    expect(button('Pausar').disabled).toBe(false);
+  } finally {
+    await act(async () => root.unmount());
+    vi.useRealTimers();
+  }
 });

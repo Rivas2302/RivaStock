@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CircleHelp, Loader2, RefreshCw } from 'lucide-react';
-import { checkPublishedBridgeRelease, type BridgeReleaseCheck } from '../../lib/bridgeReleaseCheck';
+import { checkPublishedBridgeRelease, compareBridgeVersions, type BridgeReleaseCheck } from '../../lib/bridgeReleaseCheck';
 import { requestAIBridgeControl, type AIBridgeControlAction, type AIBridgeProfile, type AIBridgeStatus } from '../../lib/aiBridge';
 
 const profiles: Array<[AIBridgeProfile, string]> = [
@@ -13,6 +13,18 @@ const states = {
 const button = 'rounded-lg border border-[var(--line)] px-3 py-2 text-sm font-semibold disabled:opacity-50';
 const size = (bytes?: number | null) => bytes == null ? 'Sin datos' : Math.round(bytes / 1024 / 1024) + ' MB';
 
+async function sendWithDeadline<T>(request: Promise<T>): Promise<T> {
+  let timeout: number | undefined;
+  try {
+    return await Promise.race([
+      request,
+      new Promise<never>((_, reject) => {
+        timeout = window.setTimeout(() => reject(new Error('No se pudo confirmar el envío. Revisá el estado antes de repetir.')), 15000);
+      }),
+    ]);
+  } finally { window.clearTimeout(timeout); }
+}
+
 export default function BridgeControlPanel({ status, canWrite, refresh }: {
   status: AIBridgeStatus | null; canWrite: boolean; refresh: () => Promise<void>;
 }) {
@@ -24,19 +36,49 @@ export default function BridgeControlPanel({ status, canWrite, refresh }: {
   const checkController = useRef<AbortController | null>(null);
   useEffect(() => () => checkController.current?.abort(), []);
   const control = status?.control;
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+  useEffect(() => {
+    if (!control?.pending) return;
+    let active = true;
+    let inFlight = false;
+    const poll = async () => {
+      if (!active || inFlight) return;
+      inFlight = true;
+      try { await refreshRef.current(); } catch { /* The regular status poll can recover. */ }
+      finally { inFlight = false; }
+    };
+    const timer = window.setInterval(() => void poll(), 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [control?.pending]);
   if (!control?.reportedAt || !status?.device) return null;
   const fresh = Date.now() - Date.parse(control.reportedAt) < 180000;
   const disabled = !canWrite || !fresh || busy || control.pending || checking;
   const validCheckResult = checkResult?.installedVersion === control.version ? checkResult : null;
-  const availableVersion = validCheckResult
-    ? validCheckResult.state === 'available' ? validCheckResult.version : null
-    : control.availableVersion;
+  const candidateVersion = validCheckResult ? validCheckResult.version : control.availableVersion;
+  let availableVersion: string | null = null;
+  let reportedCurrent = validCheckResult?.state === 'current';
+  if (control.version && candidateVersion) {
+    try {
+      const comparison = compareBridgeVersions(candidateVersion, control.version);
+      if (comparison > 0) availableVersion = candidateVersion;
+      else reportedCurrent = true;
+    } catch { /* Ignore invalid or incomplete version reports. */ }
+  }
   const send = async (action: AIBridgeControlAction, value?: string | boolean) => {
     setBusy(true); setNotice('');
     try {
-      await requestAIBridgeControl(status.device!.id, action, value);
+      await sendWithDeadline(requestAIBridgeControl(status.device!.id, action, value));
       setNotice('Solicitud enviada al Bridge.');
-      await refresh();
+      let timeout: number | undefined;
+      try {
+        await Promise.race([
+          refreshRef.current(),
+          new Promise<never>((_, reject) => { timeout = window.setTimeout(() => reject(new Error('timeout')), 8000); }),
+        ]);
+      } catch {
+        setNotice('Solicitud enviada. No se pudo actualizar el estado de la PC.');
+      } finally { window.clearTimeout(timeout); }
     } catch (error) { setNotice(error instanceof Error ? error.message : 'No se pudo enviar el control.'); }
     finally { setBusy(false); }
   };
@@ -75,7 +117,7 @@ export default function BridgeControlPanel({ status, canWrite, refresh }: {
     <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
       {[
         ['Versión instalada', control.version ?? 'Sin datos'],
-        ['Versión disponible', availableVersion ?? (validCheckResult?.state === 'current' ? 'Al día' : 'Sin actualización informada')],
+        ['Versión disponible', availableVersion ?? (reportedCurrent ? 'Al día' : 'Sin versión nueva informada')],
         ['CPU del worker', control.cpuPercent == null ? 'Sin datos' : control.cpuPercent.toFixed(2) + ' %'],
         ['Memoria del worker', size(control.memoryBytes)],
         ['Disco libre', size(control.freeBytes)],
@@ -103,17 +145,21 @@ export default function BridgeControlPanel({ status, canWrite, refresh }: {
         {control.state === 'paused' ? 'Reanudar' : 'Pausar'}</button>
       <button className={button} disabled={disabled} onClick={() => void send('restart')}>Reiniciar</button>
       <button className={button} disabled={disabled} onClick={() => void send('stop')}>Detener Bridge</button>
-      <button className={button + ' inline-flex items-center gap-2'} disabled={disabled || !control.version} onClick={() => void checkForUpdates()}>
+      <button className={button + ' inline-flex items-center gap-2'} disabled={checking || !control.version} onClick={() => void checkForUpdates()}>
         {checking ? <Loader2 size={16} className="animate-spin"/> : <RefreshCw size={16}/>}
         {checking ? 'Buscando actualizaciones…' : 'Buscar actualizaciones'}</button>
       <button className={button} disabled={disabled || !control.signedUpdates || !availableVersion}
         onClick={() => void send('update')}>Actualizar ahora</button>
-      <button className={button} disabled={disabled || !control.availableVersion}
+      <button className={button} disabled={disabled || !availableVersion}
         onClick={() => void send('defer')}>Posponer 24 h</button>
       <button className={button} disabled={disabled} onClick={() => void send('diagnose')}>Diagnóstico</button>
       <button className={button} onClick={download}>Descargar diagnóstico y eventos</button>
     </div>
-    {(checking || validCheckResult || checkError || availableVersion) && <p role="status" aria-live="polite"
+    {control.pending && <p role="status" className="rounded-lg bg-[var(--surface-muted)] p-3 text-sm text-[var(--ink-muted)]">
+      Esperando confirmación de la PC. Los controles se habilitan al recibirla y puede demorar alrededor de un minuto.
+    </p>}
+    {!canWrite && <p className="text-sm text-[var(--ink-muted)]">Tu cuenta no tiene permiso para enviar controles al Bridge.</p>}
+    {(checking || validCheckResult || checkError || availableVersion || reportedCurrent) && <p role="status" aria-live="polite"
       className="flex items-center gap-2 rounded-lg bg-[var(--surface-muted)] p-3 text-sm text-[var(--ink)]">
       {checking ? <Loader2 size={16} className="shrink-0 animate-spin"/> : <CircleHelp size={16} className="shrink-0"/>}
       {checking ? 'Buscando actualizaciones en segundo plano…' : checkError || (availableVersion
