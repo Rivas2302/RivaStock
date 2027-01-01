@@ -149,3 +149,4 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.omni_suggestion_worker(text,uuid,uuid,uuid,jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.omni_suggestion_worker(text,uuid,uuid,uuid,jsonb) TO service_role;
+NOTIFY pgrst,'reload schema';
