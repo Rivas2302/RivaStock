@@ -643,9 +643,6 @@ serve(withSupabaseAdminKeyMode(async (req) => {
         if (error) return safeDbError(error, 400, origin);
         return jsonResponse({ cancel: data === true }, 200, origin);
       }
-      case 'worker_update_prepare':
-        rpcAction = 'prepare_update';
-        break;
       case 'worker_start':
         rpcAction = 'start';
         break;
