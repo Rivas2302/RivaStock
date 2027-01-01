@@ -438,3 +438,24 @@
 .omni-handling span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .omni-handling.is-ai { color: var(--oi-accent-ink); background: var(--oi-soft); border-color: var(--oi-accent); }
 .omni-handling.is-human { color: var(--oi-muted); background: var(--oi-hover); }
+.ci-panel { display:grid; gap:10px; color:var(--oi-ink); }
+.ci-panel h3 { margin-bottom:0; }
+.ci-tabs,.ci-actions,.ci-heading { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.ci-heading { justify-content:space-between; }
+.ci-tabs { border-bottom:1px solid var(--oi-line); }
+.ci-tabs button,.ci-button { border:1px solid var(--oi-line); border-radius:8px; padding:5px 9px; font-size:.75rem; color:var(--oi-ink); background:var(--oi-panel); cursor:pointer; }
+.ci-tabs button { border:0; border-radius:5px 5px 0 0; padding:8px; }
+.ci-tabs button[aria-selected="true"] { box-shadow:inset 0 -2px #16a34a; font-weight:700; }
+.ci-button:focus-visible,.ci-tabs button:focus-visible { outline:2px solid #16a34a; outline-offset:2px; }
+.ci-button:disabled { opacity:.55; cursor:default; }
+.ci-card { display:grid; gap:8px; border:1px solid var(--oi-line); border-radius:12px; padding:11px; font-size:.82rem; overflow-wrap:anywhere; }
+.ci-card p,.ci-item p { margin:0; }
+.ci-card small,.ci-item small { color:var(--oi-muted); }
+.ci-item { display:grid; gap:5px; padding-top:8px; border-top:1px solid var(--oi-line); }
+.ci-label { display:grid; gap:4px; color:var(--oi-muted); font-size:.8rem; }
+.ci-label .omni-field { width:100%; min-width:0; }
+.ci-editor textarea { min-height:65px; resize:vertical; }
+.ci-error { color:#dc2626; font-size:.8rem; }
+@media (max-width:600px) {
+  .ci-button,.ci-tabs button { min-height:36px; }
+}
