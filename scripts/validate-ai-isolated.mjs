@@ -326,7 +326,7 @@ function isolatedDatabase(network,nonce,project) {
 }
 function runIsolatedProbe(network,nonce,project,sql) {
   const database=isolatedDatabase(network,nonce,project);
-  const result=spawnSync('docker',['exec','-i',database,'psql','-a','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{
+  const result=spawnSync('docker',['exec','-i',database,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{
     input:sql,encoding:'utf8',env:safeEnv(),windowsHide:true,timeout:120000,maxBuffer:4*1024*1024});
   if(result.error||result.status!==0) throw new Error('isolated_version_probe_failed');
 }
@@ -361,16 +361,7 @@ async function applyIsolatedMigrations(network,nonce,project,directory,selectedF
       [/syntax error at end of input/i,'unexpected_end'],[/syntax error at or near/i,'syntax_near'],
       [/cannot insert multiple commands/i,'multiple_commands'],[/syntax error/i,'syntax']].find(([re])=>re.test(detail))?.[1];
     const token=detail.match(/at or near ["']([^"'\r\n]{1,80})["']/i)?.[1];
-    const echoed=result.stdout??'';
-    const echoes=[...echoed.matchAll(/RIVA_AI_MIGRATION_(\d+_[a-zA-Z0-9_]+\.sql)/g)];
-    const objects=[...echoed.matchAll(/CREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|TABLE|TRIGGER|TYPE)\s+(?:public\.)?([a-z_][a-z0-9_]{0,90})/gi)];
-    const loc=(result.stderr??'').match(/psql:<stdin>:(\d+):\s*ERROR/);
-    const guardStart=echoed.lastIndexOf('RIVA_AI_MIGRATION_20990101000000_riva_ai_isolated_guard.sql');
-    const guardTail=guardStart<0?'':echoed.slice(guardStart).replace(/'[^']*'/g,"'<redacted>'").slice(-1800);
-    const errorLines=(result.stderr??'').split('\n').filter(l=>/^LINE [0-9]+:|^psql:/.test(l))
-      .map(l=>l.replace(/'[^']*'/g,"'<redacted>'").slice(0,240)).slice(-4);
-    error.diagnostic={debug_migration:echoes.at(-1)?.[1],debug_object:objects.at(-1)?.[1],debug_input_line:loc?.[1],
-      guard_tail:guardTail,error_lines:errorLines,operation:'psql_migrations',...(markers.length?{last_migration:markers.at(-1)[1]}:{}),
+    error.diagnostic={operation:'psql_migrations',...(markers.length?{last_migration:markers.at(-1)[1]}:{}),
       ...(state?{sqlstate:state}:{}),...(position?{line:localLine-position.start+1}:{}),
       ...(kind?{kind}:{}),...(words?{words}:{}),...(token?{token_sha256:createHash('sha256').update(token).digest('hex').slice(0,16)}:{})};
     throw error;
