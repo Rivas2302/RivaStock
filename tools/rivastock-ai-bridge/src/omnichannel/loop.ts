@@ -133,7 +133,7 @@ export async function runOmnichannelLoop(options: {
         const effectivePlan=context.semantic_plan;
         const scoped = await timing.measure('semantic_scope', () => infer(() => scopeConversation({
           question, plan:effectivePlan, sources:context.sources, rules:context.rules??[], skills:context.skills??[],
-        }, options.generateCodex!), true));
+        }, options.generateCodex!, {signal:superseded.signal,report:stage=>options.log('Bandeja IA alcance: '+stage)}), true));
         if (!scoped) throw new Error('No se pudo verificar el alcance comercial de las fuentes.');
         const scopeSaved = await call<{ok:boolean}>('semantic_scope', {id:task.id, indexes:{
           sourceIndexes:scoped.sourceIndexes, ruleIndexes:scoped.ruleIndexes, skillIndexes:scoped.skillIndexes,
