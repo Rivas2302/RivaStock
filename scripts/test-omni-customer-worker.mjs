@@ -9,6 +9,11 @@ const {build}=require('esbuild');
 const root=process.cwd();
 const bundle=await build({stdin:{contents:"export {runOmnichannelLoop} from './tools/rivastock-ai-bridge/src/omnichannel/loop.ts'",
   resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',packages:'external',write:false,
+  plugins:[{name:'unused-model-runtime',setup(b){
+    b.onResolve({filter:/^@huggingface\/transformers$/},()=>({path:'transformers',namespace:'unused-model'}));
+    b.onLoad({filter:/.*/,namespace:'unused-model'},()=>({loader:'js',contents:
+      'export const env={}; export function pipeline(){throw new Error("Unexpected model call");}' }));
+  }}],
   define:{'import.meta.url':JSON.stringify(pathToFileURL(resolve(root,'.omni-worker-test.cjs')).href)}});
 const module=new Module(resolve(root,'.omni-worker-test.cjs'));
 module.filename=resolve(root,'.omni-worker-test.cjs');module.paths=require.resolve.paths('esbuild');
