@@ -28,7 +28,6 @@ jobs:
           node-version: 24
       - run: npm ci --no-audit --no-fund --ignore-scripts
       - run: node --import tsx --test scripts/test-omni-delivery-edge.mjs scripts/test-omni-semantic-postgres.mjs scripts/test-omni-snapshot.mjs scripts/test-omni-grounded-multiturn.mjs scripts/test-omni-photo-offer.mjs scripts/test-ai-attention-response-profiles.mjs
-      - run: npm run lint
       - run: node --check tools/rivastock-ai-bridge/test/semantic-eval/replay.mjs
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
         with:
@@ -36,6 +35,7 @@ jobs:
       - run: deno check --no-config --no-lock supabase/functions/omni-worker/index.ts
       - run: npm ci --no-audit --no-fund
         working-directory: tools/rivastock-ai-bridge
+      - run: npm run lint
       - run: npm run typecheck
         working-directory: tools/rivastock-ai-bridge
       - run: node --import tsx --test test/price-flow.test.ts test/worker-capacity.test.ts test/semantic-worker.test.mjs test/native-vision-conversation.test.ts test/attention-response-profile.test.ts
