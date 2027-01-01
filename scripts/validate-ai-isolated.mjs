@@ -365,7 +365,12 @@ async function applyIsolatedMigrations(network,nonce,project,directory,selectedF
     const echoes=[...echoed.matchAll(/RIVA_AI_MIGRATION_(\d+_[a-zA-Z0-9_]+\.sql)/g)];
     const objects=[...echoed.matchAll(/CREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|TABLE|TRIGGER|TYPE)\s+(?:public\.)?([a-z_][a-z0-9_]{0,90})/gi)];
     const loc=(result.stderr??'').match(/psql:<stdin>:(\d+):\s*ERROR/);
-    error.diagnostic={debug_migration:echoes.at(-1)?.[1],debug_object:objects.at(-1)?.[1],debug_input_line:loc?.[1],operation:'psql_migrations',...(markers.length?{last_migration:markers.at(-1)[1]}:{}),
+    const guardStart=echoed.lastIndexOf('RIVA_AI_MIGRATION_20990101000000_riva_ai_isolated_guard.sql');
+    const guardTail=guardStart<0?'':echoed.slice(guardStart).replace(/'[^']*'/g,"'<redacted>'").slice(-1800);
+    const errorLines=(result.stderr??'').split('\n').filter(l=>/^LINE [0-9]+:|^psql:/.test(l))
+      .map(l=>l.replace(/'[^']*'/g,"'<redacted>'").slice(0,240)).slice(-4);
+    error.diagnostic={debug_migration:echoes.at(-1)?.[1],debug_object:objects.at(-1)?.[1],debug_input_line:loc?.[1],
+      guard_tail:guardTail,error_lines:errorLines,operation:'psql_migrations',...(markers.length?{last_migration:markers.at(-1)[1]}:{}),
       ...(state?{sqlstate:state}:{}),...(position?{line:localLine-position.start+1}:{}),
       ...(kind?{kind}:{}),...(words?{words}:{}),...(token?{token_sha256:createHash('sha256').update(token).digest('hex').slice(0,16)}:{})};
     throw error;
