@@ -361,7 +361,9 @@ async function applyIsolatedMigrations(network,nonce,project,directory,selectedF
       [/syntax error at end of input/i,'unexpected_end'],[/syntax error at or near/i,'syntax_near'],
       [/cannot insert multiple commands/i,'multiple_commands'],[/syntax error/i,'syntax']].find(([re])=>re.test(detail))?.[1];
     const token=detail.match(/at or near ["']([^"'\r\n]{1,80})["']/i)?.[1];
-    error.diagnostic={operation:'psql_migrations',...(markers.length?{last_migration:markers.at(-1)[1]}:{}),
+    const guardContext=position?.file==='20990101000000_riva_ai_isolated_guard.sql'
+      ? (result.stderr??'').match(/^LINE \d+:\s*([^\r\n]+)/m)?.[1]?.replace(/'[^']*'/g,"'[redacted]'").slice(0,180) : null;
+    error.diagnostic={operation:'psql_migrations',...(guardContext?{guard_context:guardContext}:{}),...(markers.length?{last_migration:markers.at(-1)[1]}:{}),
       ...(state?{sqlstate:state}:{}),...(position?{line:localLine-position.start+1}:{}),
       ...(kind?{kind}:{}),...(words?{words}:{}),...(token?{token_sha256:createHash('sha256').update(token).digest('hex').slice(0,16)}:{})};
     throw error;
