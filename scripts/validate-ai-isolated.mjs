@@ -350,7 +350,8 @@ async function applyIsolatedMigrations(network,nonce,project,directory,selectedF
     chunks.push(`\\echo RIVA_AI_MIGRATION_${file}\n`,sql,'\n');
     line+=2+(sql.match(/\n/g)?.length??0);
   }
-  const result=spawnSync('docker',['exec','-i',database,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-f','-'],{
+  const guardOnly=selectedFiles?.length===1 && selectedFiles[0]==='20990101000000_riva_ai_isolated_guard.sql';
+  const result=spawnSync('docker',['exec','-i',database,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-f','-',...(guardOnly?['-e']:[])],{
     input:chunks.join(''),encoding:'utf8',env:safeEnv(),windowsHide:true,timeout:600000,maxBuffer:32*1024*1024});
   if(result.error||result.status!==0) {
     const error=new Error('isolated_migration_failed');
@@ -368,7 +369,8 @@ async function applyIsolatedMigrations(network,nonce,project,directory,selectedF
     const token=detail.match(/at or near ["']([^"'\r\n]{1,80})["']/i)?.[1];
     const guardContext=position?.file==='20990101000000_riva_ai_isolated_guard.sql'
       ? (result.stderr??'').match(/^LINE \d+:\s*([^\r\n]+)/m)?.[1]?.replace(/'[^']*'/g,"'[redacted]'").slice(0,180) : null;
-    error.diagnostic={operation:'psql_migrations',...(guardContext?{guard_context:guardContext}:{}),...(markers.length?{last_migration:markers.at(-1)[1]}:{}),
+    const guardLastSql=guardOnly ? (result.stdout??'').slice(-600).replace(/'[^']*'/g,"'[redacted]'") : null;
+    error.diagnostic={operation:'psql_migrations',...(guardLastSql?{guard_last_sql:guardLastSql}:{}),...(guardContext?{guard_context:guardContext}:{}),...(markers.length?{last_migration:markers.at(-1)[1]}:{}),
       ...(state?{sqlstate:state}:{}),...(position?{line:localLine-position.start+1}:{}),
       ...(kind?{kind}:{}),...(words?{words}:{}),...(token?{token_sha256:createHash('sha256').update(token).digest('hex').slice(0,16)}:{})};
     throw error;
