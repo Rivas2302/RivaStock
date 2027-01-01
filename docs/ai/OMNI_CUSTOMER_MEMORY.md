@@ -25,9 +25,9 @@ npx playwright install chromium
 node scripts/test-omni-customer-ui.mjs
 ```
 
-Las pruebas usan PostgreSQL embebido con un esquema mínimo, datos sintéticos, un proveedor simulado para el worker y RPC simuladas para la interfaz. La prueba visual cubre escritorio claro y móvil oscuro. Estas pruebas no sustituyen una migración sobre una copia completa ni una prueba con el proveedor real.
+Las pruebas usan PostgreSQL embebido con un esquema mínimo, datos sintéticos, un proveedor simulado para el worker y RPC simuladas para la interfaz. Las pruebas también ejecutan el normalizador real de Zernio con eventos sintéticos de WhatsApp, Instagram y Messenger. La prueba visual cubre escritorio claro y móvil oscuro. Estas pruebas no sustituyen una migración sobre una copia completa ni una prueba con el proveedor real.
 
-La prueba del proveedor usa el SDK de Codex y la sesión local ya autenticada. Instalar las dependencias del Bridge y ejecutar con Node 24, usando un `CODEX_HOME` autorizado. No incluir credenciales en comandos, archivos versionados ni registros.
+La prueba del proveedor usa el SDK de Codex y la sesión local ya autenticada. Instalar las dependencias del Bridge con `npm ci --prefix tools/rivastock-ai-bridge` y ejecutar con Node 24, usando un `CODEX_HOME` autorizado. No incluir credenciales en comandos, archivos versionados ni registros.
 
 ```sh
 node scripts/test-omni-customer-luna.mjs
@@ -47,3 +47,17 @@ No se requiere enviar mensajes a clientes para ejecutar las pruebas locales. Par
 ## Límites
 
 El primer procesamiento toma hasta 24 mensajes recientes por conversación. Los trabajos posteriores procesan hasta 24 mensajes por lote. Un cliente necesita un vínculo CRM confirmado para compartir hechos entre visitas o canales. El sistema conserva un valor por tipo de dato, por lo que las preferencias complejas se resumen en un valor breve. La limpieza automática por antigüedad del historial de cambios requiere una política de retención del negocio.
+
+## Evidencia de la candidata del 1 de enero de 2027
+
+| Verificación | Resultado |
+| --- | --- |
+| Persistencia, aislamiento, deduplicación y correcciones | 14 pruebas locales de memoria y extracción aprobadas |
+| WhatsApp, Instagram y Messenger | Normalizador de Zernio real con eventos sintéticos y memoria local aprobados |
+| Panel | Chrome de escritorio claro y móvil oscuro aprobados con RPC simulada |
+| Bridge | Bucle real con transporte y proveedor simulados aprobado |
+| Migración | Aplicada en PostgreSQL embebido sobre una reproducción local de columnas y restricciones de producción, con funciones auxiliares simuladas |
+| Luna real | Intento realizado. El proveedor devolvió un error sin detalle útil. Pendiente repetir con una sesión funcional |
+| Canales reales | Pendientes de validación con cuentas de prueba y un entorno actualizado. No se enviaron mensajes a clientes |
+
+El pipeline de GitHub ejecuta lint, build, typecheck del Bridge y las pruebas locales. La validación de la latencia y de los permisos efectivos en un entorno completo sigue pendiente antes de publicar.
