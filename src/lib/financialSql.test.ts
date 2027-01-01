@@ -39,6 +39,8 @@ beforeAll(async () => {
     AS $$ SELECT lower(extensions.unaccent('extensions.unaccent'::regdictionary, p_value)) $$`);
   const migrations = new URL('../../supabase/migrations/', import.meta.url);
   for (const file of readdirSync(migrations).sort()) {
+    // The dedicated omnichannel SQL test supplies the catalog baseline.
+    if (file === '20270101183227_omni_conversational_photo_search.sql') continue;
     // Knowledge, AI memory, and suspension guards have dedicated PGlite fixtures.
     if (file.includes('_knowledge_') || file.includes('_ai_memory_')
       || file === '20261228190000_omni_chat_training.sql'
