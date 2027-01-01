@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
+import { semanticTestProvider } from './semantic-test-provider.ts';
 import { runOmnichannelLoop } from '../src/omnichannel/loop.ts';
 import { semanticCases } from './semantic-eval/cases.ts';
 
@@ -25,7 +26,8 @@ for (const [id, message, expected] of [
       case 'claim':
         if (!assigned) { assigned = true; data = { id, question:item.question, history:item.history ?? [], model:'codex-luna' }; }
         break;
-      case 'context': data = { sources:item.sources ?? [], products:item.products ?? [], rules:item.rules ?? [], catalog_price_identity:true }; break;
+      case 'context': data = { sources:item.sources ?? [], products:item.products ?? [], rules:item.rules ?? [], catalog_price_identity:true, semantic_plan:body.semantic_plan }; break;
+      case 'semantic_scope': data={ok:true}; break;
       case 'media_config': data = { enabled:false }; break;
       case 'memory_v2_read': case 'training_claim': case 'simulation_claim': case 'teaching_media_claim': break;
       case 'complete': case 'fail': results.push(body); data = { ok:true }; break;
@@ -36,7 +38,7 @@ for (const [id, message, expected] of [
   await runOmnichannelLoop({ endpoint:'https://local.invalid', token:'test', workerId:'test',
     isStopping:() => results.length > 0 || Date.now() > deadline, canProcess:() => true, log:() => {},
     runtime:{ fetch:transport, embedQuery:async () => Array(384).fill(0), wait:() => wait(5) },
-    generateCodex:async () => { generated++; return JSON.stringify({ message }); },
+    generateCodex:semanticTestProvider(async () => { generated++; return JSON.stringify({ message }); }),
   });
   assert.deepEqual(unexpected, []);
   assert.equal(generated, 1);
@@ -46,7 +48,7 @@ for (const [id, message, expected] of [
   assert.equal(results[0].answer, expected === 'complete' ? message : undefined);
 });
 
-test('first exact price with the unified stock notice reaches complete without inference', async () => {
+test('first exact price with the unified stock notice is verified by Luna and reaches complete', async () => {
   const item=semanticCases.find(c=>c.id==='price-rosa');
   const question='¿Cuánto sale el Auricular S20 Rosa?';
   let assigned=false,calls=0;
@@ -59,7 +61,8 @@ test('first exact price with the unified stock notice reaches complete without i
       data={id:'price',question,history:[],model:'codex-luna'};
     } else if(payload.action==='context'){
       data={sources:[],rules:[],skills:[],preferences:[],products:[item.products[0]],
-        catalog_price_identity:true,task_state:{search_notice:'Te puedo ofrecer estas opciones:\n• Auricular S20 Rosa · $ 21.900 (disponible)'}};
+        catalog_price_identity:true,semantic_plan:payload.semantic_plan,task_state:{search_notice:'Te puedo ofrecer estas opciones:\n• Auricular S20 Rosa · $ 21.900 (disponible)'}};
+    } else if(payload.action==='semantic_scope'){ data={ok:true};
     } else if(['complete','fail'].includes(payload.action)){
       results.push(payload);
       data={ok:true};
@@ -69,9 +72,9 @@ test('first exact price with the unified stock notice reaches complete without i
   await runOmnichannelLoop({endpoint:'https://local.invalid',token:'test',workerId:'test',
     isStopping:()=>results.length>0||Date.now()>deadline,canProcess:()=>true,log:()=>{},
     runtime:{fetch:transport,embedQuery:async()=>Array(384).fill(0),wait:()=>wait(5)},
-    generateCodex:async()=>{calls++;return 'Consultar.';}});
-  assert.equal(calls,0);
+    generateCodex:semanticTestProvider(async()=>{calls++;return '[[PRODUCTO:'+item.products[0].id+']]';})});
+  assert.equal(calls,1);
   assert.equal(results.length,1);
   assert.equal(results[0].action,'complete');
-  assert.equal(results[0].answer,'Auricular S20 Rosa · $21.900 (disponible)');
+  assert.equal(results[0].answer,'Auricular S20 Rosa · $21.900');
 });

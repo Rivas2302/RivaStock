@@ -8,16 +8,16 @@ import { withTeachingImage } from './teachingImage.ts';
 import { availableParallelism } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { EMBEDDING_MODEL, embedQuery } from '../knowledge/embed.ts';
-import { codexModelId, photoOfferSearchQuestion, summarizeConversationMemory } from './generate.ts';
+import { codexModelId, summarizeConversationMemory } from './generate.ts';
 import { answerTurn, type CodexGenerate } from './answerTurn.ts';
 export { hasSupportedPrices } from './answerTurn.ts';
-import { contextualQuestion } from './context.ts';
+import { planConversation, scopeConversation, type SemanticMemory, type SemanticPlan } from './semanticConversation.ts';
 import { boundedEmbedding, parseTrainingReply, trainingPrompt, type TrainingTurn } from './training.ts';
 import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type CatalogBotSource, type CatalogBotSkill } from './types.ts';
 
 interface Task { id: string; question: string; history?: AgentHistoryMessage[]; model?: string; media?: Array<{messageId:string;index:number;kind:string}> }
-interface Context { sources: CatalogBotSource[]; products: CatalogBotProduct[]; rules?: string[]; skills?: CatalogBotSkill[]; task_state?: unknown; preferences?: Array<{key:string;value:string}>; catalog_price_identity?: boolean }
-interface ConversationMemoryState { summary: string; batch: AgentHistoryMessage[]; token: string | null }
+interface Context { semantic_plan?: SemanticPlan; sources: CatalogBotSource[]; products: CatalogBotProduct[]; rules?: string[]; skills?: CatalogBotSkill[]; task_state?: unknown; preferences?: Array<{key:string;value:string}>; catalog_price_identity?: boolean }
+interface ConversationMemoryState { summary: string; batch: AgentHistoryMessage[]; token: string | null; semantic?: SemanticMemory | null }
 function clean(text: string): string { return (typeof text === 'string' ? text : '').replace(/<\|[^<>]{0,80}\|>/g, ' ').slice(0, 1500); }
 
 export async function runOmnichannelLoop(options: {
@@ -35,7 +35,7 @@ export async function runOmnichannelLoop(options: {
   async function call<T>(action: string, fields: Record<string, unknown> = {}): Promise<T | null> {
     const response = await request(options.endpoint, {
       method: 'POST', headers: { Authorization: `Bearer ${options.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, worker_id: options.workerId, unified_protocol:2, change_protocol:1, catalog_protocol:1, destination_review_protocol:1, ...fields }), signal: AbortSignal.timeout(12_000),
+      body: JSON.stringify({ action, worker_id: options.workerId, semantic_protocol:1, unified_protocol:2, change_protocol:1, catalog_protocol:1, destination_review_protocol:1, ...fields }), signal: AbortSignal.timeout(12_000),
     });
     if (!response.ok) throw new Error('No se pudo procesar el turno de la bandeja.');
     const payload = await response.json() as { data: T | null };
@@ -112,22 +112,36 @@ export async function runOmnichannelLoop(options: {
           question=[question,...descriptions].filter(Boolean).join('\n').slice(-6000);
         }
         const history = Array.isArray(task.history) ? task.history.slice(-36) : [];
-        const memory = await timing.measure('memory', () => call<ConversationMemoryState>('memory_v2_read', { id: task.id })).catch(() => null);
-        const selectedModel = agentTextModel(task.model);
+        const memory = await timing.measure('memory', () => call<ConversationMemoryState>('memory_v2_read', { id: task.id }));
+        const selectedModel = agentTextModel('codex-luna');
         const codexId = codexModelId(selectedModel);
         timingDetails.model = selectedModel;
         if (codexId) timingDetails.effort = 'xhigh';
-        const photoQuestion = photoOfferSearchQuestion(question, history);
-        const retrievalQuestion = photoQuestion ?? contextualQuestion(question, history);
+        if (!options.generateCodex) throw new Error('Luna no está disponible para interpretar la conversación.');
+        const plan = await timing.measure('semantic_plan', () => infer(() => planConversation({
+          question, history, summary:memory?.summary, memory:memory?.semantic,
+        }, options.generateCodex!), true));
+        if (!plan) throw new Error('No se pudo verificar la intención del turno.');
+        const retrievalQuestion = plan.retrievalQuery;
         const embeddingWork = embed(retrievalQuestion);
         const embedding = await timing.measure('embedding', () => codexId ? boundedEmbedding(embeddingWork) : embeddingWork);
         const context = await timing.measure('retrieval', () => call<Context>('context', { id: task.id, embedding, model: EMBEDDING_MODEL,
-          question: retrievalQuestion, original_question: photoQuestion ?? question }));
+          question: retrievalQuestion, original_question: task.question, semantic_plan: plan }));
         if (!context || options.isStopping()) continue;
-        const sources = context.sources.map(s => ({ title: clean(s.title), section_path: clean(s.section_path), content: clean(s.content) }));
+        if (!context.semantic_plan) throw new Error('Falta la interpretación validada del turno.');
+        const effectivePlan=context.semantic_plan;
+        const scoped = await timing.measure('semantic_scope', () => infer(() => scopeConversation({
+          question, plan:effectivePlan, sources:context.sources, rules:context.rules??[], skills:context.skills??[],
+        }, options.generateCodex!), true));
+        if (!scoped) throw new Error('No se pudo verificar el alcance comercial de las fuentes.');
+        const scopeSaved = await call<{ok:boolean}>('semantic_scope', {id:task.id, indexes:{
+          sourceIndexes:scoped.sourceIndexes, ruleIndexes:scoped.ruleIndexes, skillIndexes:scoped.skillIndexes,
+        }});
+        if (!scopeSaved?.ok) throw new Error('El turno cambió antes de verificar las fuentes.');
+        const sources = scoped.sources.map(s => ({ title: clean(s.title), section_path: clean(s.section_path), content: clean(s.content) }));
         const products = context.products.map(p => ({ ...p, name: clean(p.name), category: clean(p.category), description: clean(p.description) }));
         timingDetails.context_bytes = Buffer.byteLength(JSON.stringify({ sources, products, history,
-          rules: context.rules, skills: context.skills, task_state: context.task_state, memory: memory?.summary }), 'utf8');
+          rules: scoped.rules, skills: scoped.skills, task_state: context.task_state, memory: memory?.summary }), 'utf8');
         let checking=false;
         const check=async()=>{
           if(checking||superseded.signal.aborted)return;
@@ -141,7 +155,8 @@ export async function runOmnichannelLoop(options: {
         const timer=setInterval(()=>void check(),2500);
         const answer = await timing.measure('generation', () => answerTurn({
           question, retrievalQuestion, sources, products, history, model:selectedModel,
-          memorySummary:memory?.summary, rules:context.rules, skills:context.skills, taskState:context.task_state, preferences:context.preferences,
+          memorySummary:memory?.summary, rules:scoped.rules, skills:scoped.skills, taskState:context.task_state, preferences:context.preferences,
+          semanticPlan:effectivePlan,
           catalogPriceIdentity:context.catalog_price_identity === true,
           generateCodex:options.generateCodex ? request => options.generateCodex!({ ...request,
             signal:AbortSignal.any([request.signal,superseded.signal]),

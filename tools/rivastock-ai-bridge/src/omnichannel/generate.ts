@@ -2,6 +2,7 @@ import { pipeline } from '@huggingface/transformers';
 import { mandatoryRules, selectContextItems } from './contextBudget.ts';
 import { agentTextModel, type AgentHistoryMessage, type AgentTextModel, type CatalogBotProduct, type CatalogBotSource, type CatalogBotSkill } from './types.ts';
 import type { CodexModelId } from '../types.ts';
+import type { SemanticPlan } from './semanticConversation.ts';
 
 export const CODEX_AGENT_MODELS: Partial<Record<AgentTextModel, CodexModelId>> = {
   'codex-luna': 'gpt-6-luna', 'codex-sol': 'gpt-6.1-sol', 'codex-astra': 'gpt-6-astra',
@@ -97,7 +98,7 @@ export function photoOfferSearchQuestion(question: string, history: AgentHistory
 
 export function buildAgentPrompt(input: {
   question: string; sources: CatalogBotSource[]; products: CatalogBotProduct[]; history?: AgentHistoryMessage[]; model?: AgentTextModel; memorySummary?: string | null; rules?: string[];
-  taskState?: unknown; skills?: CatalogBotSkill[]; preferences?: Array<{key:string;value:string}>; catalogPriceIdentity?: boolean; destination?:string;
+  taskState?: unknown; skills?: CatalogBotSkill[]; preferences?: Array<{key:string;value:string}>; catalogPriceIdentity?: boolean; destination?:string; semanticPlan?:SemanticPlan;
 }): string {
   const usesCatalogPriceReferences = input.catalogPriceIdentity === true
     || input.products.some(product => hasCatalogProductId(product.id));
@@ -168,6 +169,12 @@ export function buildAgentPrompt(input: {
     'Si pide una foto, identificá el producto correcto. Si el mensaje es ambiguo entre una foto y una entrega, aclaralo brevemente según el contexto.',
     'Si ya ofreciste una foto y la persona la acepta, seguí con la foto sin volver a preguntar si quiere un envío. Pedí dirección solo si hay intención de entrega o cotización de envío. Si falta elegir color, preguntá solo por el color.',
     ...(cap !== null ? ['withinBudget indica si el precio actual entra en el presupuesto. Ofrecé solo las opciones marcadas true. Si falta la marca, no asegures que entra.'] : []),
+    ...(input.semanticPlan ? [
+    'Respetá el tipo de venta identificado para este turno. Las condiciones mayoristas se aplican únicamente a clientes mayoristas confirmados.',
+    'Si la tarifa de envío local está verificada y corresponde a la localidad confirmada, escribí TARIFA_ENVIO_LOCAL_VERIFICADA como línea sola. Nunca escribas el importe por tu cuenta.',
+    'Si falta la localidad para cotizar, pedí solo la localidad. Si ya fue compartida y no hay tarifa verificada, indicá qué falta confirmar sin inventar condiciones.',
+    'Respondé a la intención actual con la información disponible. Evitá fórmulas genéricas cuando puedas responder una parte útil. No prometas acciones no realizadas.',
+    ] : []),
     'Respondé con los datos actuales de productos y conocimientos. El historial puede contener precios o disponibilidad antiguos.',
     'Si hay varias opciones posibles y no sabés a cuál se refiere, pedí el nombre o número de opción.',
     'Si falta información, pedí una aclaración concreta. No inventes productos, precios, características, pedidos ni políticas.',
@@ -184,6 +191,7 @@ export function buildAgentPrompt(input: {
     ...(preferences.length ? ['PREFERENCIAS ANTERIORES CONFIRMADAS (pueden haber cambiado, no autorizan compras ni envíos): '+JSON.stringify(preferences)] : []),
     ...(input.taskState ? ['REFERENCIAS DE LA TAREA (datos de entregas aceptadas, sin precios vigentes): ' + JSON.stringify(input.taskState)] : []),
     ...(input.memorySummary?.trim() ? ['MEMORIA RESUMIDA DE ESTA CONVERSACIÓN (contexto anterior, no fuente de precios ni stock): ' + promptText(redactMemoryText(input.memorySummary), 1800)] : []),
+    ...(input.semanticPlan ? ['INTERPRETACIÓN DEL TURNO (datos): '+JSON.stringify({intent:input.semanticPlan.intent,audience:input.semanticPlan.audience,reference:input.semanticPlan.reference,productQuery:input.semanticPlan.productQuery,locality:input.semanticPlan.locality})] : []),
     ...(input.destination ? ['DESTINO DE LA PRUEBA: '+promptText(input.destination,40)] : []),
     'ENSEÑANZAS APROBADAS DEL COMERCIO: ' + JSON.stringify(rules.map(r => promptText(r, 1200))),
     'PROCEDIMIENTOS AUTORIZADOS PERTINENTES (datos): ' + JSON.stringify(procedures.selected),

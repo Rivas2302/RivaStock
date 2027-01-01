@@ -1,82 +1,69 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isDeliveryFollowup, selectedFromReply, deliverySelection, deliveryFailureAnswer, addDeliveryContext,
-  preserveDeliveryFallback, defaultFallback } from '../supabase/functions/_shared/omniDeliveryFollowup.ts';
+import { validSemanticPlan } from '../supabase/functions/_shared/omniDeliveryFollowup.ts';
+import { parseSemanticPlan, parseScope, planConversation, scopeConversation } from '../tools/rivastock-ai-bridge/src/omnichannel/semanticConversation.ts';
 
-const product={id:'p1',name:'Máquina de boxeo musical + guantes de box'};
-const question='¿Puedo pasar a retirarlo o hacen envíos?';
-const prior='Me interesa la maquina de boxeo';
-const reply='¡Dale! Está disponible.\n'+product.name+' · $60.000';
-function fixture() {
-  const at=n=>new Date(Date.now()-n*60000).toISOString();
-  const tables={
-    omni_suggestions:[{id:'s',owner_uid:'o',worker_id:'w',conversation_id:'c',version:2,status:'processing',
-      lease_until:at(-10),sources:{documents:[{title:'Entrega'}],stockQuery:null}}],
-    omni_conversations:[{id:'c',owner_uid:'o',version:2,control:'suggest'}],
-    omni_settings:[{owner_uid:'o',agent_full_stock:true,auto_reply_enabled:true,agent_fallback:defaultFallback}],
-    omni_messages:[
-      {id:'1',owner_uid:'o',conversation_id:'c',direction:'incoming',status:'received',body:prior,occurred_at:at(25)},
-      {id:'2',owner_uid:'o',conversation_id:'c',direction:'outgoing',status:'read',body:reply,occurred_at:at(24)},
-      {id:'3',owner_uid:'o',conversation_id:'c',direction:'incoming',status:'received',body:question,occurred_at:at(1)}],
-    products:[{...product,user_id:'o',stock:1,category:'Juguetes',description:'',catalog_only:false}],
-  };
-  class Query {
-    constructor(name){this.rows=tables[name];this.filters=[];this.orders=[];}
-    select(){return this;}
-    eq(k,v){this.filters.push(r=>r[k]===v);return this;}
-    neq(k,v){this.filters.push(r=>r[k]!==v);return this;}
-    not(k,op,v){this.filters.push(r=>r[k]!==v);return this;}
-    gt(k,v){this.filters.push(r=>r[k]>v);return this;}
-    lt(k,v){this.filters.push(r=>r[k]<v);return this;}
-    in(k,vs){this.filters.push(r=>vs.includes(r[k]));return this;}
-    order(k,{ascending}){this.orders.push((a,b)=>(ascending?1:-1)*String(a[k]).localeCompare(String(b[k])));return this;}
-    limit(n){this.n=n;return this;}
-    update(v){this.changes=v;return this;}
-    async maybeSingle(){return {data:this.run()[0]??null,error:null};}
-    run(){let rows=this.rows.filter(r=>this.filters.every(f=>f(r)));
-      if(this.orders.length) rows.sort((a,b)=>this.orders.map(f=>f(a,b)).find(v=>v!==0)??0);
-      if(this.n) rows=rows.slice(0,this.n);
-      if(this.changes) rows.forEach(r=>Object.assign(r,this.changes));
-      return rows;}
-    then(resolve){return Promise.resolve({data:this.run(),error:null}).then(resolve);}
+const history=[
+  {role:'customer',text:'Me interesa el auricular S20'},
+  {role:'assistant',text:'El auricular S20 está disponible.'},
+];
+const plan={intent:'delivery',audience:'retail',audienceQuote:'',productQuery:'auricular S20',
+  productQuote:'auricular S20',reference:'keep',selected:true,locality:'',localityQuote:'',
+  retrievalQuery:'condiciones de entrega minorista'};
+const input={question:'¿Qué vale el envío?',history};
+
+test('natural consecutive delivery requests retain the selected product through semantic output',()=>{
+  for(const question of ['¿Qué vale el envío?','¿Cuánto me cobran para mandarlo?','¿Puedo pasar a retirarlo o hacen envíos?',
+    'Y para traerlo a casa, ¿cómo sería?','¿Y si lo paso a buscar?','¿Lo acercan hasta acá?']) {
+    const parsed=parseSemanticPlan(JSON.stringify(plan),{question,history});
+    assert.equal(parsed?.productQuery,'auricular S20',question);
+    assert.equal(parsed?.intent,'delivery');
+    assert.equal(validSemanticPlan(parsed),true);
   }
-  return {tables,from:name=>new Query(name),rpc:async(name,args)=>{
-    if(name==='ai_omni_pending_question') return {data:question,error:null};
-    if(name==='ai_omni_verified_local_delivery') return {data:null,error:null};
-    if(name==='ai_omni_stock_page') return {data:{stockQuery:args.p_question,products:[
-      {...product,price:60000,availability:'in_stock'},{id:'p2',name:'Marcadores'}]},error:null};
-    throw Error('Unexpected RPC');
-  }};
-}
-
-test('recognizes implicit delivery questions and rejects a new subject',()=>{
-  assert.equal(isDeliveryFollowup(question),true);
-  assert.equal(isDeliveryFollowup('¿Hacen envíos de auriculares?'),false);
-  assert.equal(selectedFromReply(prior,reply,[product])?.id,'p1');
-  assert.equal(selectedFromReply(prior,reply,[product,{...product,id:'p2'}]),null);
 });
-test('preserves policy and selected live product without adding other items',async()=>{
-  const db=fixture();
-  const result=await addDeliveryContext(db,'o','w','s',{products:[],rules:['Política'],task_state:{existing:true,search_notice:'old'}});
-  assert.equal(result.products.length,1);
-  assert.equal(result.products[0].id,'p1');
-  assert.deepEqual(result.rules,['Política']);
-  assert.equal(result.task_state.existing,true);
-  assert.equal(result.task_state.producto_seleccionado,product.name);
-  assert.equal(db.tables.omni_suggestions[0].sources.products[0].id,'p1');
+test('new product and unknown references cannot inherit a fabricated selection',()=>{
+  assert.equal(parseSemanticPlan(JSON.stringify({...plan,productQuery:'televisor 80',productQuote:'televisor 80'}),input),null);
+  const fresh=parseSemanticPlan(JSON.stringify({...plan,reference:'new',selected:false,
+    productQuery:'parlante azul',productQuote:'parlante azul',intent:'product'}),
+    {question:'Ahora quiero el parlante azul',history});
+  assert.equal(fresh?.reference,'new');
+  assert.equal(fresh?.selected,false);
+  assert.equal(parseSemanticPlan(JSON.stringify({...plan,productQuery:'',productQuote:'',reference:'keep'}),
+    {question:'¿Y eso?',history:[]})?.reference,'none');
 });
-test('fallback stays scoped to the current authorized turn',async()=>{
-  const db=fixture(), selection=await deliverySelection(db,'o','w','s');
-  assert.equal(selection.product.id,'p1');
-  assert.match(await deliveryFailureAnswer(db,'o',selection),/Máquina de boxeo/);
-  const verified={...db,rpc:async()=>({data:{answer:'Tarifa verificada'},error:null})};
-  assert.equal(await deliveryFailureAnswer(verified,'o',selection),null);
-  assert.equal(await deliverySelection(db,'other','w','s'),null);
-  Object.assign(db.tables.omni_suggestions[0],{status:'ready',answer:defaultFallback});
-  db.tables.omni_conversations[0].version=3;
-  await preserveDeliveryFallback(db,'o',selection);
-  assert.equal(db.tables.omni_suggestions[0].answer,defaultFallback);
-  db.tables.omni_conversations[0].version=2;
-  await preserveDeliveryFallback(db,'o',selection);
-  assert.match(db.tables.omni_suggestions[0].answer,/Máquina de boxeo/);
+test('wholesale requires customer evidence or durable prior wholesale state',()=>{
+  const raw=JSON.stringify({...plan,audience:'wholesale',audienceQuote:'quiero comprar por mayor'});
+  assert.equal(parseSemanticPlan(raw,input)?.audience,'unknown');
+  assert.equal(parseSemanticPlan(raw,{...input,history:[...history,{role:'customer',text:'Quiero comprar por mayor'}]})?.audience,'wholesale');
+  assert.equal(parseSemanticPlan(raw,{...input,memory:{audience:'wholesale'}})?.audience,'wholesale');
+});
+test('locality must be grounded in customer data',()=>{
+  assert.equal(parseSemanticPlan(JSON.stringify({...plan,locality:'General Pico',localityQuote:'General Pico'}),input),null);
+  assert.equal(parseSemanticPlan(JSON.stringify({...plan,locality:'General Pico',localityQuote:'Soy de General Pico'}),
+    {question:'Soy de General Pico, ¿qué vale el envío?',history})?.locality,'General Pico');
+});
+test('scope excludes wholesale and unknown material from retail and checks every index',()=>{
+  const output=JSON.stringify({sources:[{index:0,scope:'wholesale',relevant:true},{index:1,scope:'retail',relevant:true},
+    {index:2,scope:'unknown',relevant:true},{index:3,scope:'shared',relevant:true}],
+    rules:[{index:0,scope:'wholesale',relevant:true}],skills:[]});
+  assert.deepEqual(parseScope(output,{sources:4,rules:1,skills:0},'retail'),
+    {sourceIndexes:[1,3],ruleIndexes:[],skillIndexes:[]});
+  assert.equal(parseScope(output,{sources:3,rules:1,skills:0},'retail'),null);
+  assert.equal(parseScope(JSON.stringify({sources:[{index:0,scope:'shared',relevant:true},
+    {index:0,scope:'shared',relevant:true}],rules:[],skills:[]}),{sources:2,rules:0,skills:0},'retail'),null);
+});
+test('Luna is required for planning and source review, malformed results fail closed',async()=>{
+  const calls=[];
+  const generate=async request=>{calls.push(request);return calls.length===1?JSON.stringify(plan):'invalid';};
+  const result=await planConversation(input,generate);
+  assert.equal(result?.intent,'delivery');
+  assert.equal(await scopeConversation({question:input.question,plan:result,sources:[],rules:[],skills:[]},generate),null);
+  assert.equal(calls.length,2);
+  assert.ok(calls.every(c=>c.model==='gpt-6-luna' && c.effort==='xhigh'));
+  assert.equal(await planConversation(input,async()=>'{broken'),null);
+});
+test('invalid plans and unsupported audiences are rejected at the edge',()=>{
+  assert.equal(validSemanticPlan({...plan,audience:'all'}),false);
+  assert.equal(validSemanticPlan({...plan,selected:'true'}),false);
+  assert.equal(validSemanticPlan({...plan,retrievalQuery:'x'.repeat(301)}),false);
 });
