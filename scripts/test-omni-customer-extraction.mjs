@@ -29,3 +29,9 @@ test('does not replace a protected or resolved note',()=>{
   const previous={id:'note-id',body:'Anterior',category:'preferencia',protected:true,resolved:false};
   assert.equal(parseCustomerIntelligence(JSON.stringify(data),{...job,notes:[previous]}).notes.length,0);
 });
+
+test('does not invoke the provider after a foreground interruption',async()=>{
+  const c=new AbortController();c.abort();let called=false;
+  await assert.rejects(()=>processCustomerIntelligence(job,async()=>{called=true;return ''},c.signal));
+  assert.equal(called,false);
+});

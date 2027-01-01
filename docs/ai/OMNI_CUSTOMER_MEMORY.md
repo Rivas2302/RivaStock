@@ -8,7 +8,7 @@ La función respeta la configuración existente de memoria de clientes. Está de
 
 ## Funcionamiento
 
-- Los mensajes generan trabajos persistentes por conversación. Al habilitar la memoria se encolan también las conversaciones existentes del negocio. El Bridge los procesa con Luna cuando no hay respuestas pendientes. Las respuestas pueden usar la última memoria disponible mientras se procesa un mensaje nuevo.
+- Los mensajes generan trabajos persistentes por conversación. Al habilitar la memoria se encolan también las conversaciones existentes del negocio. El Bridge los procesa con Luna cuando no hay respuestas pendientes. Si llega un turno, la extracción se interrumpe y se difiere sin consumir reintentos. Las respuestas pueden usar la última memoria disponible mientras se procesa un mensaje nuevo.
 - Cada trabajo tiene una reserva y una generación. Los mensajes nuevos invalidan reservas antiguas. Los fallos se reintentan con espera creciente y pueden reintentarse desde el panel.
 - Los hechos requieren evidencia textual y un cliente vinculado. Las notas tienen categoría, estado, origen y referencia al mensaje. El operador puede corregir, fijar, resolver o eliminar notas y corregir u ocultar hechos.
 - Las correcciones humanas quedan protegidas. Los cambios se registran en el historial del contacto. La memoria entregada al generador de respuestas excluye las notas internas. Los datos comerciales vigentes y las tarifas se consultan en las herramientas existentes.
@@ -52,7 +52,7 @@ El primer procesamiento toma hasta 24 mensajes recientes por conversación. Los 
 
 | Verificación | Resultado |
 | --- | --- |
-| Persistencia, aislamiento, deduplicación y correcciones | 14 pruebas locales de memoria y extracción aprobadas |
+| Persistencia, aislamiento, deduplicación y correcciones | 16 pruebas locales de memoria y extracción aprobadas |
 | WhatsApp, Instagram y Messenger | Normalizador de Zernio real con eventos sintéticos y memoria local aprobados |
 | Panel | Chrome de escritorio claro y móvil oscuro aprobados con RPC simulada |
 | Bridge | Bucle real con transporte y proveedor simulados aprobado |

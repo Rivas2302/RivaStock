@@ -80,8 +80,11 @@ export function parseCustomerIntelligence(output:string,job:MemoryJob):MemoryRes
   return {brief,facts,notes};
 }
 
-export async function processCustomerIntelligence(job:MemoryJob,generate:CustomerGenerate):Promise<MemoryResult> {
-  const output=await generate({prompt:customerIntelligencePrompt(job),model:'gpt-6-luna',effort:'low',signal:AbortSignal.timeout(120_000)});
+export async function processCustomerIntelligence(job:MemoryJob,generate:CustomerGenerate,interrupt?:AbortSignal):Promise<MemoryResult> {
+  interrupt?.throwIfAborted();
+  const timeout=AbortSignal.timeout(120_000);
+  const output=await generate({prompt:customerIntelligencePrompt(job),model:'gpt-6-luna',effort:'low',
+    signal:interrupt?AbortSignal.any([timeout,interrupt]):timeout});
   const result=parseCustomerIntelligence(output,job);
   if(!result)throw new Error('Respuesta de memoria inválida.');
   return result;

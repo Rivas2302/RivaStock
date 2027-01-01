@@ -43,6 +43,8 @@ export async function runOmnichannelLoop(options: {
     return payload.data;
   }
   const memoryJobs = new Set<Promise<void>>();
+  let customerMemoryInterrupt:AbortController|null=null;
+  let foregroundTasks=0;
   const compacting = new Set<string>();
   let mediaReady=false, warming=false, nextCheck=0;
   async function checkMedia() {
@@ -98,6 +100,8 @@ export async function runOmnichannelLoop(options: {
       void checkMedia();
       const task = await call<Task>(mediaReady ? 'claim_v2' : 'claim');
       if (!task) { await wait(1500 + Math.floor(Math.random() * 500)); continue; }
+      foregroundTasks++;
+      customerMemoryInterrupt?.abort();
       const timing = new TurnTiming();
       const superseded=new AbortController();
       const timingDetails: { turn_id: string; model?: string; effort?: string; context_bytes?: number; provider_usage?: ProviderUsage } = { turn_id: task.id };
@@ -184,6 +188,7 @@ export async function runOmnichannelLoop(options: {
         options.log('Bandeja IA: falló la generación de la sugerencia.');
         await call('fail', { id: task.id }).catch(() => undefined);
       } finally {
+        foregroundTasks--;
         options.log('Bandeja IA tiempos: ' + JSON.stringify({ ...timingDetails, ...timing.report() }));
       }
     } catch {
@@ -259,15 +264,25 @@ export async function runOmnichannelLoop(options: {
     while (!options.isStopping()) {
       try {
         if (!options.canProcess()) { await wait(5000); continue; }
+        if (foregroundTasks>0) { await wait(5000); continue; }
         const job=await call<MemoryJob>('customer_memory_claim');
         if (!job) { await wait(15000); continue; }
         const fields={conversation_id:job.conversation_id,token:job.token};
+        const interrupt=new AbortController();
+        customerMemoryInterrupt=interrupt;
+        if (foregroundTasks>0) interrupt.abort();
         try {
-          const result=await infer(()=>processCustomerIntelligence(job,options.generateCodex!),true);
+          const result=await infer(()=>processCustomerIntelligence(job,options.generateCodex!,interrupt.signal),true);
           await call('customer_memory_write',{...fields,result});
         } catch {
-          await call('customer_memory_fail',fields).catch(()=>undefined);
-          options.log('Bandeja IA: la memoria privada se reintentará.');
+          if (interrupt.signal.aborted) {
+            await call('customer_memory_defer',fields).catch(()=>undefined);
+          } else {
+            await call('customer_memory_fail',fields).catch(()=>undefined);
+            options.log('Bandeja IA: la memoria privada se reintentará.');
+          }
+        } finally {
+          if (customerMemoryInterrupt===interrupt) customerMemoryInterrupt=null;
         }
       } catch { await wait(15000); }
     }

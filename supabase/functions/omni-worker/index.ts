@@ -29,7 +29,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== 'POST' || req.headers.has('origin')) return jsonResponse({ error: 'Acceso denegado' }, 403);
   if (!db) return jsonResponse({ error: 'Sin configurar' }, 503);
   const body = await readJsonLimited(req, 65_536);
-  if (!body || !isUuid(body.worker_id) || !['claim','claim_v2','context','semantic_scope','complete','fail','media','media_config','memory_read','memory_write','memory_v2_read','memory_v2_write','customer_memory_claim','customer_memory_write','customer_memory_fail','training_claim','training_complete','training_fail','turn_current','simulation_claim','simulation_check','simulation_complete','simulation_fail','teaching_media_claim','teaching_media_complete','teaching_media_fail'].includes(String(body.action))) {
+  if (!body || !isUuid(body.worker_id) || !['claim','claim_v2','context','semantic_scope','complete','fail','media','media_config','memory_read','memory_write','memory_v2_read','memory_v2_write','customer_memory_claim','customer_memory_write','customer_memory_fail','customer_memory_defer','training_claim','training_complete','training_fail','turn_current','simulation_claim','simulation_check','simulation_complete','simulation_fail','teaching_media_claim','teaching_media_complete','teaching_media_fail'].includes(String(body.action))) {
     return jsonResponse({ error: 'Solicitud inválida' }, 400);
   }
   const owner = await authorizeWorker(req, body, db);

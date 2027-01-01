@@ -201,10 +201,15 @@ BEGIN
       'notes',coalesce((SELECT jsonb_agg(to_jsonb(y)) FROM (SELECT id,body,category,verification,pinned,resolved,protected
         FROM omni_notes WHERE owner_uid=p_owner AND conversation_id=c.id ORDER BY created_at DESC LIMIT 30) y),'[]'));
   END IF;
-  IF p_action NOT IN ('write','fail') OR p_conversation IS NULL OR p_token IS NULL THEN RAISE EXCEPTION 'Invalid action'; END IF;
+  IF p_action NOT IN ('write','fail','defer') OR p_conversation IS NULL OR p_token IS NULL THEN RAISE EXCEPTION 'Invalid action'; END IF;
   SELECT * INTO j FROM omni_memory_jobs WHERE owner_uid=p_owner AND conversation_id=p_conversation FOR UPDATE;
   IF NOT FOUND OR j.state<>'leased' OR j.lease_token IS DISTINCT FROM p_token OR j.lease_until<=now()
     OR j.lease_generation<>j.generation THEN RETURN jsonb_build_object('stored',false); END IF;
+  IF p_action='defer' THEN
+    UPDATE omni_memory_jobs SET state='pending',available_at=now()+interval '15 seconds',
+      lease_token=NULL,lease_until=NULL,updated_at=now() WHERE owner_uid=p_owner AND conversation_id=p_conversation;
+    RETURN jsonb_build_object('stored',true);
+  END IF;
   IF p_action='fail' THEN
     UPDATE omni_memory_jobs SET attempts=attempts+1,state=CASE WHEN attempts>=7 THEN 'failed' ELSE 'pending' END,
       available_at=now()+make_interval(secs=>least(900,15*(2^least(attempts,6))::integer)),

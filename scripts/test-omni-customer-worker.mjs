@@ -44,3 +44,28 @@ assert.equal(written.token,job.token);assert.equal(written.conversation_id,job.c
 assert.equal(written.result.facts[0].value,'Belgrano 456');
 assert.ok(!actions.includes('complete'));assert.ok(!actions.includes('send'));
 console.log('Bridge OK: trabajo privado procesado sin envío, con proveedor y transporte simulados.');
+
+let stopped=false,started=false,offered=false,deferred=false;
+const timeout=setTimeout(()=>{stopped=true;},5000);
+try {
+  await runOmnichannelLoop({endpoint:'http://isolated.invalid/omni-worker',token:'test-only',
+    workerId:'20000000-0000-4000-8000-000000000001',isStopping:()=>stopped,canProcess:()=>true,log:()=>{},
+    runtime:{wait:()=>new Promise(r=>setTimeout(r,1)),fetch:async(_url,init)=>{
+      const body=JSON.parse(init.body);let data=null;
+      if(body.action==='customer_memory_claim'&&!started)data=job;
+      if(body.action==='claim'&&started&&!offered){offered=true;data={id:'50000000-0000-4000-8000-000000000001',question:'Consulta'};}
+      if(body.action==='customer_memory_defer'){deferred=true;stopped=true;data={stored:true};}
+      if(body.action==='customer_memory_fail')throw Error('An interruption must not consume a retry');
+      return new Response(JSON.stringify({data}),{status:200});
+    }},
+    generateCodex:async request=>{
+      if(started)throw Error('Foreground fixture ended');
+      started=true;
+      return new Promise((_,reject)=>{
+        if(request.signal.aborted){reject(request.signal.reason);return;}
+        request.signal.addEventListener('abort',()=>reject(request.signal.reason),{once:true});
+      });
+    }});
+  assert.equal(offered,true);assert.equal(deferred,true);
+  console.log('Bridge OK: un turno entrante interrumpe y difiere la memoria privada.');
+} finally {clearTimeout(timeout);}

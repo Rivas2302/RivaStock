@@ -213,3 +213,14 @@ test('real Zernio normalization feeds private memory for WhatsApp, Instagram and
     assert.equal(view.notes[0].source_message_id,ids[1]);
   }
 });
+test('foreground work defers memory without consuming retry attempts',async()=>{
+  const job=await workerCall('claim');
+  assert.equal((await workerCall('defer',conversation,job.token)).stored,true);
+  const row=(await query('SELECT state,attempts,lease_token FROM omni_memory_jobs WHERE owner_uid=$1',[owner]))[0];
+  assert.equal(row.state,'pending');assert.equal(row.attempts,0);assert.equal(row.lease_token,null);
+  assert.equal((await workerCall('write',conversation,job.token,result())).stored,false);
+  await db.query('UPDATE omni_memory_jobs SET available_at=now() WHERE owner_uid=$1',[owner]);
+  const next=await workerCall('claim');
+  assert.notEqual(next.token,job.token);
+  assert.equal((await workerCall('write',conversation,next.token,result())).stored,true);
+});
