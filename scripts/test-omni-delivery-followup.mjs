@@ -21,7 +21,7 @@ async function fixture() {
     CREATE TABLE omni_conversations(id uuid,owner_uid uuid,control text,version bigint);
     CREATE TABLE omni_messages(id uuid DEFAULT gen_random_uuid(),owner_uid uuid,conversation_id uuid,
       direction text,status text,body text,occurred_at timestamptz);
-    CREATE TABLE products(id uuid,user_id uuid,name text,catalog_only boolean);
+    CREATE TABLE products(id uuid,user_id uuid,name text,catalog_only boolean,stock integer,category text,description text);
     CREATE TABLE omni_suggestions(id uuid,owner_uid uuid,conversation_id uuid,worker_id uuid,status text,
       lease_until timestamptz,version bigint,sources jsonb,answer text);
     CREATE FUNCTION omni_agent_normalize(t text) RETURNS text LANGUAGE sql IMMUTABLE AS $$
@@ -32,9 +32,13 @@ async function fixture() {
       ORDER BY occurred_at DESC,id DESC LIMIT 1
     $$;
     CREATE FUNCTION omni_suggestion_context_v2(o uuid,w uuid,i uuid,p jsonb) RETURNS jsonb LANGUAGE sql AS $$
-      SELECT jsonb_build_object('products',coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'name',name))
-        FROM products WHERE user_id=o AND name=p->>'question'),'[]'::jsonb),
-        'rules','["Política de prueba"]'::jsonb,'task_state','{"existing":true}'::jsonb)
+      SELECT jsonb_build_object('products','[]'::jsonb,
+        'rules',jsonb_build_array(p->>'original_question'),'task_state','{"existing":true}'::jsonb)
+    $$;
+    CREATE FUNCTION ai_omni_stock_page(o uuid,q text,c uuid) RETURNS jsonb LANGUAGE sql AS $$
+      SELECT jsonb_build_object('stockQuery',q,'products',coalesce((
+        SELECT jsonb_agg(jsonb_build_object('id',id,'name',name)) FROM products
+        WHERE user_id=o AND q='quiero ver '||name),'[]'::jsonb))
     $$;
     CREATE FUNCTION omni_suggestion_worker(a text,o uuid,w uuid,i uuid,p jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$
     BEGIN
@@ -48,7 +52,7 @@ async function fixture() {
   await db.exec(`
     INSERT INTO omni_settings VALUES ('${owner}',true,true,'¿Podés contarme un poco más sobre lo que necesitás?');
     INSERT INTO omni_conversations VALUES ('${conversation}','${owner}','suggest',1);
-    INSERT INTO products VALUES ('${product}','${owner}','Maquina de bóxeo musical + guantes de  box',false);
+    INSERT INTO products VALUES ('${product}','${owner}','Maquina de bóxeo musical + guantes de  box',false,1,'Juguetes','');
     INSERT INTO omni_suggestions VALUES ('${suggestion}','${owner}','${conversation}','${worker}','processing',now()+interval '1 hour',1,'{}',null);
     INSERT INTO omni_messages(owner_uid,conversation_id,direction,status,body,occurred_at) VALUES
       ('${owner}','${conversation}','incoming','received','Me interesa la maquina de boxeo',now()-interval '26 minutes'),
@@ -69,7 +73,7 @@ test('delivery follow-up keeps the selected item and existing policy context',as
     assert.equal(result.products[0].id,product);
     assert.equal(result.task_state.existing,true);
     assert.equal(result.task_state.producto_seleccionado,selected.nombre);
-    assert.deepEqual(result.rules,['Política de prueba']);
+    assert.deepEqual(result.rules,[question]);
     await scalar(db,'SELECT omni_suggestion_worker($1,$2,$3,$4,$5) value',['fail',owner,worker,suggestion,'{}']);
     const answer=await scalar(db,'SELECT answer value FROM omni_suggestions WHERE id=$1',[suggestion]);
     assert.match(answer,/Maquina de bóxeo/);
@@ -83,7 +87,7 @@ test('does not reuse a different topic, another owner, stale or ambiguous select
     const resolve=(o,q)=>scalar(db,'SELECT omni_delivery_followup_product($1,$2,$3) value',[o,conversation,q]);
     assert.equal(await resolve(other,question),null);
     assert.equal(await resolve(owner,'Puedo retirar el auricular?'),null);
-    await db.exec(`INSERT INTO products VALUES ('00000000-0000-0000-0000-000000000007','${owner}','Maquina de boxeo musical + guantes de box',false)`);
+    await db.exec(`INSERT INTO products VALUES ('00000000-0000-0000-0000-000000000007','${owner}','Maquina de boxeo musical + guantes de box',false,1,'Juguetes','')`);
     assert.equal(await resolve(owner,question),null);
     await db.exec("DELETE FROM products WHERE id='00000000-0000-0000-0000-000000000007'");
     await db.exec("UPDATE omni_messages SET occurred_at=occurred_at-interval '2 days'");
