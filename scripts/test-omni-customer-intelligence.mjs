@@ -1,3 +1,4 @@
+import {normalizeZernioV2} from '../supabase/functions/_shared/omnichannel.ts';
 import test,{before,after,beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -184,4 +185,31 @@ test('enabling memory queues existing conversations for the owner only',async()=
   assert.equal(job.messages[0].id,msg);
   const jobs=await query('SELECT owner_uid FROM omni_memory_jobs');
   assert.ok(jobs.every(x=>x.owner_uid===owner));
+});
+test('real Zernio normalization feeds private memory for WhatsApp, Instagram and Messenger fixtures',async()=>{
+  const initial=await workerCall('claim');
+  await workerCall('write',conversation,initial.token,result());
+  for(const [index,channel] of ['whatsapp','instagram','facebook'].entries()){
+    const suffix=String(index+2).padStart(3,'0');
+    const conv='40000000-0000-4000-8000-000000000'+suffix;
+    const ids=[1,2].map(n=>'60000000-0000-4000-8000-00000000'+suffix+String(n));
+    await db.query("INSERT INTO omni_conversations VALUES($1,$2,$3,'suggest',1,$4)",[conv,owner,customer,channel]);
+    await db.query("INSERT INTO omni_crm_proposals VALUES($1,$2,'link','confirmed',$3)",[owner,conv,customer]);
+    for(let n=0;n<2;n++){
+      const event=normalizeZernioV2({apiVersion:2,id:'event-'+n,type:'message.received',
+        createdAt:'2027-01-01T12:00:00Z',data:{object:{accountId:'test-account',platform:channel,
+          conversationId:'test-conversation',id:'test-message-'+n,direction:'incoming',
+          participantName:'Ana',participantPhone:'+5492302123456',
+          message:n?'Mi dirección es San Martín 123':'Hola'}}});
+      assert.equal(event?.channel,channel);
+      assert.equal(event?.contactPhone,channel==='whatsapp'?'+5492302123456':null);
+      await db.query("INSERT INTO omni_messages VALUES($1,$2,$3,'incoming',$4,'received',now())",
+        [ids[n],owner,conv,event.text]);
+    }
+    const job=await workerCall('claim');
+    assert.equal(job.conversation_id,conv);assert.equal(job.messages.length,2);
+    assert.equal((await workerCall('write',conv,job.token,result(ids[1]))).stored,true);
+    const view=await panel('read',{},owner,conv);
+    assert.equal(view.notes[0].source_message_id,ids[1]);
+  }
 });
