@@ -11,6 +11,7 @@ export class SimulationStageError extends Error {
 
 export interface TeachingSimulation {
   id: string; questions: string[]; current_rules: string[]; candidate_rules: string[]; model: string;
+  response_profile?:{mode?:string;instructions?:string;revision?:number};
   regression_replay?:boolean;
   change_protocol?:number; candidate_model?:string; candidate_skills_by_turn?:CatalogBotSkill[][];
   simulation_destination?:string;
@@ -109,7 +110,8 @@ export async function runTeachingSimulation(job:TeachingSimulation, generateCode
       } catch {throw new SimulationStageError('context_failed');}
       const answer=await answerTurn({question,retrievalQuestion,history,sources:[],
         products:products.map(product=>({...product,id:catalogFixtureId(product.id)})),catalogPriceIdentity:true,
-        model:candidate ? job.candidate_model??job.model : job.model,rules,forceGeneration:job.change_protocol===1,
+        model:candidate ? job.candidate_model??job.model : job.model,rules,forceGeneration:job.change_protocol===1 || !!job.response_profile?.mode,
+        taskState:job.response_profile?.mode?{response_profile:job.response_profile}:undefined,
         destination:job.simulation_destination,
         skills:(candidate ? job.candidate_skills_by_turn : undefined)?.[index]??job.skills_by_turn?.[index]??[],
         generateCodex:boundedGenerate,runInference});
