@@ -485,6 +485,12 @@ BEGIN
       WHERE owner_uid=NEW.owner_uid AND status IN ('pending','processing','ready');
     UPDATE omni_outbox SET status='cancelled',error_code='customer_memory_changed'
       WHERE owner_uid=NEW.owner_uid AND auto_suggestion_id IS NOT NULL AND status IN ('pending','retry');
+  ELSIF TG_OP='INSERT' OR OLD.enabled IS DISTINCT FROM true THEN
+    INSERT INTO omni_memory_jobs(owner_uid,conversation_id)
+      SELECT c.owner_uid,c.id FROM omni_conversations c WHERE c.owner_uid=NEW.owner_uid
+      AND EXISTS(SELECT 1 FROM omni_messages m WHERE m.owner_uid=c.owner_uid AND m.conversation_id=c.id
+        AND m.status IN ('received','sent','delivered','read') AND nullif(btrim(m.body),'') IS NOT NULL)
+      ON CONFLICT(owner_uid,conversation_id) DO NOTHING;
   END IF;
   RETURN NEW;
 END $$;
@@ -501,7 +507,16 @@ SELECT p.owner_uid,p.customer_id,CASE p.key WHEN 'color' THEN 'product_preferenc
   p.source_message_id IS NULL,p.blocked,p.observed_at
 FROM public.ai_customer_preferences p JOIN public.customers u ON u.id=p.customer_id AND u.user_id=p.owner_uid
 LEFT JOIN public.omni_messages m ON m.id=p.source_message_id AND m.owner_uid=p.owner_uid
+WHERE p.blocked OR p.expires_at IS NULL OR p.expires_at>now()
 ON CONFLICT DO NOTHING;
+-- Existing businesses that already enabled customer memory also receive a
+-- durable initial job for each conversation with messages.
+INSERT INTO public.omni_memory_jobs(owner_uid,conversation_id)
+  SELECT c.owner_uid,c.id FROM public.omni_conversations c
+  JOIN public.ai_customer_memory_policy p ON p.owner_uid=c.owner_uid AND p.enabled
+  WHERE EXISTS(SELECT 1 FROM public.omni_messages m WHERE m.owner_uid=c.owner_uid AND m.conversation_id=c.id
+    AND m.status IN ('received','sent','delivered','read') AND nullif(btrim(m.body),'') IS NOT NULL)
+  ON CONFLICT(owner_uid,conversation_id) DO NOTHING;
 DROP TRIGGER ai_customer_preference_capture ON public.omni_messages;
 ALTER FUNCTION public.ai_customer_preferences_manage(text,uuid,text,text) RENAME TO ai_customer_preferences_legacy_manage;
 REVOKE ALL ON FUNCTION public.ai_customer_preferences_legacy_manage(text,uuid,text,text) FROM PUBLIC,anon,authenticated;
