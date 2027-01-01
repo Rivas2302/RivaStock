@@ -23,7 +23,10 @@ export function createInferenceQueue(limit:number) {
       const abort=()=>controller.abort(signal?.reason);
       signal?.addEventListener('abort',abort,{once:true});
       const job:Job={low:lowPriority,preemptible,controller,start:()=>{
-        Promise.resolve().then(()=>{controller.signal.throwIfAborted();return work(controller.signal);})
+        let result:Promise<T>;
+        try{controller.signal.throwIfAborted();result=Promise.resolve(work(controller.signal));}
+        catch(error){result=Promise.reject(error);}
+        result
           .then(resolve,reject).finally(()=>{
             signal?.removeEventListener('abort',abort);
             active.delete(job);
