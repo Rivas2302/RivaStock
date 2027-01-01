@@ -331,6 +331,11 @@ function runIsolatedProbe(network,nonce,project,sql) {
   if(result.error||result.status!==0) throw new Error('isolated_version_probe_failed');
 }
 async function applyIsolatedMigrations(network,nonce,project,directory,selectedFiles=null) {
+  // Apply a short incremental batch one file at a time, as the migration runner does.
+  if(selectedFiles && selectedFiles.length>1 && selectedFiles.length<=12) {
+    for(const file of selectedFiles) await applyIsolatedMigrations(network,nonce,project,directory,[file]);
+    return;
+  }
   const database=isolatedDatabase(network,nonce,project);
   const available=(await readdir(directory)).sort();
   const files=selectedFiles??available;
