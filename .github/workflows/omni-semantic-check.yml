@@ -10,7 +10,7 @@ on:
       - 'supabase/migrations/20270101211314_omni_semantic_conversation.sql'
       - 'tools/rivastock-ai-bridge/**'
       - 'scripts/test-omni-*'
-      - 'supabase/migrations/20270101214100_omni_grounded_multiturn_replies.sql'
+      - 'supabase/migrations/20270101214934_omni_grounded_multiturn_replies.sql'
       - '.github/workflows/omni-semantic-check.yml'
 permissions:
   contents: read
