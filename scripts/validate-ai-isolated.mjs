@@ -366,8 +366,12 @@ async function applyIsolatedMigrations(network,nonce,project,directory,selectedF
         .slice(Math.max(0,localLine-position.start-2),localLine-position.start+2)
         .map(line=>line.replace(/'(?:''|[^'])*'/g,"'?'").replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi,'?').slice(0,160)).join(' | ')
       : null;
+    // Keep only SQL keywords and punctuation from PostgreSQL's error line.
+    const sqlLine=(result.stderr??'').match(/^LINE \\d+:([^\\r\\n]*)/m)?.[1]??'';
+    const safeSqlWords=new Set('select insert into values on conflict do update set create function returns void language sql security definer search_path grant execute all revoke from public to table alter enable row level insert notify pgrst begin end if exists then return boolean declare exception when others null perform extension'.split(' '));
+    const sqlShape=sqlLine.toLowerCase().replace(/'(?:''|[^'])*'/g,'?').replace(/[a-z_][a-z_0-9]*/g,w=>safeSqlWords.has(w)?w:'?').replace(/[^a-z_0-9?(),;.$= :*]/g,'?').slice(0,160);
     error.diagnostic={operation:'psql_migrations',...(markers.length?{last_migration:markers.at(-1)[1]}:{}),
-      ...(state?{sqlstate:state}:{}),...(position?{line:localLine-position.start+1}:{}),...(guardHint?{guard_hint:guardHint}:{}),
+      ...(state?{sqlstate:state}:{}),...(position?{line:localLine-position.start+1}:{}),...(sqlShape?{sql_shape:sqlShape}:{}),
       ...(kind?{kind}:{}),...(words?{words}:{}),...(token?{token_sha256:createHash('sha256').update(token).digest('hex').slice(0,16)}:{})};
     throw error;
   }
