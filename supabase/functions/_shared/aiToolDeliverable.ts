@@ -4,7 +4,7 @@ export type ToolDeliverable =
   | { kind:'products'; items:Array<{id:string;nombre:string;categoria:string;precio_venta:number|null;stock:number|null;imagen:string|null}>; total:number }
   | { kind:'sales'; total:number|null; count:number|null; average:number|null }
   | { kind:'documents'; items:Array<{id:string;title:string;section:string;excerpt:string}> }
-  | { kind:'table'; module:'stock'|'ventas'|'pedidos'; title:string;
+  | { kind:'table'; module:'stock'|'ventas'|'pedidos'|'caja'; title:string;
       columns:Column[]; rows:Array<Record<string,string|number|null>> };
 const object = (v: unknown): Row | null => v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Row : null;
 const uuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -37,6 +37,16 @@ export function makeToolDeliverable(tool: string, result: unknown): ToolDelivera
     return { kind: 'sales', total: number(data.total_vendido), count: number(data.cantidad_ventas),
       average: number(data.ticket_promedio) };
   }
+  if (tool === 'caja_resumen' && Array.isArray(data.gastos_por_categoria)) {
+    const rows = data.gastos_por_categoria.slice(0, 25).flatMap(value => {
+      const row = object(value);
+      return row ? [{ categoria: label(row.categoria, 120), monto: number(row.monto), cantidad: number(row.cantidad) }] : [];
+    });
+    return { kind:'table', module:'caja', title:'Gastos pagados por categoría', columns:[
+      {key:'categoria',label:'Categoría',format:'text'}, {key:'monto',label:'Monto',format:'money'},
+      {key:'cantidad',label:'Movimientos',format:'number'},
+    ], rows };
+  }
   if (tool==='conocimiento_buscar' && Array.isArray(data.items)) {
     const deliverable={kind:'documents' as const,items:data.items.slice(0,8).flatMap(value=>{
       const row=object(value);
@@ -46,7 +56,13 @@ export function makeToolDeliverable(tool: string, result: unknown): ToolDelivera
     while(deliverable.items.length && new TextEncoder().encode(JSON.stringify(deliverable)).byteLength>14000)deliverable.items.pop();
     return deliverable;
   }
-  const tables:Record<string,{module:'stock'|'ventas'|'pedidos';title:string;columns:Column[]}> = {
+  const tables:Record<string,{module:'stock'|'ventas'|'pedidos'|'caja';title:string;columns:Column[]}> = {
+    caja_movimientos:{module:'caja',title:'Movimientos de caja',columns:[
+      {key:'fecha',label:'Fecha',format:'text'},{key:'descripcion',label:'Descripción',format:'text'},
+      {key:'tipo',label:'Tipo',format:'text'},{key:'estado',label:'Estado',format:'text'},{key:'monto',label:'Monto',format:'money'}]},
+    caja_cierres:{module:'caja',title:'Cierres de caja',columns:[
+      {key:'fecha',label:'Fecha',format:'text'},{key:'efectivo_contado',label:'Contado',format:'money'},
+      {key:'efectivo_esperado',label:'Esperado',format:'money'},{key:'diferencia',label:'Diferencia',format:'money'}]},
     categorias_listar:{module:'stock',title:'Categorías',columns:[
       {key:'categoria',label:'Categoría',format:'text'},{key:'productos',label:'Productos',format:'number'}]},
     stock_movimientos:{module:'stock',title:'Movimientos de stock',columns:[

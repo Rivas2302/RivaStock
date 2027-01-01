@@ -5,6 +5,6 @@ export const workspaceAgentTemplates = [
     tools:['productos_buscar','producto_ver','ventas_resumen','ventas_listar','productos_mas_vendidos','conocimiento_buscar']},
   {name:'Inventario',destination:'stock',goal:'Consultá el inventario y sus movimientos. Informá las variantes y cantidades verificadas, junto con los datos faltantes.',
     tools:['productos_buscar','producto_ver','categorias_listar','stock_movimientos','conocimiento_buscar']},
-  {name:'Análisis del negocio',destination:'administracion',goal:'Analizá ventas e inventario con datos actuales. Explicá las fuentes, los límites y los períodos consultados.',
-    tools:['negocio_resumen','ventas_resumen','productos_mas_vendidos','productos_buscar','conocimiento_buscar']},
+  {name:'Análisis del negocio',destination:'administracion',goal:'Analizá ventas, inventario y flujo de caja con datos actuales. Explicá ingresos, gastos, fuentes, límites y períodos consultados.',
+    tools:['negocio_resumen','ventas_resumen','productos_mas_vendidos','productos_buscar','caja_resumen','caja_movimientos','caja_cierres','conocimiento_buscar']},
 ] as const;

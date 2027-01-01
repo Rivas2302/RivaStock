@@ -27,3 +27,27 @@ it('shows the configured attention agent and empty internal roster before openin
     expect(mocks.rpc.mock.calls.every(([name,args])=>name!=='ai_agent_profile_manage'||args.p_action==='list')).toBe(true);
   }finally{await act(async()=>root.unmount());host.remove();vi.unstubAllGlobals();vi.clearAllMocks();}
 });
+
+it('selects all available read tools without granting proposal or delegation permissions',async()=>{
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+  mocks.rpc.mockImplementation(async(name:string)=>name==='ai_agent_profile_manage'?{
+    profiles:[],capabilities:[
+      {name:'caja_resumen',description:'Resumir ingresos y gastos de caja',module:'cash',risk:'read'},
+      {name:'caja_movimientos',description:'Consultar movimientos de caja',module:'cash',risk:'read'},
+      {name:'previsualizar_cambio',description:'Preparar propuesta',module:null,risk:'read'},
+      {name:'agente_consultar',description:'Consultar agente',module:null,risk:'read'},
+    ],
+  }:name==='ai_agent_delegation_manage'?[]:'enabled');
+  mocks.maybeSingle.mockResolvedValue({data:null});
+  const host=document.createElement('div');document.body.append(host);const root=createRoot(host);
+  try {
+    await act(async()=>root.render(<MemoryRouter><InternalAgents/></MemoryRouter>));
+    const button=(label:string)=>[...host.querySelectorAll('button')].find(b=>b.textContent?.includes(label))!;
+    await act(async()=>button('Crear agente').click());
+    await act(async()=>button('Configuración manual').click());
+    await act(async()=>button('Seleccionar todas las lecturas').click());
+    const checks=[...host.querySelectorAll('fieldset input[type=checkbox]')] as HTMLInputElement[];
+    expect(checks).toHaveLength(2);
+    expect(checks.every(c=>c.checked)).toBe(true);
+  } finally {await act(async()=>root.unmount());host.remove();vi.unstubAllGlobals();vi.clearAllMocks();}
+});

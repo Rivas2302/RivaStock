@@ -93,6 +93,7 @@ export default function InternalAgents() {
     } catch(e){setError(e instanceof Error?e.message:'No se pudieron guardar los permisos.');await load().catch(()=>undefined);}
     finally{setBusy(false);}
   }
+  const readCapabilities=registry.capabilities.filter(c=>!['previsualizar_cambio','proponer_desde_preview','agente_consultar'].includes(c.name));
   const visibleProfiles=registry.profiles.filter(p=>showArchived||p.status!=='archived');
   return <section className="space-y-5">
     <div className="flex flex-wrap items-start justify-between gap-3"><div>
@@ -158,7 +159,12 @@ export default function InternalAgents() {
           {['low','medium','high','xhigh'].map((v,i)=><option key={v} value={v}>{['Bajo','Medio','Alto','Muy alto'][i]}</option>)}</select></label>
       </div>
       <fieldset className="space-y-2"><legend className="text-sm font-semibold">Herramientas de lectura</legend>
-        <div className="grid gap-2 sm:grid-cols-2">{registry.capabilities.filter(c=>!['previsualizar_cambio','proponer_desde_preview','agente_consultar'].includes(c.name)).map(c=><label key={c.name} className="flex items-center gap-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={button} disabled={!readCapabilities.length || readCapabilities.every(c=>form.tools.includes(c.name))}
+            onClick={()=>setForm({...form,tools:[...new Set([...form.tools,...readCapabilities.map(c=>c.name)])]})}>Seleccionar todas las lecturas</button>
+          <span className="text-xs text-[var(--ink-muted)]">Se guardan al confirmar el agente.</span>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">{readCapabilities.map(c=><label key={c.name} className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={form.tools.includes(c.name)} onChange={e=>setForm({...form,tools:e.target.checked?[...form.tools,c.name]:form.tools.filter(x=>x!==c.name)})}/>{c.description}
         </label>)}</div>
       </fieldset>

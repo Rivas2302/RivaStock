@@ -1,4 +1,4 @@
-export type ToolModule = 'stock' | 'sales' | 'orders' | 'customers' | 'resellers' | 'knowledge' | null;
+export type ToolModule = 'stock' | 'sales' | 'orders' | 'customers' | 'resellers' | 'knowledge' | 'cash' | 'quotes' | 'suppliers' | 'supplierOrders' | 'intake' | null;
 
 export interface ReadToolDefinition {
   name: string;
@@ -63,6 +63,14 @@ export const READ_TOOLS: ReadToolDefinition[] = [
   { name: 'ventas_resumen', description: 'Resume las ventas dentro de un período de hasta 366 días.', module: 'sales', inputSchema: { type: 'object', properties: { desde: date, hasta: date }, required: ['desde', 'hasta'], additionalProperties: false } },
   { name: 'ventas_listar', description: 'Lista ventas dentro de un período de hasta 366 días.', module: 'sales', inputSchema: { type: 'object', properties: { desde: date, hasta: date, pagina: { type: 'integer', minimum: 1, maximum: 1000 } }, required: ['desde', 'hasta'], additionalProperties: false } },
   { name: 'productos_mas_vendidos', description: 'Muestra los productos más vendidos dentro de un período.', module: 'sales', inputSchema: { type: 'object', properties: { desde: date, hasta: date, limite: { type: 'integer', minimum: 1, maximum: 20 } }, required: ['desde', 'hasta'], additionalProperties: false } },
+  { name: 'caja_resumen', description: 'Consulta el flujo de caja del período. Devuelve ingresos y gastos pagados, diferencia del período, pendientes y desglose de gastos por categoría y por medio. Usala para explicar en qué se gastó el dinero. El saldo del período no representa el saldo histórico.', module: 'cash', inputSchema: { type: 'object', properties: { desde: date, hasta: date }, required: ['desde', 'hasta'], additionalProperties: false } },
+  { name: 'caja_movimientos', description: 'Lista movimientos de caja con descripción, categoría, importe, medio, estado y origen. Filtrá por período y, cuando corresponda, tipo o estado. Usá pagina para continuar si hay más resultados.', module: 'cash', inputSchema: { type: 'object', properties: { desde: date, hasta: date, tipo: { type: 'string', enum: ['Ingreso', 'Gasto'] }, estado: { type: 'string', enum: ['Pagado', 'Pendiente'] }, categoria: { type: 'string', maxLength: 120 }, texto: { type: 'string', maxLength: 120 }, medio: { type: 'string', maxLength: 40 }, pagina: { type: 'integer', minimum: 1, maximum: 1000 } }, required: ['desde', 'hasta'], additionalProperties: false } },
+  { name: 'caja_cierres', description: 'Consulta cierres de caja del período, con efectivo esperado, contado y diferencia. Usá pagina para continuar.', module: 'cash', inputSchema: { type: 'object', properties: { desde: date, hasta: date, pagina: { type: 'integer', minimum: 1, maximum: 1000 } }, required: ['desde', 'hasta'], additionalProperties: false } },
+  { name: 'presupuestos_listar', description: 'Consulta presupuestos del negocio por texto y período opcional. Continuá con pagina si hay más resultados.', module: 'quotes', inputSchema: { type: 'object', properties: { texto: { type: 'string', maxLength: 120 }, desde: date, hasta: date, pagina: { type: 'integer', minimum: 1, maximum: 1000 } }, additionalProperties: false } },
+  { name: 'proveedores_buscar', description: 'Busca proveedores y consulta sus datos de contacto y condiciones comerciales.', module: 'suppliers', inputSchema: { type: 'object', properties: { texto: { type: 'string', maxLength: 120 }, pagina: { type: 'integer', minimum: 1, maximum: 1000 } }, additionalProperties: false } },
+  { name: 'compras_proveedor_listar', description: 'Consulta pedidos a proveedores, referencias y estados. Acepta texto y período opcional.', module: 'supplierOrders', inputSchema: { type: 'object', properties: { texto: { type: 'string', maxLength: 120 }, desde: date, hasta: date, pagina: { type: 'integer', minimum: 1, maximum: 1000 } }, additionalProperties: false } },
+  { name: 'ingresos_stock_listar', description: 'Consulta ingresos de mercadería, cantidades, costos y proveedores. Acepta texto y período opcional.', module: 'intake', inputSchema: { type: 'object', properties: { texto: { type: 'string', maxLength: 120 }, desde: date, hasta: date, pagina: { type: 'integer', minimum: 1, maximum: 1000 } }, additionalProperties: false } },
+  { name: 'cuenta_cliente_movimientos', description: 'Consulta movimientos de cuenta corriente de clientes, pagos, ventas y ajustes. Filtrá por cliente o texto y, si corresponde, período.', module: 'customers', inputSchema: { type: 'object', properties: { customer_id: uuid, texto: { type: 'string', maxLength: 120 }, desde: date, hasta: date, pagina: { type: 'integer', minimum: 1, maximum: 1000 } }, additionalProperties: false } },
   { name: 'pedidos_listar', description: 'Lista pedidos del catálogo o de revendedores.', module: 'orders', inputSchema: { type: 'object', properties: { estado: { type: 'string', enum: ['Nuevo', 'En Proceso', 'Entregado', 'Cancelado'] }, origen: { type: 'string', enum: ['catalogo', 'revendedor'] }, pagina: { type: 'integer', minimum: 1, maximum: 1000 } }, additionalProperties: false } },
   { name: 'pedido_ver', description: 'Consulta un pedido por su identificador o código.', module: 'orders', inputSchema: { type: 'object', properties: { order_id: uuid, codigo: { type: 'string', minLength: 1, maxLength: 40 } }, additionalProperties: false, anyOf: [{ required: ['order_id'] }, { required: ['codigo'] }] } },
   { name: 'clientes_buscar', description: 'Busca clientes por nombre o teléfono.', module: 'customers', inputSchema: { type: 'object', properties: { texto: { type: 'string', minLength: 1, maxLength: 120 }, pagina: { type: 'integer', minimum: 1, maximum: 1000 } }, required: ['texto'], additionalProperties: false } },
@@ -166,6 +174,7 @@ export function validateReadToolArguments(tool: ReadToolDefinition, value: unkno
   const properties = (schema.properties ?? {}) as Record<string, Record<string, unknown>>;
   const required = (schema.required ?? []) as string[];
   if (required.some((key) => !(key in args))) return false;
+  if (('desde' in args) !== ('hasta' in args) && 'desde' in properties && 'hasta' in properties) return false;
   if (schema.additionalProperties === false && Object.keys(args).some((key) => !(key in properties))) return false;
   if (Array.isArray(schema.anyOf) && !schema.anyOf.some((item) => {
     const keys = ((item as { required?: string[] }).required ?? []);
@@ -180,7 +189,7 @@ export function validateReadToolArguments(tool: ReadToolDefinition, value: unkno
       if (typeof rule.maxLength === 'number' && input.length > rule.maxLength) return false;
       if (Array.isArray(rule.enum) && !rule.enum.includes(input)) return false;
       if (rule.format === 'uuid' && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input)) return false;
-      if (rule.format === 'date' && (!/^\d{4}-\d{2}-\d{2}$/.test(input) || Number.isNaN(Date.parse(`${input}T00:00:00Z`)))) return false;
+      if (rule.format === 'date' && (!/^\d{4}-\d{2}-\d{2}$/.test(input) || Number.isNaN(Date.parse(`${input}T00:00:00Z`)) || new Date(`${input}T00:00:00Z`).toISOString().slice(0,10) !== input)) return false;
     } else if (rule.type === 'integer') {
       if (!Number.isInteger(input)) return false;
       if (typeof rule.minimum === 'number' && (input as number) < rule.minimum) return false;
