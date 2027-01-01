@@ -59,7 +59,7 @@ test('worker completes catalog-grounded answers and fails crossed variant refere
   assert.equal(timings.length,2);
   for(const entry of timings){
     assert.equal(entry.model,'codex-luna');
-    assert.equal(entry.effort,'xhigh');
+    assert.equal(entry.effort,'adaptive');
     assert.equal(typeof entry.context_bytes,'number');
     assert.equal(typeof (entry.stages_ms as Record<string,unknown>).provider,'number');
     assert.equal(typeof (entry.stages_ms as Record<string,unknown>).inference_queue,'number');

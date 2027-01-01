@@ -1,0 +1,39 @@
+name: Omnicanal adaptive performance
+on:
+  push:
+    branches: ['perf/omni-adaptive-luna-20270101']
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/rivastock-ai-bridge/**'
+      - 'supabase/functions/omni-worker/**'
+      - 'supabase/migrations/*omni_adaptive_performance.sql'
+      - 'scripts/test-omni-adaptive-sql.mjs'
+      - '.github/workflows/omni-adaptive-performance.yml'
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - run: npm ci --no-audit --no-fund
+        working-directory: tools/rivastock-ai-bridge
+      - run: npm run typecheck
+        working-directory: tools/rivastock-ai-bridge
+      - run: node --import tsx --test scripts/test-omni-adaptive-sql.mjs
+      - run: >-
+          node --import tsx --test
+          test/omni-adaptive-performance.test.ts
+          test/omni-adaptive-worker.test.ts
+          test/semantic-worker.test.mjs
+          test/semantic-validation.test.mjs
+          test/price-flow.test.ts
+          test/worker-capacity.test.ts
+          test/native-vision-conversation.test.ts
+        working-directory: tools/rivastock-ai-bridge

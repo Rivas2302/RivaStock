@@ -3,6 +3,8 @@ import type { CodexGenerate } from './answerTurn.ts';
 
 export type Audience = 'retail' | 'wholesale' | 'unknown';
 export type SemanticPlan = {
+  complexity?: 'simple' | 'standard' | 'complex';
+  confidence?: 'high' | 'low';
   intent: 'product' | 'delivery' | 'purchase' | 'information' | 'photo' | 'greeting' | 'other';
   audience: Audience;
   audienceQuote: string;
@@ -50,13 +52,15 @@ export function parseSemanticPlan(output: string, input: {
   if (locality && (!inText(locality, localityQuote) || !inText(localityQuote, customer))) return null;
   const retrievalQuery = excerpt(p.retrievalQuery, 300);
   if (retrievalQuery.length < 2) return null;
-  return { intent:p.intent as SemanticPlan['intent'], audience, audienceQuote, productQuery, productQuote, selected:p.selected === true,
+  const complexity=['simple','standard','complex'].includes(String(p.complexity))?p.complexity as SemanticPlan['complexity']:undefined;
+  const confidence=p.confidence==='high'||p.confidence==='low'?p.confidence:undefined;
+  return { complexity,confidence,intent:p.intent as SemanticPlan['intent'], audience, audienceQuote, productQuery, productQuote, selected:p.selected === true,
     reference, locality, localityQuote, retrievalQuery };
 }
 
 export async function planConversation(input: {
   question: string; history: AgentHistoryMessage[]; summary?: string | null; memory?: SemanticMemory | null;
-}, generate: CodexGenerate): Promise<SemanticPlan | null> {
+}, generate: CodexGenerate, options:{signal?:AbortSignal;effort?:'low'|'xhigh'}={}): Promise<SemanticPlan | null> {
   const prompt = [
     'Analizá el turno comercial en español rioplatense. Interpretá el significado del conjunto de mensajes pendientes y del historial en orden.',
     'Identificá la intención actual, el tipo de venta y el producto elegido. Una pregunta sobre envío puede referirse al producto anterior. Un cambio explícito reemplaza el tema anterior.',
@@ -67,11 +71,13 @@ export async function planConversation(input: {
     'productQuote (cita literal que identifica ese producto, o vacío), selected (booleano, solo true si el cliente ya eligió un producto concreto), reference (keep si continúa el producto elegido, new si cambia, none si no hay uno identificado),',
     'locality (localidad explícita del cliente, o vacío), localityQuote (cita literal del cliente, o vacío),',
     'retrievalQuery (consulta breve sobre la información comercial necesaria para este turno).',
+    'Incluí complexity (simple, standard, complex) y confidence (high o low). Evaluá ambigüedad, referencias cruzadas, condiciones contradictorias y cantidad de tareas. Si dudás, marcá low.',
     'Usá el estado previo solo si sigue siendo pertinente. Una solicitud de foto y una de envío tienen intenciones distintas.',
     'DATOS DE CONVERSACIÓN: '+JSON.stringify({question:input.question.slice(-6000),history:input.history.slice(-36),
       summary:input.summary?.slice(0,1200)??'',memory:input.memory??null}),
   ].join('\n');
-  return parseSemanticPlan(await generate({prompt,model:'gpt-6-luna',effort:'xhigh',signal:AbortSignal.timeout(120_000)}),input);
+  const timeout=AbortSignal.timeout(options.effort==='low'?25_000:120_000);
+  return parseSemanticPlan(await generate({prompt,model:'gpt-6-luna',effort:options.effort??'xhigh',signal:options.signal?AbortSignal.any([timeout,options.signal]):timeout}),input);
 }
 
 type Scope = 'retail' | 'wholesale' | 'shared' | 'unknown';

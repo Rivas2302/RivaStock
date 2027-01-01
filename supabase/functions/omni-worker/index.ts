@@ -182,6 +182,11 @@ Deno.serve(async (req: Request) => {
     return error?jsonResponse({error:'No se pudieron verificar las fuentes'},409):jsonResponse({data});
   }
   const finishing=body.action==='complete'||body.action==='fail';
+  if(finishing && body.timing && typeof body.timing==='object' && !Array.isArray(body.timing)){
+    // Telemetry is best effort and never changes the delivery decision.
+    try{await db.rpc('ai_omni_performance_record',{p_owner:owner,p_worker:body.worker_id,p_id:body.id,p_data:body.timing});}
+    catch{/* The response must remain available if telemetry is unavailable. */}
+  }
   const {data,error}=finishing
     ? await db.rpc('ai_omni_semantic_finish',{p_action:body.action,p_owner:owner,p_worker:body.worker_id,
         p_id:body.id,p_payload:body.action==='complete'?{answer:body.answer}:{}})

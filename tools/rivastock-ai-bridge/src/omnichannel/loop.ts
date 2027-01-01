@@ -9,9 +9,10 @@ import { availableParallelism } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { EMBEDDING_MODEL, embedQuery } from '../knowledge/embed.ts';
 import { codexModelId, summarizeConversationMemory } from './generate.ts';
-import { answerTurn, type CodexGenerate } from './answerTurn.ts';
+import { type CodexGenerate } from './answerTurn.ts';
+import { adaptiveAnswer, ScopeCache } from './adaptiveTurn.ts';
 export { hasSupportedPrices } from './answerTurn.ts';
-import { planConversation, scopeConversation, type SemanticMemory, type SemanticPlan } from './semanticConversation.ts';
+import { planConversation, type SemanticMemory, type SemanticPlan } from './semanticConversation.ts';
 import { boundedEmbedding, parseTrainingReply, trainingPrompt, type TrainingTurn } from './training.ts';
 import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type CatalogBotSource, type CatalogBotSkill } from './types.ts';
 
@@ -32,10 +33,10 @@ export async function runOmnichannelLoop(options: {
   const wait=options.runtime?.wait ?? delay;
   const analyze=options.runtime?.analyzeMedia ?? analyzeMedia;
   const warm=options.runtime?.warmMedia ?? warmMedia;
-  async function call<T>(action: string, fields: Record<string, unknown> = {}): Promise<T | null> {
+  async function call<T>(action: string, fields: Record<string, unknown> = {}, signal?:AbortSignal): Promise<T | null> {
     const response = await request(options.endpoint, {
       method: 'POST', headers: { Authorization: `Bearer ${options.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, worker_id: options.workerId, semantic_protocol:1, unified_protocol:2, change_protocol:1, catalog_protocol:1, destination_review_protocol:1, ...fields }), signal: AbortSignal.timeout(12_000),
+      body: JSON.stringify({ action, worker_id: options.workerId, semantic_protocol:1, unified_protocol:2, change_protocol:1, catalog_protocol:1, destination_review_protocol:1, ...fields }), signal: signal?AbortSignal.any([signal,AbortSignal.timeout(12_000)]):AbortSignal.timeout(12_000),
     });
     if (!response.ok) throw new Error('No se pudo procesar el turno de la bandeja.');
     const payload = await response.json() as { data: T | null };
@@ -58,10 +59,10 @@ export async function runOmnichannelLoop(options: {
       }
     } catch { mediaReady=false; }
   }
-  async function readMedia(task:Task,ref:NonNullable<Task['media']>[number]):Promise<Buffer> {
+  async function readMedia(task:Task,ref:NonNullable<Task['media']>[number],signal:AbortSignal):Promise<Buffer> {
     const response=await request(options.endpoint,{method:'POST',headers:{Authorization:`Bearer ${options.token}`,'Content-Type':'application/json'},
       body:JSON.stringify({action:'media',worker_id:options.workerId,id:task.id,message_id:ref.messageId,index:ref.index}),
-      signal:AbortSignal.timeout(50_000)});
+      signal:AbortSignal.any([signal,AbortSignal.timeout(50_000)])});
     if (!response.ok || Number(response.headers.get('content-length') ?? 0)>16*1024*1024) throw new Error('Media unavailable');
     const bytes=Buffer.from(await response.arrayBuffer());
     if (!bytes.length || bytes.length>16*1024*1024) throw new Error('Invalid media');
@@ -69,8 +70,10 @@ export async function runOmnichannelLoop(options: {
   }
   // Independent conversations can make progress while a model turn is running.
   // Bound inference separately to keep CPU and memory use predictable.
-  const maxInference = Math.max(1, Math.min(2, availableParallelism() - 1));
+  const maxInference = Math.max(2, Math.min(4, availableParallelism()));
   const infer=createInferenceQueue(maxInference);
+  const inferMedia=createInferenceQueue(Math.max(1,Math.min(2,availableParallelism()-1)));
+  const scopeCache=new ScopeCache(options.workerId+':'+options.token);
   function scheduleCompaction(id: string, initial: ConversationMemoryState, model: ReturnType<typeof agentTextModel>) {
     if (!initial.token || !initial.batch.length || compacting.has(initial.token)) return;
     const key = initial.token;
@@ -78,9 +81,23 @@ export async function runOmnichannelLoop(options: {
     const job = (async () => {
       let state: ConversationMemoryState | null = initial;
       for (let i = 0; i < 4 && state?.token && state.batch.length && !options.isStopping(); i++) {
-        const summary = await infer(() => summarizeConversationMemory({
-          previousSummary:state!.summary, history:[], batch:state!.batch, question:'', answer:'', model,
-        }, { generateCodex:options.generateCodex }), true);
+        let summary:string|null=null;
+        for(let attempt=0;attempt<5&&!options.isStopping();attempt++){
+          let interrupted=false;
+          try{
+            summary=await infer(queueSignal=>{
+              queueSignal.addEventListener('abort',()=>{interrupted=true;},{once:true});
+              return summarizeConversationMemory({
+                previousSummary:state!.summary,history:[],batch:state!.batch,question:'',answer:'',model,
+              },{generateCodex:options.generateCodex?request=>options.generateCodex!({...request,
+                signal:AbortSignal.any([request.signal,queueSignal])}):undefined});
+            },true,undefined,true);
+            break;
+          }catch(error){
+            if(!interrupted)throw error;
+            await wait(1000*(attempt+1));
+          }
+        }
         if (!summary) break;
         const result = await call<{stored:boolean}>('memory_v2_write', {id, token:state.token, summary});
         if (!result?.stored) break;
@@ -99,90 +116,102 @@ export async function runOmnichannelLoop(options: {
       if (!task) { await wait(1500 + Math.floor(Math.random() * 500)); continue; }
       const timing = new TurnTiming();
       const superseded=new AbortController();
-      const timingDetails: { turn_id: string; model?: string; effort?: string; context_bytes?: number; provider_usage?: ProviderUsage } = { turn_id: task.id };
+      const timingDetails: { turn_id: string; model?: string; effort?: string; context_bytes?: number; provider_usage?: ProviderUsage; inference_calls:number } = { turn_id: task.id,inference_calls:0 };
+      let checking=false;
+      const check=async()=>{
+        if(checking||superseded.signal.aborted)return;
+        if(options.isStopping()){superseded.abort();return;}
+        checking=true;
+        try{
+          const status=await call<{current:boolean}>('turn_current',{id:task.id},superseded.signal);
+          if(status?.current===false)superseded.abort(new Error('Llegó un mensaje más reciente.'));
+        }catch{/* The server also checks the version before accepting or sending. */}
+        finally{checking=false;}
+      };
+      const timer=setInterval(()=>void check(),750);
+      const generate:CodexGenerate=async request=>{
+        if(!options.generateCodex)throw new Error('Luna no está disponible.');
+        const queued=performance.now();
+        return infer(async queueSignal=>{
+          superseded.signal.throwIfAborted();
+          timing.record('inference_queue',performance.now()-queued);
+          timingDetails.inference_calls++;
+          return timing.measure('provider',()=>options.generateCodex!({...request,
+            signal:AbortSignal.any([request.signal,superseded.signal,queueSignal]),
+            onUsage:usage=>{
+              const total=timingDetails.provider_usage??{input_tokens:0,cached_input_tokens:0,cache_write_input_tokens:0,output_tokens:0,reasoning_output_tokens:0};
+              for(const key of Object.keys(total) as Array<keyof ProviderUsage>)total[key]+=usage[key];
+              timingDetails.provider_usage=total;
+            },
+          }));
+        },false,AbortSignal.any([superseded.signal,request.signal]));
+      };
       try {
         let question=(typeof task.question==='string'?task.question:'').replace(/<\|[^<>]{0,80}\|>/g,' ').slice(-6000);
         if (mediaReady && task.media?.length) {
           const descriptions:string[]=[];
           for (const ref of task.media.slice(0,3)) {
-            try {const bytes=await readMedia(task,ref);const description=await infer(()=>analyze(ref.kind,bytes));if(description) descriptions.push(description);}
+            try {const bytes=await readMedia(task,ref,superseded.signal);const description=await inferMedia(()=>analyze(ref.kind,bytes),false,superseded.signal);if(description) descriptions.push(description);}
             catch {options.log('Bandeja IA: no se pudo interpretar un adjunto.');}
           }
           if (!descriptions.length && !question.trim()) {await call('fail',{id:task.id});continue;}
           question=[question,...descriptions].filter(Boolean).join('\n').slice(-6000);
         }
         const history = Array.isArray(task.history) ? task.history.slice(-36) : [];
-        const memory = await timing.measure('memory', () => call<ConversationMemoryState>('memory_v2_read', { id: task.id }));
+        const memory = await timing.measure('memory', () => call<ConversationMemoryState>('memory_v2_read', { id: task.id },superseded.signal));
         const selectedModel = agentTextModel('codex-luna');
         const codexId = codexModelId(selectedModel);
         timingDetails.model = selectedModel;
-        if (codexId) timingDetails.effort = 'xhigh';
+        if (codexId) timingDetails.effort = 'adaptive';
         if (!options.generateCodex) throw new Error('Luna no está disponible para interpretar la conversación.');
-        const plan = await timing.measure('semantic_plan', () => infer(() => planConversation({
-          question, history, summary:memory?.summary, memory:memory?.semantic,
-        }, options.generateCodex!), true));
+        const planInput={question,history,summary:memory?.summary,memory:memory?.semantic};
+        let plan:SemanticPlan|null=null;
+        try {
+          plan=await timing.measure('semantic_plan',()=>planConversation(planInput,generate,{signal:superseded.signal,effort:'low'}));
+        } catch {
+          superseded.signal.throwIfAborted();
+        }
+        if(!plan || plan.confidence==='low' || !plan.complexity) {
+          plan=await timing.measure('semantic_plan_escalated',()=>planConversation(planInput,generate,{signal:superseded.signal,effort:'xhigh'}));
+        }
         if (!plan) throw new Error('No se pudo verificar la intención del turno.');
         const retrievalQuestion = plan.retrievalQuery;
         const embeddingWork = embed(retrievalQuestion);
         const embedding = await timing.measure('embedding', () => codexId ? boundedEmbedding(embeddingWork) : embeddingWork);
+        superseded.signal.throwIfAborted();
         const context = await timing.measure('retrieval', () => call<Context>('context', { id: task.id, embedding, model: EMBEDDING_MODEL,
-          question: retrievalQuestion, original_question: task.question, semantic_plan: plan }));
+          question: retrievalQuestion, original_question: task.question, semantic_plan: plan },superseded.signal));
         if (!context || options.isStopping()) continue;
         if (!context.semantic_plan) throw new Error('Falta la interpretación validada del turno.');
         const effectivePlan=context.semantic_plan;
-        const scoped = await timing.measure('semantic_scope', () => infer(() => scopeConversation({
-          question, plan:effectivePlan, sources:context.sources, rules:context.rules??[], skills:context.skills??[],
-        }, options.generateCodex!, {signal:superseded.signal,report:stage=>options.log('Bandeja IA alcance: '+stage)}), true));
-        if (!scoped) throw new Error('No se pudo verificar el alcance comercial de las fuentes.');
-        const scopeSaved = await call<{ok:boolean}>('semantic_scope', {id:task.id, indexes:{
-          sourceIndexes:scoped.sourceIndexes, ruleIndexes:scoped.ruleIndexes, skillIndexes:scoped.skillIndexes,
-        }});
-        if (!scopeSaved?.ok) throw new Error('El turno cambió antes de verificar las fuentes.');
-        const sources = scoped.sources.map(s => ({ title: clean(s.title), section_path: clean(s.section_path), content: clean(s.content) }));
-        const products = context.products.map(p => ({ ...p, name: clean(p.name), category: clean(p.category), description: clean(p.description) }));
-        timingDetails.context_bytes = Buffer.byteLength(JSON.stringify({ sources, products, history,
-          rules: scoped.rules, skills: scoped.skills, task_state: context.task_state, memory: memory?.summary }), 'utf8');
-        let checking=false;
-        const check=async()=>{
-          if(checking||superseded.signal.aborted)return;
-          checking=true;
-          try{
-            const status=await call<{current:boolean}>('turn_current',{id:task.id});
-            if(status?.current===false)superseded.abort(new Error('Llegó un mensaje más reciente.'));
-          }catch{/* Older servers or temporary network errors keep the normal version guard. */}
-          finally{checking=false;}
-        };
-        const timer=setInterval(()=>void check(),2500);
-        const answer = await timing.measure('generation', () => answerTurn({
-          question, retrievalQuestion, sources, products, history, model:selectedModel,
-          memorySummary:memory?.summary, rules:scoped.rules, skills:scoped.skills, taskState:context.task_state, preferences:context.preferences,
-          semanticPlan:effectivePlan,
-          catalogPriceIdentity:context.catalog_price_identity === true,
-          generateCodex:options.generateCodex ? request => options.generateCodex!({ ...request,
-            signal:AbortSignal.any([request.signal,superseded.signal]),
-            onUsage:usage => { timingDetails.provider_usage = usage; },
-          }) : undefined, runInference:work => {
-            const queuedAt = performance.now();
-            return infer(() => {
-              superseded.signal.throwIfAborted();
-              timing.record('inference_queue', performance.now() - queuedAt);
-              return timing.measure('provider', work);
-            });
-          },
-        })).finally(()=>clearInterval(timer));
+        const sources=context.sources.map(s=>({title:clean(s.title),section_path:clean(s.section_path),content:clean(s.content)}));
+        const products=context.products.map(p=>({...p,name:clean(p.name),category:clean(p.category),description:clean(p.description)}));
+        timingDetails.context_bytes=Buffer.byteLength(JSON.stringify({sources,products,history,rules:context.rules,
+          skills:context.skills,task_state:context.task_state,memory:memory?.summary}),'utf8');
+        const answer=await timing.measure('scope_and_generation',()=>adaptiveAnswer({
+          question,retrievalQuestion,sources,products,history,model:selectedModel,memorySummary:memory?.summary,
+          rules:context.rules,skills:context.skills,taskState:context.task_state,preferences:context.preferences,
+          semanticPlan:effectivePlan,catalogPriceIdentity:context.catalog_price_identity===true,
+        },{generate,cache:scopeCache,signal:superseded.signal,persist:async indexes=>{
+          const saved=await timing.measure('scope_save',()=>call<{ok:boolean}>('semantic_scope',{id:task.id,indexes},superseded.signal));
+          if(!saved?.ok)throw new Error('El turno cambió antes de verificar las fuentes.');
+        }}));
         if(superseded.signal.aborted)continue;
         if (answer) {
-          const completed = await timing.measure('complete', () => call<{ ok: boolean }>('complete', { id: task.id, answer }));
+          const completed = await timing.measure('complete', () => call<{ ok: boolean }>('complete', {
+            id: task.id, answer, timing:{...timing.report(),...timingDetails},
+          },superseded.signal));
           if (completed?.ok && memory) scheduleCompaction(task.id, memory, selectedModel);
         } else {
           options.log('Bandeja IA: no se obtuvo una respuesta respaldada por las fuentes.');
-          await call('fail', { id: task.id });
+          await call('fail', { id: task.id,timing:{...timing.report(),...timingDetails} },superseded.signal);
         }
       } catch {
         if(superseded.signal.aborted)continue;
         options.log('Bandeja IA: falló la generación de la sugerencia.');
-        await call('fail', { id: task.id }).catch(() => undefined);
+        await call('fail', { id: task.id,timing:{...timing.report(),...timingDetails} }).catch(() => undefined);
       } finally {
+        clearInterval(timer);
         options.log('Bandeja IA tiempos: ' + JSON.stringify({ ...timingDetails, ...timing.report() }));
       }
     } catch {
@@ -199,7 +228,7 @@ export async function runOmnichannelLoop(options: {
         if(!job){await wait(15000);continue;}
         try{
           const bytes=await readTeachingMediaBytes(job.url,options.endpoint);
-          const text=await infer(()=>analyze(job.kind,bytes),true);
+          const text=await inferMedia(()=>analyze(job.kind,bytes),true);
           if(!text.trim())throw new Error('Sin texto reconocible.');
           await call('teaching_media_complete',{id:job.id,text:text.trim().slice(0,1200)});
         }catch{

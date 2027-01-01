@@ -7,7 +7,7 @@ import type { ProviderUsage } from './providerUsage.ts';
 import type { SemanticPlan } from './semanticConversation.ts';
 
 export type CodexGenerate = (input: {
-  prompt: string; model: CodexModelId; signal: AbortSignal; effort?: 'low' | 'xhigh';
+  prompt: string; model: CodexModelId; signal: AbortSignal; effort?: 'low' | 'medium' | 'high' | 'xhigh';
   onUsage?: (usage: ProviderUsage) => void;
   images?: Array<{id:string;path:string}>;
 }) => Promise<string>;
@@ -441,6 +441,7 @@ export async function answerTurn(input: {
   skills?: CatalogBotSkill[]; preferences?: Array<{key:string;value:string}>;
   catalogPriceIdentity?: boolean; destination?:string;
   generateCodex?: CodexGenerate;
+  effort?: 'low' | 'medium' | 'high' | 'xhigh'; signal?: AbortSignal;
   taskState?: unknown; forceGeneration?: boolean; semanticPlan?: SemanticPlan;
   runInference?: <T>(work: () => Promise<T>) => Promise<T>;
 }): Promise<string | null> {
@@ -472,8 +473,10 @@ export async function answerTurn(input: {
   const run = input.runInference ?? (<T>(work: () => Promise<T>) => work());
   if (!answer && codexId) {
     if (!input.generateCodex) throw new Error('El Bridge no tiene Codex habilitado para responder en la bandeja.');
+    const timeout=AbortSignal.timeout(120_000);
     const output = await run(() => input.generateCodex!({
-      prompt: buildAgentPrompt({...input,model}), model: codexId, effort:'xhigh', signal:AbortSignal.timeout(120_000),
+      prompt: buildAgentPrompt({...input,model}), model: codexId, effort:input.effort??'xhigh',
+      signal:input.signal?AbortSignal.any([input.signal,timeout]):timeout,
     }));
     const safe = output.trim().replace(/<\|[^<>]{0,80}\|>/g,'').trim();
     if (safe.length < 2 || safe.length > (identityBacked ? 6000 : 1000)) return null;
