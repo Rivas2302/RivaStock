@@ -108,6 +108,8 @@ beforeAll(async () => {
             ELSE NULL END
         $$`);
     }
+    // Omnichannel timing and cancellation have their own tenant-scoped SQL fixture.
+    if (file === '20270101223354_omni_adaptive_performance.sql') continue;
     // The historic 0006 assumes the text default was removed in the hosted DB.
     // Supply that prerequisite without changing the historic migration itself.
     if (file.startsWith('0006')) await sql.exec('ALTER TABLE quotes ALTER COLUMN client_id DROP DEFAULT');
