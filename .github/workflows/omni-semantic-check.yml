@@ -10,6 +10,7 @@ on:
       - 'supabase/migrations/20270101211314_omni_semantic_conversation.sql'
       - 'tools/rivastock-ai-bridge/**'
       - 'scripts/test-omni-*'
+      - 'supabase/migrations/20270101214100_omni_grounded_multiturn_replies.sql'
       - '.github/workflows/omni-semantic-check.yml'
 permissions:
   contents: read
@@ -23,7 +24,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --no-audit --no-fund --ignore-scripts
-      - run: node --import tsx --test scripts/test-omni-delivery-edge.mjs scripts/test-omni-semantic-postgres.mjs scripts/test-omni-snapshot.mjs
+      - run: node --import tsx --test scripts/test-omni-delivery-edge.mjs scripts/test-omni-semantic-postgres.mjs scripts/test-omni-snapshot.mjs scripts/test-omni-grounded-multiturn.mjs
       - run: node --check tools/rivastock-ai-bridge/test/semantic-eval/replay.mjs
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
         with:
