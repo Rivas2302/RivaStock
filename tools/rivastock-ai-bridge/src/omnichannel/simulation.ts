@@ -2,6 +2,13 @@ import { answerTurn, type CodexGenerate } from './answerTurn.ts';
 import { contextualQuestion } from './context.ts';
 import type { AgentHistoryMessage, CatalogBotProduct, CatalogBotSkill } from './types.ts';
 
+export type SimulationStage = 'context_failed'|'provider_failed'|'response_unverified'|'save_failed'|'cancelled'|'unknown';
+export class SimulationStageError extends Error {
+  constructor(readonly stage:SimulationStage) {
+    super(stage==='response_unverified'?'No se obtuvo una respuesta respaldada.':'No se pudo completar la prueba aislada.');
+  }
+}
+
 export interface TeachingSimulation {
   id: string; questions: string[]; current_rules: string[]; candidate_rules: string[]; model: string;
   regression_replay?:boolean;
@@ -85,22 +92,28 @@ export async function runTeachingSimulation(job:TeachingSimulation, generateCode
   deadline.throwIfAborted();
   const timer=isValid?setInterval(()=>void check(),5000):null;
   timer?.unref();
-  const boundedGenerate:CodexGenerate|undefined=generateCodex ? request=>generateCodex({...request,signal:AbortSignal.any([request.signal,deadline])}) : undefined;
+  const boundedGenerate:CodexGenerate|undefined=generateCodex ? async request=>{
+    try {return await generateCodex({...request,signal:AbortSignal.any([request.signal,deadline])});}
+    catch {throw new SimulationStageError(deadline.aborted?'cancelled':'provider_failed');}
+  } : undefined;
   async function branch(rules:string[], candidate=false) {
     const history:AgentHistoryMessage[]=[];
     const previous:string[]=[]; const shown:string[]=[]; let lastShown:string[]=[];
     const turns:Array<{question:string;answer:string;selected_ids:string[];shown_ids:string[]}>=[];
     for (const [index,question] of job.questions.entries()) {
       deadline.throwIfAborted();
-      const products=selectSimulationProducts(question,previous,shown,lastShown);
-      const retrievalQuestion=contextualQuestion(question,history);
+      let products:ReturnType<typeof selectSimulationProducts>, retrievalQuestion:string;
+      try {
+        products=selectSimulationProducts(question,previous,shown,lastShown);
+        retrievalQuestion=contextualQuestion(question,history);
+      } catch {throw new SimulationStageError('context_failed');}
       const answer=await answerTurn({question,retrievalQuestion,history,sources:[],
         products:products.map(product=>({...product,id:catalogFixtureId(product.id)})),catalogPriceIdentity:true,
         model:candidate ? job.candidate_model??job.model : job.model,rules,forceGeneration:job.change_protocol===1,
         destination:job.simulation_destination,
         skills:(candidate ? job.candidate_skills_by_turn : undefined)?.[index]??job.skills_by_turn?.[index]??[],
         generateCodex:boundedGenerate,runInference});
-      if (!answer) throw new Error('No se obtuvo una respuesta respaldada.');
+      if (!answer) throw new SimulationStageError('response_unverified');
       const normalizedAnswer=norm(answer);
       const shownIds=products.map(p=>({id:p.id,index:normalizedAnswer.indexOf(norm(p.name))}))
         .filter(p=>p.index>=0).sort((a,b)=>a.index-b.index).map(p=>p.id);

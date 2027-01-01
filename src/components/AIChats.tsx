@@ -1,10 +1,11 @@
 import { lazyWithRetry } from '../lib/lazyWithRetry';
-import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { BookOpen, Check, Copy, Database, Loader2, MessageSquare, MoreHorizontal, Plus, RefreshCw, Send, Sparkles, StopCircle, Trash2, Undo2 } from 'lucide-react';
+import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
+import { BookOpen, Check, Copy, Database, Loader2, MessageSquare, PanelRight, RefreshCw, Send, Sparkles, StopCircle, Undo2 } from 'lucide-react';
 import {
   deleteAIChat,
   getAIChat,
-  getAIChats,
+  getAIChatHistory,
+
   renameAIChat,
   sendAIChatMessage,
   stopAIChatJob,
@@ -26,11 +27,20 @@ import { startVisiblePolling } from '../lib/visiblePolling';
 import KnowledgeSources from './ai/KnowledgeSources';
 import { shouldShowAIChatKnowledgeSources } from '../lib/aiChatSources';
 import StreamingAssistantMessage from './ai/StreamingAssistantMessage';
+import WorkspaceAssistantResponse from './ai/WorkspaceAssistantResponse';
 import AIChatToolCalls from './ai/AIChatToolCalls';
 import type { AIChatActionRequest } from '../lib/aiActions';
+import { useAuth } from '../AuthContext';
+import { rpc } from '../lib/omnichannel/api';
+import { mergeChatItems } from '../lib/aiChatHistory';
+import AIWorkspaceChatList from './ai/AIWorkspaceChatList';
+import { listWorkspaceAgents, sendNewAgentChat, type WorkspaceAgent, type WorkspaceChat } from '../lib/aiWorkspaceChats';
 
 const ChatAgentBinding = lazyWithRetry('src/components/ai/ChatAgentBinding.tsx', () => import('./ai/ChatAgentBinding'));
-const MobileAIChatList = lazyWithRetry('src/components/ai/MobileAIChatList.tsx', () => import('./ai/MobileAIChatList'));
+const WorkspaceAgentCorrection = lazyWithRetry('src/components/ai/WorkspaceAgentCorrection.tsx', () => import('./ai/WorkspaceAgentCorrection'));
+const WorkspaceTrainingDialog = lazyWithRetry('src/components/ai/WorkspaceTrainingDialog.tsx', () => import('./ai/WorkspaceTrainingDialog'));
+const AgentTrainingChat = lazyWithRetry('src/components/omnichannel/AgentTrainingChat.tsx', () => import('./omnichannel/AgentTrainingChat'));
+const TeachingInputTools = lazyWithRetry('src/components/omnichannel/TeachingInputTools.tsx', () => import('./omnichannel/TeachingInputTools'));
 const MobileAIChatConversation = lazyWithRetry('src/components/ai/MobileAIChatConversation.tsx', () => import('./ai/MobileAIChatConversation'));
 const AIChatActionProposalCard = lazyWithRetry('src/components/ai/AIChatActionProposalCard.tsx', () => import('./ai/AIChatActionProposalCard'));
 const noop = () => undefined;
@@ -71,6 +81,7 @@ export default function AIChats({
   onStartMobileChat = noop,
   onBackMobileChat = noop,
   onMobileChatCreated = noop,
+  onChatLocationChange = noop,
   onOpenMemory,
 }: {
   initialChatId: string | null;
@@ -80,10 +91,20 @@ export default function AIChats({
   onStartMobileChat?: () => void;
   onBackMobileChat?: () => void;
   onMobileChatCreated?: (chatId: string) => void;
+  onChatLocationChange?: (chatId: string) => void;
   onOpenMemory: (memoryId: string) => void;
 }) {
   const { canWrite: canWriteBusiness } = useBusinessWriteAccess();
-  const [chats, setChats] = useState<AIChat[]>([]);
+  const { ownerUid } = useAuth();
+  const [agents,setAgents] = useState<WorkspaceAgent[]>([]);
+  const [newAgentId,setNewAgentId] = useState('');
+  const [listRevision,setListRevision] = useState(0);
+  const [showContext,setShowContext] = useState(false);
+  const [trainingOpen,setTrainingOpen] = useState(false);
+  const [attentionCorrection,setAttentionCorrection] = useState<{chatId:string;text:string}|null>(null);
+  const [correction,setCorrection] = useState<{chatId:string;response:string;attentionOnly?:boolean}|null>(null);
+  const [agentBinding,setAgentBinding] = useState<{chatId:string;id:string|null}|null>(null);
+  const [bindingVersion,setBindingVersion] = useState(0);
   const [mobileConversationOpen, setMobileConversationOpen] = useState(Boolean(initialChatId));
   const [isMobileViewport, setIsMobileViewport] = useState(() => window.innerWidth < 1024);
   const [selectedChatId, setSelectedChatId] = useState<string | null>(initialChatId === 'new' ? null : initialChatId);
@@ -99,12 +120,17 @@ export default function AIChats({
   const [chatRefreshKey, setChatRefreshKey] = useState(0);
   const [provider, setProvider] = useState<AIProviderId>('codex');
   const [modelId, setModelId] = useState<CodexModelId>('gpt-6-luna');
-  const [reasoningEffort, setReasoningEffort] = useState<CodexReasoningEffort>('medium');
+  const [reasoningEffort, setReasoningEffort] = useState<CodexReasoningEffort>('xhigh');
   const [includeBusinessContext, setIncludeBusinessContext] = useState(false);
   const [includeProjectContext, setIncludeProjectContext] = useState(false);
   const [draft, setDraft] = useState('');
-  const [loadingChats, setLoadingChats] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
+  const [hasOlder,setHasOlder]=useState(false);
+  const [loadingOlder,setLoadingOlder]=useState(false);
+  const loadedChatRef=useRef<string|null>(null);
+  const selectedChatRef=useRef(selectedChatId);
+  selectedChatRef.current=selectedChatId;
+  const historyTouchedRef=useRef(false);
   const [sending, setSending] = useState(false);
   const [deletingChatId, setDeletingChatId] = useState<string | null>(null);
   const [undoingMemoryEventId, setUndoingMemoryEventId] = useState<string | null>(null);
@@ -113,18 +139,35 @@ export default function AIChats({
   const loadedContextRef = useRef<{ chatId: string; jobId: string } | null>(null);
   const loadChatRef = useRef<(() => Promise<void>) | null>(null);
   const messagesScrollerRef = useRef<HTMLDivElement>(null);
+  const draftKey = ownerUid ? `rivastock:ai-draft:${ownerUid}:${selectedChatId ?? 'new'}` : null;
+  useEffect(() => {
+    let live=true;
+    void listWorkspaceAgents().then(r=>{if(live)setAgents(r.profiles.filter(a=>a.status==='active'));})
+      .catch(()=>undefined);
+    return ()=>{live=false;};
+  }, []);
+  useEffect(()=>{
+    if(!selectedChatId)return;
+    let live=true;
+    void rpc<string|null>('ai_chat_agent_manage',{p_chat:selectedChatId}).then(id=>{if(live)setAgentBinding({chatId:selectedChatId,id});})
+      .catch(()=>{if(live)setAgentBinding(null);});
+    return ()=>{live=false;};
+  },[selectedChatId,bindingVersion]);
+  useEffect(() => {
+    try {setDraft(draftKey ? localStorage.getItem(draftKey) ?? '' : '');} catch {setDraft('');}
+  }, [draftKey]);
+  const updateDraft = (value:string) => {
+    setDraft(value);
+    try {if(draftKey) {if(value) localStorage.setItem(draftKey,value); else localStorage.removeItem(draftKey);}} catch { /* storage may be unavailable */ }
+  };
 
-  const refreshChats = useCallback(async () => {
-    const result = await getAIChats();
-    setChats(result);
-    setSelectedChatId((current) => initialChatId === 'new' ? null : result.some((chat) => chat.id === current)
-      ? current : initialChatId && result.some((chat) => chat.id === initialChatId)
-        ? initialChatId : result[0]?.id ?? null);
-    return result;
-  }, [initialChatId]);
+  const refreshChats = () => setListRevision(n=>n+1);
 
   useEffect(() => {
-    if (!isMobileViewport) return;
+    if (!isMobileViewport) {
+      setSelectedChatId(initialChatId && initialChatId !== 'new' ? initialChatId : null);
+      return;
+    }
     if (initialChatId === 'new') {
       setSelectedChatId(null);
       setMobileConversationOpen(true);
@@ -144,26 +187,39 @@ export default function AIChats({
   }, [isMobileViewport, mobileConversationOpen, onMobileConversationOpenChange]);
 
   useEffect(() => {
-    let mounted = true;
-    const update = () => {
-      const mobile = window.innerWidth < 1024;
-      setIsMobileViewport(mobile);
-      if (mobile) return;
-      void refreshChats().then(() => {
-        return mounted && setError('');
-      }).catch((err) => mounted && setError(err instanceof Error ? err.message : 'No se pudieron cargar los chats.'))
-        .finally(() => mounted && setLoadingChats(false));
-    };
-    update();
+    const update = () => setIsMobileViewport(window.innerWidth < 1024);
     window.addEventListener('resize', update);
-    return () => { mounted = false; window.removeEventListener('resize', update); };
-  }, [refreshChats]);
+    return () => window.removeEventListener('resize', update);
+  }, []);
 
   const hasPendingJob = jobs.some((job) => job.status === 'pending' || job.status === 'processing');
   const latestCompletedJob = jobs.filter((job) => job.status === 'completed').at(-1);
   const latestJobMemoryActivity = latestCompletedJob ? jobMemoryActivity[latestCompletedJob.id] : undefined;
   const latestMemoryChangeCount = latestJobMemoryActivity?.changes.length ?? 0;
   const activeJob = [...jobs].reverse().find((job) => job.status === 'pending' || job.status === 'processing');
+  useEffect(()=>{
+    loadedChatRef.current=null;historyTouchedRef.current=false;setHasOlder(false);setLoadingOlder(false);
+    setMessages([]);setJobs([]);setJobSources({});setJobMemoryActivity({});setActionRequests({});
+  },[selectedChatId]);
+  const loadOlder=async()=>{
+    const first=messages[0];
+    if(!selectedChatId||!first||loadingOlder||!hasOlder)return;
+    const chatId=selectedChatId;
+    setLoadingOlder(true);setError('');
+    try {
+      const page=await getAIChatHistory(chatId,first);
+      if(selectedChatRef.current!==chatId)return;
+      historyTouchedRef.current=true;
+      setMessages(current=>mergeChatItems(page.messages,current));
+      setJobs(current=>mergeChatItems(page.jobs,current));
+      setActionRequests(current=>({...current,...Object.fromEntries((page.action_requests??[]).map(r=>[r.id,r]))}));
+      setHasOlder(page.has_older);
+      const ids=page.jobs.filter(j=>j.status==='completed').map(j=>j.id);
+      const [sources,activity]=await Promise.all([listJobSources(ids).catch(()=>({})),listAIMemoryJobActivity(ids).catch(()=>({}))]);
+      if(selectedChatRef.current===chatId){setJobSources(current=>({...sources,...current}));setJobMemoryActivity(current=>({...activity,...current}));}
+    } catch(e){if(selectedChatRef.current===chatId)setError(e instanceof Error?e.message:'No se pudieron cargar mensajes anteriores.');}
+    finally{if(selectedChatRef.current===chatId)setLoadingOlder(false);}
+  };
   useEffect(() => {
     if (!selectedChatId) {
       setSelectedChat(null);
@@ -191,8 +247,11 @@ export default function AIChats({
         const detail = await getAIChat(selectedChatId);
         if (!mounted) return;
         setSelectedChat(detail.chat);
-        setMessages(detail.messages);
-        setJobs(detail.jobs);
+        const same=loadedChatRef.current===selectedChatId;
+        loadedChatRef.current=selectedChatId;
+        setMessages(current=>same?mergeChatItems(current,detail.messages):detail.messages);
+        setJobs(current=>same?mergeChatItems(current,detail.jobs):detail.jobs);
+        if(!historyTouchedRef.current)setHasOlder(detail.has_older===true);
         setStream(detail.stream ?? null);
         const latestContextJob = detail.jobs.at(-1);
         if (isMobileViewport && latestContextJob && (loadedContextRef.current?.chatId !== selectedChatId
@@ -207,9 +266,10 @@ export default function AIChats({
           listAIMemoryJobActivity(completedJobIds).catch(() => ({})),
         ]);
         if (!mounted) return;
-        setJobSources(nextSources);
-        setJobMemoryActivity(nextMemoryActivity);
-        setActionRequests(Object.fromEntries((detail.action_requests ?? []).map((request) => [request.id, request])));
+        setJobSources(current=>same?{...current,...nextSources}:nextSources);
+        setJobMemoryActivity(current=>same?{...current,...nextMemoryActivity}:nextMemoryActivity);
+        const nextActions=Object.fromEntries((detail.action_requests ?? []).map((request) => [request.id, request]));
+        setActionRequests(current=>same?{...current,...nextActions}:nextActions);
         setError('');
       } catch (err) {
         if (mounted) setError(err instanceof Error ? err.message : 'No se pudo cargar este chat.');
@@ -326,7 +386,7 @@ export default function AIChats({
 
   const startNewChat = () => {
     if (!canWriteBusiness) return;
-    if (isMobileViewport) onStartMobileChat();
+    if (isMobileViewport) onStartMobileChat(); else onChatLocationChange('new');
     setMobileConversationOpen(true);
     submissionRef.current = null;
     setSelectedChatId(null);
@@ -339,7 +399,8 @@ export default function AIChats({
     loadedContextRef.current = null;
     setProvider('codex');
     setModelId('gpt-6-luna');
-    setReasoningEffort('medium');
+    setReasoningEffort('xhigh');
+    setNewAgentId('');
     setIncludeBusinessContext(false);
     setIncludeProjectContext(false);
     setError('');
@@ -380,7 +441,7 @@ export default function AIChats({
     const requestText = draft;
     const signature = JSON.stringify([
       selectedChatId, requestText, provider, modelId, reasoningEffort,
-      includeBusinessContext, includeProjectContext,
+      includeBusinessContext, includeProjectContext, newAgentId,
     ]);
     const idempotencyKey = submissionRef.current?.signature === signature
       ? submissionRef.current.key : crypto.randomUUID();
@@ -388,17 +449,19 @@ export default function AIChats({
     setSending(true);
     setError('');
     try {
-      const result = await sendAIChatMessage(selectedChatId, requestText, provider, idempotencyKey, {
+      const agent = !selectedChatId ? agents.find(a=>a.id===newAgentId) : undefined;
+      const result = agent ? await sendNewAgentChat(requestText,idempotencyKey,agent) : await sendAIChatMessage(selectedChatId, requestText, provider, idempotencyKey, {
         includeBusinessContext: provider !== 'mock' && includeBusinessContext,
         includeProjectContext: provider !== 'mock' && includeProjectContext,
         modelId,
         reasoningEffort,
       });
       submissionRef.current = null;
-      setDraft('');
+      updateDraft('');
+      setListRevision(n=>n+1);
       setSelectedChatId(result.chat_id);
       setChatRefreshKey((current) => current + 1);
-      if (!isMobileViewport) await refreshChats();
+      if (!isMobileViewport) {onChatLocationChange(result.chat_id); await refreshChats();}
       else onMobileChatCreated(result.chat_id);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo enviar el mensaje.');
@@ -453,12 +516,12 @@ export default function AIChats({
     }
   };
 
-  const currentChat = chats.find((chat) => chat.id === selectedChatId) ?? selectedChat;
+  const currentChat = selectedChat?.id === selectedChatId ? selectedChat : null;
   const renameCurrentChat = async (title: string) => {
     if (!canWriteBusiness || !currentChat) throw new Error('No se puede renombrar este chat.');
     const normalizedTitle = await renameAIChat(currentChat.id, title);
     setSelectedChat((chat) => chat?.id === currentChat.id ? { ...chat, title: normalizedTitle } : chat);
-    setChats((current) => current.map((chat) => chat.id === currentChat.id ? { ...chat, title: normalizedTitle } : chat));
+    refreshChats();
   };
   const deleteCurrentChat = async () => {
     if (!canWriteBusiness || !currentChat || hasPendingJob) throw new Error('Esperá a que termine la respuesta antes de borrar el chat.');
@@ -476,17 +539,64 @@ export default function AIChats({
       setDeletingChatId(null);
     }
   };
+  const openWorkspaceChat = (id:string) => {
+    setSelectedChatId(id);setMobileConversationOpen(true);
+    if(isMobileViewport) onOpenMobileChat(id); else onChatLocationChange(id);
+  };
+  const deleteWorkspaceChat = async (chat:WorkspaceChat) => {
+    if(!canWriteBusiness || chat.has_pending_job || !window.confirm('Se borran los mensajes y las fuentes de este chat. No se puede deshacer.'))return;
+    try {await deleteAIChat(chat.id);setListRevision(n=>n+1);
+      if(selectedChatId===chat.id)startNewChat();
+    } catch(e){setError(e instanceof Error?e.message:'No se pudo eliminar el chat.');}
+  };
+  const chooseNewAgent = (id:string) => {
+    setNewAgentId(id);
+    const agent=agents.find(a=>a.id===id);
+    if(agent){setProvider('codex');setModelId(agent.model);setReasoningEffort(agent.effort);}
+  };
+  const agentPicker = !selectedChatId && <label className="block space-y-1 text-sm">
+    <span className="font-semibold">Agente para este chat</span>
+    <select className="min-h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface-raised)] px-3 text-[var(--ink)]"
+      value={newAgentId} onChange={e=>chooseNewAgent(e.target.value)} disabled={!canWriteBusiness}>
+      <option value="">Chat general</option>{agents.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+    </select>
+  </label>;
+  const composerTools = canWriteBusiness && <details className="text-xs text-[var(--ink-muted)]">
+    <summary className="cursor-pointer font-semibold">Adjuntar o dictar</summary>
+    <div className="mt-2"><Suspense fallback={<p role="status">Cargando herramientas.</p>}>
+      <TeachingInputTools workspace onApply={text=>{
+        const combined=[draft.trim(),text].filter(Boolean).join('\n');
+        if(combined.length>8000)return false;
+        updateDraft(combined);return true;
+      }}/>
+    </Suspense></div>
+  </details>;
+  const attentionPanel=attentionCorrection&&attentionCorrection.chatId===selectedChatId&&canWriteBusiness
+    ? <section className="space-y-2 p-3" aria-label="Entrenamiento de Atención desde este chat">
+      <div className="flex items-center justify-between gap-2"><p className="text-sm font-bold">Entrenamiento de Atención</p>
+        <button type="button" className="rounded-lg border border-[var(--line)] px-3 py-2 text-xs font-semibold" onClick={()=>setAttentionCorrection(null)}>Cerrar</button></div>
+      <Suspense fallback={<p role="status">Cargando entrenamiento.</p>}>
+        <AgentTrainingChat key={attentionCorrection.chatId} initialMessage={attentionCorrection.text}/>
+      </Suspense>
+    </section>:null;
 
   return (
     <section className="space-y-3">
+      {correction && <Suspense fallback={<p role="status">Cargando corrección.</p>}>
+        <WorkspaceAgentCorrection chatId={correction.chatId} response={correction.response} attentionOnly={correction.attentionOnly} onClose={()=>setCorrection(null)}
+          onTeachAttention={text=>{setAttentionCorrection({chatId:correction.chatId,text});setCorrection(null);}}
+          onDiscuss={text=>{const combined=[draft.trim(),text].filter(Boolean).join('\n');if(combined.length>8000){setError('El borrador supera los 8000 caracteres.');setCorrection(null);return;}updateDraft(combined);setCorrection(null);}} onSaved={()=>{
+            setBindingVersion(n=>n+1);void listWorkspaceAgents().then(r=>setAgents(r.profiles.filter(a=>a.status==='active'))).catch(()=>undefined);
+          }}/>
+      </Suspense>}
+      {trainingOpen && <Suspense fallback={<p role="status">Cargando entrenamiento.</p>}>
+        <WorkspaceTrainingDialog onClose={()=>setTrainingOpen(false)}/>
+      </Suspense>}
       {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{error}</p>}
 
       {isMobileViewport && !mobileConversationOpen && <Suspense fallback={<div role="status" className="min-h-64 animate-pulse bg-[var(--surface-muted)]"/>}>
-        <MobileAIChatList
-          canWrite={canWriteBusiness}
-          onOpenChat={(chatId) => { setSelectedChatId(chatId); setMobileConversationOpen(true); onOpenMobileChat(chatId); }}
-          onNewChat={startNewChat}
-        />
+        <AIWorkspaceChatList mobile selectedId={selectedChatId} agents={agents} canWrite={canWriteBusiness}
+          revision={listRevision} onOpen={openWorkspaceChat} onNew={startNewChat} onDelete={chat=>void deleteWorkspaceChat(chat)}/>
       </Suspense>}
 
       {isMobileViewport && mobileConversationOpen && <Suspense fallback={<div role="status" className="fixed inset-0 z-[60] flex items-center justify-center bg-[var(--surface)] text-sm text-[var(--ink-muted)] lg:hidden"><Loader2 size={16} className="mr-2 animate-spin"/>Cargando conversación…</div>}>
@@ -513,7 +623,15 @@ export default function AIChats({
           reasoningEffort={reasoningEffort}
           includeBusinessContext={includeBusinessContext}
           includeProjectContext={includeProjectContext}
-          onDraftChange={setDraft}
+          onDraftChange={updateDraft}
+          agentPicker={agentPicker}
+          composerTools={composerTools}
+          hasOlder={hasOlder} loadingOlder={loadingOlder} onLoadOlder={loadOlder}
+          onTrainAttention={()=>setTrainingOpen(true)}
+          onCorrectAttention={canWriteBusiness && selectedChatId ? response=>setCorrection({chatId:selectedChatId,response,attentionOnly:true}):undefined}
+          trainingPanel={attentionPanel}
+          onCorrectAgent={canWriteBusiness && selectedChatId && agentBinding?.chatId===selectedChatId && agentBinding.id
+            ? response=>setCorrection({chatId:selectedChatId,response}):undefined}
           onSend={(event) => void send(event)}
           onBack={onBackMobileChat}
           onRename={renameCurrentChat}
@@ -527,46 +645,34 @@ export default function AIChats({
         />
       </Suspense>}
 
-      <div className="hidden min-h-[40rem] overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-sm lg:grid lg:h-[calc(100dvh-19rem)] lg:min-h-[34rem] lg:grid-cols-[15rem_minmax(0,1fr)_16rem]">
-        <aside className="hidden min-h-72 flex-col border-b border-[var(--line)] p-3 lg:flex lg:min-h-0 lg:border-b-0 lg:border-r">
-          <button type="button" onClick={startNewChat} disabled={!canWriteBusiness} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--action-bg)] px-4 py-3 text-sm font-bold text-[var(--action-ink)] hover:bg-[var(--action-bg-hover)] disabled:cursor-not-allowed disabled:opacity-50"><Plus size={16}/>Nuevo chat</button>
-          <div className="mb-2 mt-5 flex items-center justify-between gap-2 px-1"><h3 className="text-xs font-bold uppercase tracking-wide text-[var(--ink-muted)]">Tus chats</h3>{loadingChats && <Loader2 size={14} className="animate-spin text-[var(--ink-muted)]"/>}</div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {loadingChats ? <p className="flex items-center gap-2 py-3 text-sm text-[var(--ink-muted)]"><Loader2 size={15} className="animate-spin"/>Cargando chats…</p>
-              : chats.length ? <ul className="space-y-1.5">{chats.map((chat) => {
-                const chatBusy = Boolean(chat.has_pending_job) || (chat.id === selectedChatId && hasPendingJob);
-                return <li key={chat.id} className="flex items-start gap-1">
-                  <button type="button" onClick={() => setSelectedChatId(chat.id)} aria-current={selectedChatId === chat.id ? 'page' : undefined} className={`min-w-0 flex-1 rounded-xl border p-3 text-left transition-colors ${selectedChatId === chat.id ? 'border-[var(--brand)] bg-[var(--brand-soft)]' : 'border-transparent hover:bg-[var(--surface-muted)]'}`}><span className="block truncate text-sm font-semibold">{chat.title}</span><span className="mt-1 block truncate text-[11px] text-[var(--ink-muted)]">{providerLabel(chat.provider)}</span><span className="mt-1.5 block text-[11px] text-[var(--ink-muted)]">{formatDate(chat.last_message_at)}</span></button>
-                  <details className="relative shrink-0">
-                    <summary aria-label={`Opciones de ${chat.title}`} className="list-none cursor-pointer rounded-lg p-2 text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] [&::-webkit-details-marker]:hidden"><MoreHorizontal size={17}/></summary>
-                    <div className="absolute right-0 top-full z-20 mt-1 min-w-40 rounded-lg border border-[var(--line)] bg-[var(--surface)] p-1 shadow-lg">
-                      <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void removeChat(chat); }} disabled={!canWriteBusiness || chatBusy || deletingChatId !== null} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-rose-300 dark:hover:bg-rose-950/40"><Trash2 size={14}/>{deletingChatId === chat.id ? 'Eliminando…' : 'Eliminar chat'}</button>
-                    </div>
-                  </details>
-                </li>;
-              })}</ul>
-              : <p className="rounded-xl border border-dashed border-[var(--line-strong)] p-3 text-sm text-[var(--ink-muted)]">Todavía no hay chats. Empezá uno para guardar el historial.</p>}
-          </div>
-        </aside>
+      {!isMobileViewport && <div className="relative hidden min-h-[40rem] overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-sm lg:grid lg:h-[calc(100dvh-16rem)] lg:min-h-[34rem] lg:grid-cols-[17rem_minmax(0,1fr)]">
+        <AIWorkspaceChatList selectedId={selectedChatId} agents={agents} canWrite={canWriteBusiness}
+          revision={listRevision} onOpen={openWorkspaceChat} onNew={startNewChat} onDelete={chat=>void deleteWorkspaceChat(chat)}/>
 
         <div className="flex min-h-[34rem] min-w-0 flex-col lg:min-h-0">
           <header className="flex items-center gap-3 border-b border-[var(--line)] px-4 py-3 md:px-5">
             <span className="rounded-xl bg-[var(--brand-soft)] p-2 text-[var(--brand)]"><MessageSquare size={18}/></span>
-            <div className="min-w-0"><h3 className="truncate font-bold">{currentChat?.title ?? 'Nuevo chat'}</h3><p className="mt-0.5 text-xs text-[var(--ink-muted)]">{currentChat ? `${providerLabel(currentChat.provider)} · Historial en este negocio; sesión en tu PC` : 'Mensajes guardados en este negocio; sesión del proveedor en tu PC.'}</p></div>
+            <div className="min-w-0 flex-1"><h3 className="truncate font-bold">{currentChat?.title ?? 'Nuevo chat'}</h3><p className="mt-0.5 text-xs text-[var(--ink-muted)]">{currentChat ? [providerLabel(currentChat.provider),currentChat.model_id,currentChat.reasoning_effort].filter(Boolean).join(' · ') : 'Conversación privada de este negocio'}</p></div>
+            {canWriteBusiness && <button type="button" onClick={()=>setTrainingOpen(true)} className="rounded-lg border border-[var(--line)] px-3 py-2 text-xs font-semibold">Entrenar Atención</button>}
+            <button type="button" aria-label="Mostrar contexto y configuración" aria-expanded={showContext} onClick={()=>setShowContext(v=>!v)} className="rounded-lg border border-[var(--line)] p-2 text-[var(--ink-muted)]"><PanelRight size={18}/></button>
           </header>
 
-          {currentChat?.provider === 'codex' && canWriteBusiness && <Suspense fallback={null}><ChatAgentBinding key={currentChat.id} chatId={currentChat.id} disabled={hasPendingJob || sending}/></Suspense>}
+          {currentChat?.provider === 'codex' && canWriteBusiness && <Suspense fallback={null}><ChatAgentBinding key={currentChat.id+':'+bindingVersion} chatId={currentChat.id} disabled={hasPendingJob || sending}/></Suspense>}
 
-          {messages.length >= 100 && <p role="note" className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Este chat es muy largo: para mejores respuestas y menor consumo, empezá un chat nuevo.</p>}
+
 
           {bridgeState === 'offline' && <p role="status" className="border-b border-[var(--line)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink-muted)]">Tu PC no está conectada. La respuesta empieza cuando se conecte. <a href="/ia?view=connection" className="font-semibold underline underline-offset-2">Ver conexión</a></p>}
           <div ref={messagesScrollerRef} onScroll={(event) => {
             const element = event.currentTarget;
             const nearBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 100;
             if (nearBottom) setShowNewText(false);
-          }} className="relative min-h-80 flex-1 space-y-4 overflow-y-auto p-4 md:p-5" aria-live="polite">
+          }} className="relative min-h-0 flex-1 space-y-4 overflow-y-auto p-4 md:p-5" aria-live="polite">
             {loadingMessages && !messages.length && <p className="flex items-center justify-center gap-2 py-12 text-sm text-[var(--ink-muted)]"><Loader2 size={16} className="animate-spin"/>Cargando historial…</p>}
             {!messages.length && !loadingMessages && <div className="flex min-h-64 flex-col items-center justify-center text-center"><Sparkles size={27} className="text-[var(--brand)]"/><p className="mt-3 text-sm font-semibold">Empezá una conversación</p><p className="mt-1 max-w-sm text-xs text-[var(--ink-muted)]">El historial queda guardado en este negocio y el agente conserva su sesión en tu PC.</p></div>}
+            {hasOlder && <button type="button" disabled={loadingOlder} className="mx-auto block rounded-lg border border-[var(--line)] px-3 py-2 text-sm font-semibold" onClick={async()=>{
+              const el=messagesScrollerRef.current;const height=el?.scrollHeight??0;const top=el?.scrollTop??0;
+              await loadOlder();window.requestAnimationFrame(()=>{if(el)el.scrollTop=top+el.scrollHeight-height;});
+            }}>{loadingOlder?'Cargando.':'Cargar mensajes anteriores'}</button>}
             {messages.map((message, index) => {
               const job = jobs.find((item) => item.id === message.job_id);
               const status = message.role === 'user' ? jobStatusText(job, bridgeState) : null;
@@ -574,8 +680,8 @@ export default function AIChats({
               const sources = jobSources[message.job_id] ?? [];
               const showSources = shouldShowAIChatKnowledgeSources(job?.provider, job?.tool_calls);
               const lastAssistantIndex = messages.map((item) => item.role).lastIndexOf('assistant');
-              return <article key={message.id} className={`max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-6 ${message.role === 'user' ? 'ml-auto bg-[var(--action-bg)] text-[var(--action-ink)]' : 'mr-auto border border-[var(--line)] bg-[var(--surface-muted)] text-[var(--ink)]'}`}><p className="mb-1 text-[11px] font-bold opacity-70">{message.role === 'user' ? 'Vos' : 'Agente'} · {formatDate(message.created_at)}</p>{message.role === 'user' ? <p className="whitespace-pre-wrap break-words">{message.content}</p> : <StreamingAssistantMessage content={message.content}/ >}{status && <p role={job?.status === 'failed' ? 'alert' : 'status'} className={`mt-2 text-xs ${job?.status === 'failed' ? 'text-rose-700 dark:text-rose-300' : 'opacity-70'}`}>{job?.status === 'pending' || job?.status === 'processing' ? <Loader2 size={13} className="mr-1 inline animate-spin"/> : null}{status}</p>}{message.role === 'assistant' && <>
-                <div className="mt-3 flex items-center gap-2"><button type="button" onClick={() => void copyAssistantMessage(message)} aria-label={copiedMessageId === message.id ? 'Respuesta copiada' : 'Copiar respuesta'} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] px-2 text-xs font-semibold text-[var(--ink-muted)] hover:bg-[var(--surface)]">{copiedMessageId === message.id ? <Check size={13}/> : <Copy size={13}/>} {copiedMessageId === message.id ? 'Copiado' : 'Copiar'}</button>{index === lastAssistantIndex && <button type="button" onClick={() => void regenerateLastResponse()} disabled={!canWriteBusiness || sending || hasPendingJob} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] px-2 text-xs font-semibold text-[var(--ink-muted)] hover:bg-[var(--surface)] disabled:opacity-50"><RefreshCw size={13}/>Regenerar</button>}</div>
+              return <article key={message.id} className={`max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-6 ${message.role === 'user' ? 'ml-auto bg-[var(--action-bg)] text-[var(--action-ink)]' : 'mr-auto border border-[var(--line)] bg-[var(--surface-muted)] text-[var(--ink)]'}`}><p className="mb-1 text-[11px] font-bold opacity-70">{message.role === 'user' ? 'Vos' : 'Agente'} · {formatDate(message.created_at)}</p>{message.role === 'user' ? <p className="whitespace-pre-wrap break-words">{message.content}</p> : <WorkspaceAssistantResponse content={message.content} messageId={message.id} chatId={agentBinding?.chatId===selectedChatId && agentBinding?.id ? selectedChatId??undefined : undefined} canWrite={canWriteBusiness}/>}{status && <p role={job?.status === 'failed' ? 'alert' : 'status'} className={`mt-2 text-xs ${job?.status === 'failed' ? 'text-rose-700 dark:text-rose-300' : 'opacity-70'}`}>{job?.status === 'pending' || job?.status === 'processing' ? <Loader2 size={13} className="mr-1 inline animate-spin"/> : null}{status}</p>}{message.role === 'assistant' && <>
+                <div className="mt-3 flex items-center gap-2">{canWriteBusiness && selectedChatId && agentBinding?.chatId===selectedChatId && agentBinding.id && <button type="button" onClick={()=>setCorrection({chatId:selectedChatId,response:message.content})} className="rounded-lg border border-[var(--line)] px-2 py-1 text-xs font-semibold">Corregir agente</button>}{canWriteBusiness && selectedChatId && <button type="button" onClick={()=>setCorrection({chatId:selectedChatId,response:message.content,attentionOnly:true})} className="rounded-lg border border-[var(--line)] px-2 py-1 text-xs font-semibold">Corregir para Atención</button>}<button type="button" onClick={() => void copyAssistantMessage(message)} aria-label={copiedMessageId === message.id ? 'Respuesta copiada' : 'Copiar respuesta'} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] px-2 text-xs font-semibold text-[var(--ink-muted)] hover:bg-[var(--surface)]">{copiedMessageId === message.id ? <Check size={13}/> : <Copy size={13}/>} {copiedMessageId === message.id ? 'Copiado' : 'Copiar'}</button>{index === lastAssistantIndex && <button type="button" onClick={() => void regenerateLastResponse()} disabled={!canWriteBusiness || sending || hasPendingJob} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] px-2 text-xs font-semibold text-[var(--ink-muted)] hover:bg-[var(--surface)] disabled:opacity-50"><RefreshCw size={13}/>Regenerar</button>}</div>
                 {message.role === 'assistant' && <AIChatToolCalls calls={job?.tool_calls ?? []}/>}
                 {message.role === 'assistant' && message.action_request_ids?.map((requestId) => <Suspense key={requestId} fallback={null}><AIChatActionProposalCard
                   request={actionRequests[requestId]}
@@ -595,18 +701,22 @@ export default function AIChats({
             }} className="sticky bottom-2 left-1/2 z-10 mx-auto block rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--brand)] shadow">↓ Nuevo texto</button>}
           </div>
 
+          {attentionPanel}
           <form onSubmit={(event) => void send(event)} className="space-y-3 border-t border-[var(--line)] p-3 md:p-4">
-            <label className="block"><span className="sr-only">Mensaje</span><textarea value={draft} onChange={(event) => setDraft(event.target.value)} disabled={!canWriteBusiness} maxLength={8000} rows={3} placeholder="Escribí tu mensaje…" className="w-full resize-y rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-3 text-sm leading-6 text-[var(--ink)] placeholder:text-[var(--ink-muted)] disabled:opacity-60"/><span className="mt-1 block text-right text-[11px] text-[var(--ink-muted)]">{draft.length}/8000</span></label>
+            {agentPicker}
+            {composerTools}
+            <label className="block"><span className="sr-only">Mensaje</span><textarea aria-label="Mensaje para la IA" value={draft} onChange={(event) => updateDraft(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();event.currentTarget.form?.requestSubmit();}}} disabled={!canWriteBusiness} maxLength={8000} rows={3} placeholder="Escribí tu mensaje…" className="w-full resize-y rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-3 text-sm leading-6 text-[var(--ink)] placeholder:text-[var(--ink-muted)] disabled:opacity-60"/><span className="mt-1 block text-right text-[11px] text-[var(--ink-muted)]">{draft.length}/8000</span></label>
             <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-[var(--ink-muted)]">Un chat procesa un mensaje por vez.</p>{hasPendingJob ? <button type="button" onClick={() => void stopActiveChatJob()} disabled={!canWriteBusiness} className="inline-flex items-center gap-2 rounded-xl border border-[var(--danger-line)] bg-[var(--danger-surface)] px-4 py-2.5 text-sm font-bold text-[var(--danger-ink)] disabled:opacity-50"><StopCircle size={16}/>Detener</button> : <button type="submit" disabled={!canWriteBusiness || !draft.trim() || sending} className="inline-flex items-center gap-2 rounded-xl bg-[var(--action-bg)] px-4 py-2.5 text-sm font-bold text-[var(--action-ink)] hover:bg-[var(--action-bg-hover)] disabled:cursor-not-allowed disabled:opacity-50">{sending ? <Loader2 size={16} className="animate-spin"/> : <Send size={16}/>}Enviar</button>}</div>
           </form>
         </div>
 
-        <aside className="hidden space-y-5 border-t border-[var(--line)] p-4 lg:block lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
+        <aside aria-label="Contexto y configuración" className={`absolute right-0 top-0 z-20 h-full w-72 max-w-full space-y-5 overflow-y-auto border-l border-[var(--line)] bg-[var(--surface)] p-4 shadow-lg ${showContext ? "" : "hidden"}`}>
+          <button type="button" onClick={()=>setShowContext(false)} className="text-sm font-semibold text-[var(--brand)]">Cerrar panel</button>
           <section className="space-y-3"><div><h3 className="text-sm font-bold">Sesión</h3><p className="mt-1 text-xs text-[var(--ink-muted)]">La configuración queda fija al crear el chat.</p></div>
-            <label className="block space-y-1.5"><span className="text-xs font-semibold">Agente</span><select value={provider} disabled={Boolean(selectedChat)} onChange={(event) => setProvider(event.target.value as AIProviderId)} className="w-full rounded-lg border border-[var(--line)] bg-[var(--surface-raised)] p-2.5 text-sm text-[var(--ink)] disabled:opacity-70">{PROVIDERS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+            <label className="block space-y-1.5"><span className="text-xs font-semibold">Agente</span><select value={provider} disabled={Boolean(selectedChatId || newAgentId)} onChange={(event) => setProvider(event.target.value as AIProviderId)} className="w-full rounded-lg border border-[var(--line)] bg-[var(--surface-raised)] p-2.5 text-sm text-[var(--ink)] disabled:opacity-70">{PROVIDERS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
             {provider === 'codex' && <>
-              <label className="block space-y-1.5"><span className="text-xs font-semibold">Modelo</span><select value={modelId} disabled={Boolean(selectedChat)} onChange={(event) => setModelId(event.target.value as CodexModelId)} className="w-full rounded-lg border border-[var(--line)] bg-[var(--surface-raised)] p-2.5 text-sm text-[var(--ink)] disabled:opacity-70">{CODEX_MODELS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
-              <label className="block space-y-1.5"><span className="text-xs font-semibold">Razonamiento</span><select value={reasoningEffort} disabled={Boolean(selectedChat)} onChange={(event) => setReasoningEffort(event.target.value as CodexReasoningEffort)} className="w-full rounded-lg border border-[var(--line)] bg-[var(--surface-raised)] p-2.5 text-sm text-[var(--ink)] disabled:opacity-70"><option value="low">Bajo — menor uso</option><option value="medium">Medio — equilibrado</option><option value="high">Alto — más análisis</option><option value="xhigh">Muy alto — tareas exigentes</option></select></label>
+              <label className="block space-y-1.5"><span className="text-xs font-semibold">Modelo</span><select value={modelId} disabled={Boolean(selectedChatId || newAgentId)} onChange={(event) => setModelId(event.target.value as CodexModelId)} className="w-full rounded-lg border border-[var(--line)] bg-[var(--surface-raised)] p-2.5 text-sm text-[var(--ink)] disabled:opacity-70">{CODEX_MODELS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+              <label className="block space-y-1.5"><span className="text-xs font-semibold">Razonamiento</span><select value={reasoningEffort} disabled={Boolean(selectedChatId || newAgentId)} onChange={(event) => setReasoningEffort(event.target.value as CodexReasoningEffort)} className="w-full rounded-lg border border-[var(--line)] bg-[var(--surface-raised)] p-2.5 text-sm text-[var(--ink)] disabled:opacity-70"><option value="low">Bajo — menor uso</option><option value="medium">Medio — equilibrado</option><option value="high">Alto — más análisis</option><option value="xhigh">Muy alto — tareas exigentes</option></select></label>
             </>}
           </section>
 
@@ -616,7 +726,7 @@ export default function AIChats({
             <div className="flex items-start gap-2 rounded-lg bg-[var(--brand-soft)] p-3 text-xs text-[var(--ink-subtle)]"><BookOpen size={15} className="mt-0.5 shrink-0 text-[var(--brand)]"/><span>Tus Skills y la memoria se agregan automáticamente. Codex consulta Conocimientos cuando hace falta; Claude recibe fragmentos relevantes automáticamente.</span></div>
           </fieldset>
         </aside>
-      </div>
+      </div>}
     </section>
   );
 }

@@ -21,3 +21,11 @@ it('validates input shapes and keeps read-only MCP annotations', async () => {
   const moduleSource = readFileSync('tools/rivastock-ai-bridge/src/mcp/toolDefinitions.ts', 'utf8');
   expect(moduleSource).toContain('readOnlyHint: true, destructiveHint: false, idempotentHint: true');
 });
+
+it('accepts bounded availability and price filters for product searches',()=>{
+  const tool=findReadTool('productos_buscar')!;
+  expect(validateReadToolArguments(tool,{texto:'auriculares',stock_min:1,precio_max:30000})).toBe(true);
+  expect(validateReadToolArguments(tool,{stock_min:-1})).toBe(false);
+  expect(validateReadToolArguments(tool,{precio_max:0})).toBe(false);
+  expect(validateReadToolArguments(tool,{precio_max:3.5})).toBe(false);
+});

@@ -27,6 +27,19 @@ it('recovers the private draft when the training chat opens',async()=>{
     .toBe('Enseñanza sin terminar');
   expect(mocks.draft).toHaveBeenCalledWith({p_source:null});
 });
+
+it('keeps an existing draft until the correction from the chat is explicitly incorporated',async()=>{
+  mocks.rpc.mockResolvedValueOnce([]);
+  mocks.draft.mockResolvedValue({text:'Borrador existente',replace_id:null,revision:4});
+  await act(async()=>root.render(<MemoryRouter><AgentTrainingChat initialMessage="Corrección revisada"/></MemoryRouter>));
+  const input=element.querySelector('[aria-label="Mensaje de entrenamiento"]') as HTMLTextAreaElement;
+  expect(input.value).toBe('Borrador existente');
+  const append=[...element.querySelectorAll('button')].find(b=>b.textContent?.includes('Incorporar corrección de este chat'));
+  expect(append).toBeTruthy();
+  await act(async()=>append!.click());
+  expect(input.value).toBe('Borrador existente\nCorrección revisada');
+  expect(mocks.rpc).toHaveBeenCalledTimes(1);
+});
 afterEach(() => {
   act(() => root.unmount());
   element.remove();

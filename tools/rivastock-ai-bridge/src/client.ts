@@ -103,7 +103,12 @@ export class BridgeClient {
   }
 
   async jobContext(workerId: string, jobId: string): Promise<AIJobContext> {
-    return this.post('worker_context', { worker_id: workerId, job_id: jobId, internal_agent_protocol: 1 });
+    return this.post('worker_context', { worker_id: workerId, job_id: jobId, internal_agent_protocol: 2 });
+  }
+
+  async saveCompaction(workerId:string,jobId:string,token:string,summary:string):Promise<boolean> {
+    const result=await this.post<{data:boolean}>('worker_compaction_write',{worker_id:workerId,job_id:jobId,token,summary});
+    return result.data===true;
   }
 
   async chatTombstones(workerId: string): Promise<AIChatTombstone[]> {

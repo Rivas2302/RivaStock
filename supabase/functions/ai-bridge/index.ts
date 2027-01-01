@@ -319,7 +319,7 @@ serve(withSupabaseAdminKeyMode(async (req) => {
     || action === 'worker_claim_text_generation' || action === 'worker_stream'
     || action === 'worker_complete' || action === 'worker_fail'
     || action === 'worker_workspace' || action === 'worker_context'
-    || action === 'worker_timing' || action === 'worker_metrics'
+    || action === 'worker_timing' || action === 'worker_metrics' || action === 'worker_compaction_write'
     || action === 'worker_update_prepare' || action === 'worker_start' || action === 'worker_bridge_control'
     || action === 'worker_chat_tombstones' || action === 'worker_chat_tombstones_ack' || action === 'worker_codex_usage') {
     if (!validateWorkerConfiguration()) return jsonResponse({ error: 'El AI Bridge no está configurado en el servidor.' }, 503, origin);
@@ -332,6 +332,16 @@ serve(withSupabaseAdminKeyMode(async (req) => {
     const { ownerUid } = await authorizeWorkerRequest(serviceClient, body.worker_id,
       req.headers.get('authorization'), { token: AI_BRIDGE_TOKEN, ownerUid: AI_BRIDGE_OWNER_UID });
     if (!ownerUid) return jsonResponse({ error: 'Conexión del AI Bridge inválida, vencida o desvinculada.' }, 401, origin);
+
+    if (action==='worker_compaction_write') {
+      if (!isUuid(body.job_id) || typeof body.token!=='string' || !/^[a-f0-9]{32}$/.test(body.token)
+        || typeof body.summary!=='string' || body.summary.trim().length<1 || body.summary.length>1600)
+        return jsonResponse({error:'Resumen inválido.'},400,origin);
+      const {data,error}=await serviceClient.rpc('ai_workspace_compaction_write',{
+        p_owner:ownerUid,p_worker:body.worker_id,p_job:body.job_id,p_token:body.token,p_summary:body.summary,
+      });
+      return error ? jsonResponse({error:'No se pudo guardar el resumen.'},409,origin) : jsonResponse({data},200,origin);
+    }
 
     if (action === 'worker_codex_usage') {
       const report = parseCodexUsage(body.report);
@@ -475,7 +485,7 @@ serve(withSupabaseAdminKeyMode(async (req) => {
           if(delegateError) return jsonResponse({error:'No se pudieron cargar los agentes autorizados.'},409,origin);
           internalAgent={...internalAgent,delegates};
         }
-        if (internalAgent && body.internal_agent_protocol !== 1)
+        if (internalAgent && body.internal_agent_protocol !== 2)
           return jsonResponse({ error:'Este agente requiere un Bridge compatible.' },409,origin);
       }
       const destination = internalAgent ? null : job.task_type === 'fb_copywriting' ? 'marketing'
@@ -493,12 +503,30 @@ serve(withSupabaseAdminKeyMode(async (req) => {
       }
 
       let providerSessionId: string | null = null;
-      if (job.chat_id && !internalAgent) {
+      let recoveryHistory: Array<{role: string; content: string}> = [];
+      if (job.chat_id && internalAgent) {
+        const { data, error } = await serviceClient.rpc('ai_agent_session_get', {
+          p_owner: ownerUid, p_worker: body.worker_id, p_job: body.job_id,
+        });
+        if (error) return jsonResponse({ error: 'No se pudo verificar la sesión del agente.' }, 409, origin);
+        providerSessionId = typeof data === 'string' ? data : null;
+          const { data: history, error: historyError } = await serviceClient.rpc('ai_agent_session_history', {
+            p_owner: ownerUid, p_worker: body.worker_id, p_job: body.job_id,
+          });
+          if (historyError) return jsonResponse({ error: 'No se pudo verificar el historial del agente.' }, 409, origin);
+          if (Array.isArray(history)) recoveryHistory = history;
+      } else if (job.chat_id) {
         const { data: chat, error: chatError } = await serviceClient.from('ai_chats')
           .select('provider_session_id')
           .eq('id', job.chat_id).eq('user_id', ownerUid).maybeSingle();
         if (chatError) return safeDbError(chatError, 400, origin);
         providerSessionId = chat?.provider_session_id ?? null;
+        // A missing local provider session also needs the persisted chat history.
+        const {data:history,error:historyError}=await serviceClient.rpc('ai_workspace_general_history',{
+          p_owner:ownerUid,p_worker:body.worker_id,p_job:body.job_id,
+        });
+        if (historyError) return jsonResponse({error:'No se pudo verificar el historial del chat.'},409,origin);
+        if (Array.isArray(history)) recoveryHistory=history;
       }
 
       let business = null;
@@ -526,13 +554,22 @@ serve(withSupabaseAdminKeyMode(async (req) => {
         totalProducts = count ?? products.length;
       }
 
+      let compaction=null;
+      if (job.chat_id && body.internal_agent_protocol===2) {
+        const {data,error}=await serviceClient.rpc('ai_workspace_compaction_snapshot',{
+          p_owner:ownerUid,p_worker:body.worker_id,p_job:body.job_id,
+        });
+        if (!error) compaction=data;
+      }
       return jsonResponse({
         include_business_context: job.include_business_context,
         include_project_context: job.include_project_context,
         model_id: internalAgent?.model ?? job.model_id ?? 'gpt-6-luna',
         reasoning_effort: internalAgent?.effort ?? job.reasoning_effort ?? 'low',
         chat_id: job.chat_id,
-        provider_session_id: internalAgent ? null : providerSessionId,
+        provider_session_id: providerSessionId,
+        recovery_history: recoveryHistory,
+        compaction,
         internal_agent: internalAgent,
         business_card_ms: businessCardMs,
         business,
@@ -545,6 +582,7 @@ serve(withSupabaseAdminKeyMode(async (req) => {
     let rpcAction: string;
     let jobId: string | null = null;
     let payload: Record<string, unknown> | null = null;
+    let restrictedAgentCompletion = false;
     switch (action) {
       case 'worker_heartbeat':
         if (body.state !== 'idle' && body.state !== 'busy') return jsonResponse({ error: 'Estado de worker inválido.' }, 400, origin);
@@ -605,9 +643,6 @@ serve(withSupabaseAdminKeyMode(async (req) => {
         if (error) return safeDbError(error, 400, origin);
         return jsonResponse({ cancel: data === true }, 200, origin);
       }
-      case 'worker_update_prepare':
-        rpcAction = 'prepare_update';
-        break;
       case 'worker_start':
         rpcAction = 'start';
         break;
@@ -628,8 +663,9 @@ serve(withSupabaseAdminKeyMode(async (req) => {
             p_action:'complete', p_owner:ownerUid, p_worker:body.worker_id, p_job:body.job_id,
           });
           if (error) return jsonResponse({ error:'La configuración del agente cambió antes de guardar.' },409,origin);
-          if (data?.restricted && (body.session_id || (Array.isArray(body.action_request_ids) && body.action_request_ids.length)))
-            return jsonResponse({ error:'El agente no puede guardar sesiones ni propuestas de escritura.' },403,origin);
+          restrictedAgentCompletion = data?.restricted === true;
+          if (restrictedAgentCompletion && typeof body.session_id !== 'string')
+            return jsonResponse({ error:'El agente requiere una sesión válida.' },403,origin);
         }
         rpcAction = 'complete';
         jobId = body.job_id;
@@ -653,7 +689,12 @@ serve(withSupabaseAdminKeyMode(async (req) => {
         .select('chat_id').eq('id', jobId).eq('user_id', ownerUid).maybeSingle();
       if (chatJobError) return safeDbError(chatJobError, 400, origin);
       if (chatJob?.chat_id) {
-        const { data: chatResult, error: chatFinishError } = await serviceClient.rpc('ai_bridge_finish_chat_job_with_actions', {
+        const { data: chatResult, error: chatFinishError } = restrictedAgentCompletion
+          ? await serviceClient.rpc('ai_agent_session_finish', {
+            p_owner: ownerUid, p_worker: body.worker_id, p_job: jobId,
+            p_output: payload?.output, p_session: payload?.session_id, p_actions: payload?.action_request_ids ?? [],
+          })
+          : await serviceClient.rpc('ai_bridge_finish_chat_job_with_actions', {
           p_owner: ownerUid,
           p_worker_id: body.worker_id,
           p_job_id: jobId,
@@ -861,21 +902,50 @@ serve(withSupabaseAdminKeyMode(async (req) => {
     if (chatError) return safeDbError(chatError, 400, origin);
     if (!chat) return jsonResponse({ error: 'No se encontró el chat.' }, 404, origin);
 
-    const [{ data: descendingMessages, error: messagesError }, { data: jobs, error: jobsError }, { data: toolCalls, error: toolCallsError }] = await Promise.all([
+    // Earlier pages use the database timestamp and id as a stable cursor.
+    const before=body.before as {id?:unknown;created_at?:unknown}|null|undefined;
+    if(before!==undefined){
+      if(!before || typeof before!=='object' || !isUuid(before.id) || typeof before.created_at!=='string'
+        || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|\+00:00)$/.test(before.created_at)
+        || !Number.isFinite(Date.parse(before.created_at))) return jsonResponse({error:'Cursor inválido.'},400,origin);
+      const {data:page,error}=await userClient.from('ai_chat_messages')
+        .select('id, job_id, role, content, created_at, action_request_ids').eq('chat_id',body.chat_id)
+        .or(`created_at.lt.${before.created_at},and(created_at.eq.${before.created_at},id.lt.${before.id})`)
+        .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(51);
+      if(error)return safeDbError(error,400,origin);
+      const messages=(page??[]).slice(0,50).reverse();
+      const ids=[...new Set(messages.map(m=>m.job_id))];
+      const actions=[...new Set(messages.flatMap(m=>Array.isArray(m.action_request_ids)?m.action_request_ids.filter(isUuid):[]))];
+      const [jobRows,toolRows,actionRows]=await Promise.all([
+        ids.length?userClient.from('ai_jobs').select('id, provider, status, error, created_at, include_business_context, include_project_context, chat_history_count, timings').in('id',ids):Promise.resolve({data:[],error:null}),
+        ids.length?userClient.from('ai_tool_calls').select('id, job_id, tool, ok, row_count, error, created_at, deliverable').in('job_id',ids).order('created_at',{ascending:true}):Promise.resolve({data:[],error:null}),
+        actions.length?userClient.from('ai_action_requests').select('id, action_key, source, params, draft_content, status:action_state, result, undo, expires_at, executed_at, error, created_at').in('id',actions).neq('action_key','facebook.publish_product'):Promise.resolve({data:[],error:null}),
+      ]);
+      const failure=jobRows.error??toolRows.error??actionRows.error;
+      if(failure)return safeDbError(failure,400,origin);
+      const jobs=(jobRows.data??[]).map(j=>({...j,tool_calls:(toolRows.data??[]).filter(t=>t.job_id===j.id)}));
+      return jsonResponse({messages,jobs,action_requests:actionRows.data??[],has_older:(page??[]).length>50},200,origin);
+    }
+
+    const [{ data: descendingMessages, error: messagesError }, { data: jobs, error: jobsError }] = await Promise.all([
       userClient.from('ai_chat_messages')
         .select('id, job_id, role, content, created_at, action_request_ids')
-        .eq('chat_id', body.chat_id).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100),
+        .eq('chat_id', body.chat_id).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(101),
       userClient.from('ai_jobs')
         .select('id, provider, status, error, created_at, include_business_context, include_project_context, chat_history_count, timings')
         .eq('chat_id', body.chat_id).order('created_at', { ascending: false }).limit(100),
-      userClient.from('ai_tool_calls')
-        .select('job_id, tool, ok, row_count, error, created_at')
-        .eq('chat_id', body.chat_id).order('created_at', { ascending: true }).limit(4000),
     ]);
     if (messagesError) return safeDbError(messagesError, 400, origin);
     if (jobsError) return safeDbError(jobsError, 400, origin);
-    if (toolCallsError) return safeDbError(toolCallsError, 400, origin);
-    const actionRequestIds = [...new Set((descendingMessages ?? []).flatMap((message) =>
+    const jobIds=(jobs??[]).map(job=>job.id);
+    const {data:toolCalls,error:toolCallsError}=jobIds.length
+      ? await userClient.from('ai_tool_calls').select('id, job_id, tool, ok, row_count, error, created_at, deliverable')
+        .in('job_id',jobIds).order('created_at',{ascending:true}).limit(4000)
+      : {data:[],error:null};
+    if(toolCallsError)return safeDbError(toolCallsError,400,origin);
+    const hasOlder=(descendingMessages??[]).length>100;
+    const currentMessages=(descendingMessages??[]).slice(0,100);
+    const actionRequestIds = [...new Set(currentMessages.flatMap((message) =>
       Array.isArray(message.action_request_ids) ? message.action_request_ids.filter(isUuid) : []))].slice(0, 100);
     let actionRequests: Array<Record<string, unknown>> = [];
     if (actionRequestIds.length) {
@@ -888,7 +958,8 @@ serve(withSupabaseAdminKeyMode(async (req) => {
     const toolCallsByJob = new Map<string, Array<Record<string, unknown>>>();
     for (const call of toolCalls ?? []) {
       const existing = toolCallsByJob.get(call.job_id) ?? [];
-      existing.push({ tool: call.tool, ok: call.ok, row_count: call.row_count, error: call.error, created_at: call.created_at });
+      existing.push({ id:call.id, tool: call.tool, ok: call.ok, row_count: call.row_count, error: call.error,
+        created_at: call.created_at, deliverable:call.deliverable });
       toolCallsByJob.set(call.job_id, existing);
     }
     const jobsWithToolCalls = (jobs ?? []).map((job) => ({ ...job, tool_calls: toolCallsByJob.get(job.id) ?? [] }));
@@ -903,7 +974,7 @@ serve(withSupabaseAdminKeyMode(async (req) => {
     }
     return jsonResponse({
       chat,
-      messages: (descendingMessages ?? []).reverse(),
+      messages: currentMessages.reverse(), has_older:hasOlder,
       jobs: jobsWithToolCalls.reverse(),
       action_requests: actionRequests,
       stream,

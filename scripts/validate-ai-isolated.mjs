@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { chmod, copyFile, lstat, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
-import { constants, existsSync } from 'node:fs';
+import { constants, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve, relative, isAbsolute, sep } from 'node:path';
@@ -171,9 +171,16 @@ enabled = false
 export function preflight(runCommand=command) {
   const missing=[];
   try{runCommand('docker',['--version'],{timeout:15000});}catch{missing.push('docker');}
+  let cliHome;
   try {
-    if(!existsSync(cliEntry)||supabase(['--version'],safeEnv(),15000).trim()!==cliVersion) missing.push('npm_supabase');
+    // The CLI initializes its local telemetry configuration even for --version.
+    // Keep that write in a disposable directory instead of the user's home.
+    cliHome=mkdtempSync(join(tmpdir(),'riva-supabase-preflight-'));
+    const env={...safeEnv(),HOME:cliHome,USERPROFILE:cliHome,APPDATA:cliHome,LOCALAPPDATA:cliHome,
+      SUPABASE_TELEMETRY_DISABLED:'1',DO_NOT_TRACK:'1'};
+    if(!existsSync(cliEntry)||supabase(['--version'],env,15000).trim()!==cliVersion) missing.push('npm_supabase');
   } catch {missing.push('npm_supabase');}
+  finally {if(cliHome) rmSync(cliHome,{recursive:true,force:true,maxRetries:3,retryDelay:100});}
   if(missing.length) return {ready:false,reason:'missing_tools',missing};
   let endpoint;
   try {
@@ -679,28 +686,35 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   try {
     const out=await validateIsolated({run:args.includes('--run'),luna:args.includes('--luna'),browser:args.includes('--browser'),
       closure:args.includes('--closure'),versionClosure:args.includes('--version-closure')});
-    diagnosticPhase='report';
-    const dir=join(homedir(),'.rivastock-ai-bridge','validation','integral');
-    if(!outsideRepo(dir)) throw new Error('output_must_be_outside_repository');
-    await mkdir(dir,{recursive:true,mode:0o700});
-    const file=join(dir,randomUUID()+'.json');
-    await writeFile(file,JSON.stringify(out,null,2)+'\n',{mode:0o600,flag:'wx'});
-    const counts={}; for(const s of out.scenarios) counts[s.isolated.status]=(counts[s.isolated.status]??0)+1;
-    process.stdout.write(JSON.stringify({report:file,environment:out.environment.status,
-      reason:out.environment.reason??null,missing:out.environment.missing??[],migrations:out.isolated_migrations_checked,provider:out.provider.status,
-      worker_luna:out.worker_luna.status,browser:out.browser.status,scheduler:out.scheduler.status,scenarios:out.scenarios.length,isolated:counts,
-      directed_closure:out.directed_closure.status,version_closure:out.version_closure,integral_acceptance:false},null,2)+'\n');
-    if(args.includes('--check')&&!out.environment.ready) process.exitCode=1;
-    if(args.includes('--run') && (out.environment.status!=='completed'||out.environment.cleanup||out.scenarios.some(s=>s.isolated.status==='failed')
-      || (args.includes('--luna')&&out.worker_luna.status!=='passed_isolated_flow')
-      || out.scheduler.status==='failed'
-      || (args.includes('--browser')&&out.browser.status!=='passed_isolated_flow'))) process.exitCode=1;
-    if(args.includes('--closure')&&out.directed_closure.status!=='passed_directed_checks')
-      process.exitCode=out.directed_closure.status==='blocked'?2:1;
-    if(args.includes('--run') && !args.includes('--closure') && !args.includes('--version-closure') && !process.exitCode && out.scenarios.some(s=>s.integral_status==='pending')) process.exitCode=2;
-    if(args.includes('--version-closure') && (out.version_closure.status!=='passed_isolated_flow'||out.environment.cleanup))
-      process.exitCode=out.version_closure.status==='blocked'?2:1;
-    if(args.includes('--luna')&&out.provider.status!=='attention_24_passed') process.exitCode=1;
+    // A preflight is read-only and must also work when the user's home is protected.
+    if(args.includes('--check')) {
+      process.stdout.write(JSON.stringify({environment:out.environment,migrations:out.isolated_migrations_checked,
+        source_tree:out.source_tree,working_tree_clean:!command('git',['-C',root,'status','--porcelain']).trim(),
+        integral_acceptance:false},null,2)+'\n');
+      if(!out.environment.ready) process.exitCode=1;
+    } else {
+      diagnosticPhase='report';
+      const dir=join(homedir(),'.rivastock-ai-bridge','validation','integral');
+      if(!outsideRepo(dir)) throw new Error('output_must_be_outside_repository');
+      await mkdir(dir,{recursive:true,mode:0o700});
+      const file=join(dir,randomUUID()+'.json');
+      await writeFile(file,JSON.stringify(out,null,2)+'\n',{mode:0o600,flag:'wx'});
+      const counts={}; for(const s of out.scenarios) counts[s.isolated.status]=(counts[s.isolated.status]??0)+1;
+      process.stdout.write(JSON.stringify({report:file,environment:out.environment.status,
+        reason:out.environment.reason??null,missing:out.environment.missing??[],migrations:out.isolated_migrations_checked,provider:out.provider.status,
+        worker_luna:out.worker_luna.status,browser:out.browser.status,scheduler:out.scheduler.status,scenarios:out.scenarios.length,isolated:counts,
+        directed_closure:out.directed_closure.status,version_closure:out.version_closure,integral_acceptance:false},null,2)+'\n');
+      if(args.includes('--run') && (out.environment.status!=='completed'||out.environment.cleanup||out.scenarios.some(s=>s.isolated.status==='failed')
+        || (args.includes('--luna')&&out.worker_luna.status!=='passed_isolated_flow')
+        || out.scheduler.status==='failed'
+        || (args.includes('--browser')&&out.browser.status!=='passed_isolated_flow'))) process.exitCode=1;
+      if(args.includes('--closure')&&out.directed_closure.status!=='passed_directed_checks')
+        process.exitCode=out.directed_closure.status==='blocked'?2:1;
+      if(args.includes('--run') && !args.includes('--closure') && !args.includes('--version-closure') && !process.exitCode && out.scenarios.some(s=>s.integral_status==='pending')) process.exitCode=2;
+      if(args.includes('--version-closure') && (out.version_closure.status!=='passed_isolated_flow'||out.environment.cleanup))
+        process.exitCode=out.version_closure.status==='blocked'?2:1;
+      if(args.includes('--luna')&&out.provider.status!=='attention_24_passed') process.exitCode=1;
+    }
   } catch(error) {
     process.stderr.write('Validación bloqueada: '+(/^[a-z_]+(?::[a-z]+)?$/.test(error.message)?error.message:'validation_failed')+'\n');
     const code=['ENOENT','EACCES','EPERM','ENOSPC','EINVAL'].includes(error.code)?error.code:'other';

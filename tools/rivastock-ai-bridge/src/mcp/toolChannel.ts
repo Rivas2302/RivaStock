@@ -71,7 +71,9 @@ export async function createToolChannel(options: ToolChannelOptions): Promise<To
           if (isCancelled()) break;
           const requestId = response && typeof response === 'object'
             ? (response as { data?: { request_id?: unknown } }).data?.request_id : null;
-          if (typeof requestId === 'string' && /^[0-9a-f-]{36}$/i.test(requestId)) requestIds.push(requestId);
+          if (typeof requestId === 'string' && /^[0-9a-f-]{36}$/i.test(requestId)) {
+            if (!requestIds.includes(requestId)) requestIds.push(requestId);
+          }
           else failedProposal = true;
         }
       }

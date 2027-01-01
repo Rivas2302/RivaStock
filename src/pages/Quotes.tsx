@@ -70,6 +70,7 @@ export default function Quotes() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [catalogConfig, setCatalogConfig] = useState<CatalogConfig | null>(null);
   const [loading, setLoading] = useState(true);
+  const openedQuoteLink=useRef<string|null>(null);
   const [saving, setSaving] = useState(false);
 
   // List filters
@@ -180,6 +181,16 @@ export default function Quotes() {
   useEffect(() => () => {
     if (previewPdfUrl) URL.revokeObjectURL(previewPdfUrl);
   }, [previewPdfUrl]);
+
+  useEffect(()=>{
+    const id=searchParams.get('quote');
+    if(!id){openedQuoteLink.current=null;return;}
+    if(loading||openedQuoteLink.current===id)return;
+    const quote=quotes.find(item=>item.id===id);
+    if(!quote)return;
+    openedQuoteLink.current=id;
+    setPreviewQuote(quote);setPreviewUsesForm(false);setPreviewTab('customer');setIsPreviewOpen(true);setIsModalOpen(false);
+  },[loading,quotes,searchParams]);
 
   const filteredCustomers = useMemo(() => {
     const q = clientSearch.trim().toLocaleLowerCase('es-AR');

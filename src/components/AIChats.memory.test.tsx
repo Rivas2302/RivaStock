@@ -17,6 +17,15 @@ const mocks = vi.hoisted(() => ({
   undoAIMemoryEvent: vi.fn(),
 }));
 
+vi.mock('../AuthContext', () => ({ useAuth: () => ({ ownerUid: 'test-owner' }) }));
+vi.mock('../lib/aiWorkspaceChats', () => ({
+  listWorkspaceAgents: async () => ({ profiles: [] }),
+  listWorkspaceChats: async () => ({ chats: [], has_more: false, next_offset: 0 }),
+  organizeWorkspaceChat: vi.fn(),
+  sendNewAgentChat: vi.fn(),
+}));
+vi.mock('./ai/ChatAgentBinding', () => ({ default: () => null }));
+
 vi.mock('../hooks/useBusinessWriteAccess', () => ({
   useBusinessWriteAccess: () => ({ canWrite: mocks.canWrite, isSuspended: !mocks.canWrite, loading: false, error: null }),
 }));
@@ -91,7 +100,7 @@ describe('AIChats memory activity', () => {
     expect(host.textContent).toContain('Recordé 1 dato');
     expect(host.textContent).toContain('Codex consulta Conocimientos cuando hace falta');
 
-    await click([...host.querySelectorAll('button')].find((button) => button.textContent?.includes('Ver')) as HTMLButtonElement);
+    await click([...host.querySelectorAll('button')].find((button) => button.textContent?.trim()==='Ver') as HTMLButtonElement);
     expect(onOpenMemory).toHaveBeenCalledWith(MEMORY_ID);
     await click([...host.querySelectorAll('button')].find((button) => button.textContent?.includes('Deshacer')) as HTMLButtonElement);
     expect(mocks.undoAIMemoryEvent).toHaveBeenCalledWith(EVENT_ID);

@@ -71,6 +71,12 @@ beforeAll(async () => {
       || file === '20261228234000_ai_catalog_typo_fallback.sql'
       // The catalog budget wrapper depends on the AI context chain, exercised in isolated Supabase.
       || file === '20261229000600_ai_catalog_budget_notice.sql'
+      // Workspace contracts use their dedicated PostgreSQL fixture.
+      || file === '20261231190000_ai_workspace_agent_sessions.sql'
+      || file === '20261231190100_ai_workspace_chat_organization.sql'
+      || file === '20261231190200_ai_workspace_simulation_diagnostics.sql'
+      || file === '20261231190300_ai_workspace_chat_compaction.sql'
+      || file === '20261231190400_ai_workspace_agent_corrections.sql'
       || file === '20261112211000_i53_confirmed_actions_and_timings.sql'
       || file === '20261112222454_i53_stage4_relevance_and_errors.sql'
       || file === '20261103225950_platform_suspension_write_guards.sql'

@@ -4,7 +4,6 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { Bot, Check, ChevronRight, Clock3, Copy, Database, Download, Loader2, Monitor, ShieldAlert, Sparkles, Trash2, Zap } from 'lucide-react';
 import { useAuth } from '../AuthContext';
 import { useBusinessWriteAccess } from '../hooks/useBusinessWriteAccess';
-import AIChats from '../components/AIChats';
 import AISectionNavigation, { AISectionTabs, getAIHubView } from '../components/ai/AISectionNavigation';
 import ConnectionBadge from '../components/ai/ConnectionBadge';
 import CodexUsagePanel from '../components/ai/CodexUsagePanel';
@@ -47,6 +46,7 @@ import { startVisiblePolling } from '../lib/visiblePolling';
 import type { Product } from '../types';
 
 const AIMemory = lazyWithRetry('src/components/AIMemory.tsx', () => import('../components/AIMemory'));
+const AIChats = lazyWithRetry('src/components/AIChats.tsx', () => import('../components/AIChats'));
 const MobileAIHubNavigation = lazyWithRetry('src/components/ai/MobileAIHubNavigation.tsx', () => import('../components/ai/MobileAIHubNavigation'));
 const AIActionInbox = lazyWithRetry('src/components/ai/AIActionInbox.tsx', () => import('../components/ai/AIActionInbox'));
 const AIFunctionSettings = lazyWithRetry('src/components/ai/AIFunctionSettings.tsx', () => import('../components/ai/AIFunctionSettings'));
@@ -663,8 +663,8 @@ export default function AIHub() {
       <header className="hidden flex-wrap items-center justify-between gap-4 lg:flex">
         <div>
           <p className="mb-1 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--brand)]"><Sparkles size={15}/>RivaStock AI</p>
-          <h2 className="page-heading text-2xl font-bold md:text-3xl">Centro de IA</h2>
-          <p className="mt-1 text-sm text-[var(--ink-muted)]">Chats, tareas y conocimiento de tu negocio en un solo lugar.</p>
+            <h2 className="page-heading text-2xl font-bold md:text-3xl">Espacio de IA</h2>
+            <p className="mt-1 text-sm text-[var(--ink-muted)]">Chats, agentes y conocimiento de tu negocio.</p>
         </div>
         <button type="button" onClick={() => navigateView('connection')} className="inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm font-semibold shadow-sm transition hover:border-[var(--line-strong)]" aria-label={`Estado de la PC: ${bridgeState === null ? 'consultando' : bridgeState === 'idle' ? 'conectada' : bridgeState === 'busy' ? 'ocupada' : 'desconectada'}. Abrir conexión`}>
           <ConnectionBadge state={bridgeState}/>
@@ -685,18 +685,20 @@ export default function AIHub() {
         {to:'/ia?view=connection',label:'Conexión del Bridge'}, {to:'/ia/conocimientos/admin',label:'Administración de conocimientos'},
       ]}/></div>}
 
-      {view === 'chats' && <AIChats
-        initialChatId={window.innerWidth < 1024
-          ? (searchParams.get('chat') === 'new' ? 'new' : searchParams.get('chat') ?? sourceChatId)
-          : sourceChatId}
+      {view === 'chats' && <Suspense fallback={<p role="status" className="py-8 text-sm text-[var(--ink-muted)]">Cargando chats.</p>}><AIChats
+        initialChatId={searchParams.get('chat') ?? sourceChatId}
         bridgeState={bridgeState}
         onMobileConversationOpenChange={setMobileChatFullScreen}
         onOpenMobileChat={openMobileChat}
         onStartMobileChat={startMobileChat}
         onBackMobileChat={backFromMobileChat}
         onMobileChatCreated={(chatId) => setMobileChatLocation(chatId, true)}
+        onChatLocationChange={(chatId) => {
+          setSourceChatId(null);
+          setSearchParams(current=>{const next=new URLSearchParams(current);next.delete('view');next.set('chat',chatId);return next;});
+        }}
         onOpenMemory={(memoryId) => { setSelectedMemoryId(memoryId); navigateView('memory'); }}
-      />}
+      /></Suspense>}
 
       {view === 'library' && <Suspense fallback={null}><AIWorkspace/></Suspense>}
 

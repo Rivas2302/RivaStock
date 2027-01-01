@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import type { AIChatActionRequest } from './aiActions';
+import type { ToolDeliverable } from '../../supabase/functions/_shared/aiToolDeliverable';
 
 export type AIProviderId = 'mock' | 'codex' | 'claude';
 export type CodexModelId = 'gpt-6-luna' | 'gpt-6.1-sol' | 'gpt-6-astra';
@@ -133,11 +134,13 @@ export interface AIChatJob {
 }
 
 export interface AIChatToolCall {
+  id?: string;
   tool: string;
   ok: boolean;
   row_count: number | null;
   error: string | null;
   created_at: string;
+  deliverable?: ToolDeliverable | null;
 }
 
 export interface AIJobStream {
@@ -152,6 +155,7 @@ export interface AIChatDetail {
   chat: AIChat;
   messages: AIChatMessage[];
   jobs: AIChatJob[];
+  has_older?: boolean;
   stream?: AIJobStream | null;
   action_requests?: AIChatActionRequest[];
 }
@@ -273,6 +277,13 @@ export async function getAIChats(): Promise<AIChat[]> {
 export async function getAIChat(chatId: string): Promise<AIChatDetail> {
   return invoke({ action: 'chat_get', chat_id: chatId });
 }
+
+export function getAIChatHistory(chatId:string,before:Pick<AIChatMessage,'id'|'created_at'>):Promise<
+  Pick<AIChatDetail,'messages'|'jobs'|'action_requests'> & {has_older:boolean}
+> {
+  return invoke({action:'chat_get',chat_id:chatId,before:{id:before.id,created_at:before.created_at}});
+}
+
 
 export async function stopAIChatJob(jobId: string): Promise<boolean> {
   const result = await invoke<{ stopped: boolean }>({ action: 'chat_stop', job_id: jobId });
