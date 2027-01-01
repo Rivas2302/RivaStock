@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { rpc } from '../../lib/omnichannel/api';
 import TeachingManagementCard, { type ManagedTeaching } from './TeachingManagementCard';
 import TeachingCorrectionCard from './TeachingCorrectionCard';
+import AttentionResponseProfile from './AttentionResponseProfile';
 
 type Turn = ManagedTeaching;
 type Assignment = { teaching_id: string; version_id: string; destination: string };
@@ -98,6 +99,7 @@ export default function LearnedTeachings() {
     <h2 className="text-lg font-bold">Lo aprendido</h2>
     <p className="text-sm text-[var(--ink-muted)]">Gestioná el texto, las áreas de uso y el vencimiento de cada enseñanza. Cada área consulta solo las versiones autorizadas.</p>
     {notice && <p role="status" className="text-sm">{notice}</p>}
+    <AttentionResponseProfile/>
     <section className="space-y-2 rounded-xl border border-[var(--line)] p-4">
       <h3 className="font-semibold">Atención unificada</h3>
       <p className="text-sm text-[var(--ink-muted)]">
@@ -130,6 +132,9 @@ export default function LearnedTeachings() {
         if(ok)window.setTimeout(()=>document.getElementById('correcciones-pendientes')?.scrollIntoView?.({block:'start',behavior:'smooth'}),0);
         return ok;
       }}
+      onDirect={(expected,content)=>manage('ai_teaching_edit_active',{
+        p_version:t.id,p_expected:expected,p_content:content,
+      },'Enseñanza actualizada. Se conservaron sus destinos y vencimiento.')}
       onExpiry={(expected,expiry)=>manage('ai_teaching_management',{
         p_action:'expiry',p_version:t.id,p_expected_expiry:expected,p_expiry:expiry,
       },'Configuración de vencimiento guardada.')}
