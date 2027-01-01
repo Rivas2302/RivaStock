@@ -331,11 +331,6 @@ function runIsolatedProbe(network,nonce,project,sql) {
   if(result.error||result.status!==0) throw new Error('isolated_version_probe_failed');
 }
 async function applyIsolatedMigrations(network,nonce,project,directory,selectedFiles=null) {
-  // Apply a short incremental batch one file at a time, as the migration runner does.
-  if(selectedFiles && selectedFiles.length>1 && selectedFiles.length<=12) {
-    for(const file of selectedFiles) await applyIsolatedMigrations(network,nonce,project,directory,[file]);
-    return;
-  }
   const database=isolatedDatabase(network,nonce,project);
   const available=(await readdir(directory)).sort();
   const files=selectedFiles??available;
@@ -346,14 +341,11 @@ async function applyIsolatedMigrations(network,nonce,project,directory,selectedF
   for(const file of files) {
     if(!/^\d+_[a-zA-Z0-9_]+\.sql$/.test(file)) throw new Error('unexpected_migration');
     const sql=await readFile(join(directory,file),'utf8');
-    const traceGuard=file==='20990101000000_riva_ai_isolated_guard.sql';
-    if(traceGuard) {chunks.push('\\set ECHO queries\n');line++;}
     positions.push({file,start:line+1});
     chunks.push(`\\echo RIVA_AI_MIGRATION_${file}\n`,sql,'\n');
     line+=2+(sql.match(/\n/g)?.length??0);
   }
-  const guardOnly=files.includes('20990101000000_riva_ai_isolated_guard.sql');
-  const result=spawnSync('docker',['exec','-i',database,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1' ,'-f','-'],{
+  const result=spawnSync('docker',['exec','-i',database,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{
     input:chunks.join(''),encoding:'utf8',env:safeEnv(),windowsHide:true,timeout:600000,maxBuffer:32*1024*1024});
   if(result.error||result.status!==0) {
     const error=new Error('isolated_migration_failed');
@@ -369,11 +361,7 @@ async function applyIsolatedMigrations(network,nonce,project,directory,selectedF
       [/syntax error at end of input/i,'unexpected_end'],[/syntax error at or near/i,'syntax_near'],
       [/cannot insert multiple commands/i,'multiple_commands'],[/syntax error/i,'syntax']].find(([re])=>re.test(detail))?.[1];
     const token=detail.match(/at or near ["']([^"'\r\n]{1,80})["']/i)?.[1];
-    const guardContext=position?.file==='20990101000000_riva_ai_isolated_guard.sql'
-      ? (result.stderr??'').match(/^LINE \d+:\s*([^\r\n]+)/m)?.[1]?.replace(/'[^']*'/g,"'[redacted]'").slice(0,180) : null;
-    const guardLastSql=guardOnly ? (result.stderr??'').match(/ERROR:[\s\S]*/)?.[0]?.slice(0,1400)
-      .replace(/'(?:''|[^'])*'/g,"'[redacted]'").replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi,'[redacted]') : null;
-    error.diagnostic={operation:'psql_migrations',...(guardLastSql?{guard_last_sql:guardLastSql}:{}),...(guardContext?{guard_context:guardContext}:{}),...(markers.length?{last_migration:markers.at(-1)[1]}:{}),
+    error.diagnostic={operation:'psql_migrations',...(markers.length?{last_migration:markers.at(-1)[1]}:{}),
       ...(state?{sqlstate:state}:{}),...(position?{line:localLine-position.start+1}:{}),
       ...(kind?{kind}:{}),...(words?{words}:{}),...(token?{token_sha256:createHash('sha256').update(token).digest('hex').slice(0,16)}:{})};
     throw error;
