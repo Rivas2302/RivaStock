@@ -80,7 +80,7 @@ REVOKE ALL ON FUNCTION public.omni_suggestion_context_before_delivery_followup(u
   FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION public.omni_suggestion_context_v2(p_owner uuid,p_worker uuid,p_id uuid,p_payload jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,extensions,pg_temp AS $$
-DECLARE conversation uuid; selected jsonb; result jsonb; products jsonb; state jsonb; question text;
+DECLARE conversation uuid; selected jsonb; result jsonb; matched jsonb; state jsonb; question text; stock_page jsonb;
 BEGIN
   SELECT s.conversation_id INTO conversation FROM omni_suggestions s
     WHERE s.id=p_id AND s.owner_uid=p_owner AND s.worker_id=p_worker
@@ -92,18 +92,23 @@ BEGIN
   IF selected IS NULL THEN
     RETURN omni_suggestion_context_before_delivery_followup(p_owner,p_worker,p_id,p_payload);
   END IF;
-  -- Keep the original question for policy selection and delivery checks.
-  result:=omni_suggestion_context_before_delivery_followup(p_owner,p_worker,p_id,
-    p_payload||jsonb_build_object('question',selected->>'nombre','original_question',question));
+  -- Preserve the customer's question for policy, skill and delivery checks.
+  result:=omni_suggestion_context_before_delivery_followup(p_owner,p_worker,p_id,p_payload);
   IF result IS NULL THEN RETURN NULL; END IF;
-  SELECT coalesce(jsonb_agg(p),'[]'::jsonb) INTO products
-    FROM jsonb_array_elements(coalesce(result->'products','[]'::jsonb)) p
-    WHERE p->>'id'=selected->>'id';
+  stock_page:=ai_omni_stock_page(p_owner,'quiero ver '||(selected->>'nombre'),conversation);
+  SELECT coalesce(jsonb_agg(e.value||jsonb_build_object('category',left(coalesce(p.category,''),100),
+    'description',left(coalesce(p.description,''),600)) ORDER BY e.ordinality),'[]'::jsonb) INTO matched
+    FROM jsonb_array_elements(coalesce(stock_page->'products','[]'::jsonb)) WITH ORDINALITY e(value,ordinality)
+    JOIN products p ON p.user_id=p_owner AND p.id=(e.value->>'id')::uuid
+    WHERE p.id::text=selected->>'id' AND p.stock>0 AND NOT coalesce(p.catalog_only,false);
   state:=CASE WHEN jsonb_typeof(result->'task_state')='object' THEN result->'task_state' ELSE '{}'::jsonb END;
-  result:=result||jsonb_build_object('products',products,'task_state',state||jsonb_build_object(
+  result:=result||jsonb_build_object('products',matched,'task_state',(state-'search_notice')||jsonb_build_object(
     'producto_seleccionado',selected->>'nombre',
     'seguimiento_entrega','El cliente pregunta por retiro o envío de este producto. Usá las políticas aprobadas disponibles. Si faltan datos, pedí solo los necesarios para confirmar las opciones. No confirmes un envío o retiro sin evidencia.'));
-  UPDATE omni_suggestions SET sources=coalesce(sources,'{}'::jsonb)||jsonb_build_object('products',products)
+  UPDATE omni_suggestions SET sources=coalesce(sources,'{}'::jsonb)||jsonb_build_object('products',matched)
+    || CASE WHEN sources ? 'stockQuery' THEN jsonb_build_object('stockQuery',stock_page->>'stockQuery',
+      'stockSeen',coalesce((SELECT jsonb_agg(x->>'id') FROM jsonb_array_elements(matched) x),'[]'::jsonb))
+      ELSE '{}'::jsonb END
     WHERE id=p_id AND owner_uid=p_owner AND worker_id=p_worker AND status='processing';
   RETURN result;
 END $$;
