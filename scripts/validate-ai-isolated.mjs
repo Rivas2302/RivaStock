@@ -361,8 +361,13 @@ async function applyIsolatedMigrations(network,nonce,project,directory,selectedF
       [/syntax error at end of input/i,'unexpected_end'],[/syntax error at or near/i,'syntax_near'],
       [/cannot insert multiple commands/i,'multiple_commands'],[/syntax error/i,'syntax']].find(([re])=>re.test(detail))?.[1];
     const token=detail.match(/at or near ["']([^"'\r\n]{1,80})["']/i)?.[1];
+    const guardHint=position?.file.endsWith('_riva_ai_isolated_guard.sql') && localLine
+      ? (await readFile(join(directory,position.file),'utf8')).split('\n')
+        .slice(Math.max(0,localLine-position.start-2),localLine-position.start+2)
+        .map(line=>line.replace(/'(?:''|[^'])*'/g,"'?'").replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi,'?').slice(0,160)).join(' | ')
+      : null;
     error.diagnostic={operation:'psql_migrations',...(markers.length?{last_migration:markers.at(-1)[1]}:{}),
-      ...(state?{sqlstate:state}:{}),...(position?{line:localLine-position.start+1}:{}),
+      ...(state?{sqlstate:state}:{}),...(position?{line:localLine-position.start+1}:{}),...(guardHint?{guard_hint:guardHint}:{}),
       ...(kind?{kind}:{}),...(words?{words}:{}),...(token?{token_sha256:createHash('sha256').update(token).digest('hex').slice(0,16)}:{})};
     throw error;
   }
