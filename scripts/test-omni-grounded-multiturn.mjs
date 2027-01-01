@@ -52,7 +52,7 @@ before(async()=>{
   `);
   const migration=await readFile(new URL('../supabase/migrations/20270101211314_omni_semantic_conversation.sql',import.meta.url),'utf8');
   await db.exec(migration);
-  await db.exec(await readFile(new URL('../supabase/migrations/20270101214100_omni_grounded_multiturn_replies.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20270101214934_omni_grounded_multiturn_replies.sql',import.meta.url),'utf8'));
   await db.exec(`CREATE OR REPLACE FUNCTION public.omni_suggestion_worker(p_action text,p_owner uuid,p_worker uuid,p_id uuid DEFAULT NULL::uuid,p_payload jsonb DEFAULT '{}'::jsonb) RETURNS jsonb LANGUAGE plpgsql AS $stub$ BEGIN UPDATE omni_suggestions SET status=CASE WHEN p_action='complete' THEN 'ready' ELSE 'failed' END,answer=p_payload->>'answer',worker_id=NULL,lease_until=NULL WHERE id=p_id; RETURN '{"ok":true}'::jsonb; END $stub$`);
 }, {timeout:60000});
 after(async()=>{await db?.close();});
