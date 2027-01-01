@@ -1,4 +1,3 @@
-BEGIN;
 -- Business-owned response preferences. Security, tenant boundaries and verified
 -- commercial facts remain enforced independently of response style.
 CREATE TABLE public.ai_attention_response_profiles (
@@ -445,4 +444,3 @@ REVOKE ALL ON FUNCTION public.ai_teaching_simulation_worker(text,uuid,uuid,uuid,
 GRANT EXECUTE ON FUNCTION public.ai_teaching_simulation_worker(text,uuid,uuid,uuid,jsonb) TO service_role;
 
 NOTIFY pgrst,'reload schema';
-COMMIT;
