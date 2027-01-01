@@ -1,4 +1,5 @@
 import { buildTeachingContext } from './teachingContext.ts';
+import { withTeachingImage } from './omnichannel/teachingImage.ts';
 import { randomUUID } from 'node:crypto';
 import { availableParallelism } from 'node:os';
 import { mkdir, open } from 'node:fs/promises';
@@ -272,7 +273,7 @@ async function executeJob(job: AIJob): Promise<void> {
     const projectFiles = !jobContext.internal_agent && jobContext.include_project_context && taskSecurity.allow_project_root
       ? await collectProjectContext(config.projectRootDirectory) : [];
     const provider = providerFor(job.provider, config);
-    await executeTextGeneration({
+    const generate = (images:Array<{id:string;path:string}> = []) => executeTextGeneration({
       job,
       provider,
       signal: controller.signal,
@@ -329,6 +330,7 @@ async function executeJob(job: AIJob): Promise<void> {
         enqueueTiming('context_ready_at', contextReadyElapsedMs);
       },
       providerOptions: {
+        ...(images.length ? {images} : {}),
           workspace_chat: Boolean(jobContext.chat_id),
         restricted_agent: Boolean(jobContext.internal_agent),
         restricted_tools: jobContext.internal_agent?.tools,
@@ -356,6 +358,8 @@ async function executeJob(job: AIJob): Promise<void> {
       },
       log: (message) => process.stderr.write(`[AI Bridge] ${message}\n`),
     });
+    if(jobContext.image_url) await withTeachingImage(jobContext.image_url,config.endpoint,fetch,generate);
+    else await generate();
     if (controller.signal.aborted) throw new Error('La tarea fue interrumpida antes de completarse.');
     if (isChatTextJob) {
       const createdAt = Date.parse(job.timings?.created_at ?? job.created_at);
@@ -670,10 +674,10 @@ async function runWithInstanceLock(): Promise<void> {
         isStopping: () => stopping,
         canProcess: () => !activeController && !supervisorController && activeChatControllers.size === 0,
         log: (message) => process.stderr.write('[AI Bridge] ' + message + '\n'),
-        ...(config.codexEnabled ? { generateCodex: async ({ prompt, model, signal, effort, onUsage }) => {
+        ...(config.codexEnabled ? { generateCodex: async ({ prompt, model, signal, effort, onUsage, images }) => {
           const result = await providerFor('codex', config).execute(prompt, signal, '', {
             model_id: model, reasoning_effort: effort ?? 'xhigh', safe_text_only: true,
-            codex_security: DEFAULT_CODEX_SECURITY, plain_text: true, onProviderUsage: onUsage,
+            codex_security: DEFAULT_CODEX_SECURITY, plain_text: true, onProviderUsage: onUsage, images,
           });
           return result.output;
         } } : {}),

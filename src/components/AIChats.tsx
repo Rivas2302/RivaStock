@@ -32,6 +32,7 @@ import AIChatToolCalls from './ai/AIChatToolCalls';
 import type { AIChatActionRequest } from '../lib/aiActions';
 import { useAuth } from '../AuthContext';
 import { rpc } from '../lib/omnichannel/api';
+import { submitChatImage } from '../lib/teachingImage';
 import { mergeChatItems } from '../lib/aiChatHistory';
 import AIWorkspaceChatList from './ai/AIWorkspaceChatList';
 import { listWorkspaceAgents, sendNewAgentChat, type WorkspaceAgent, type WorkspaceChat } from '../lib/aiWorkspaceChats';
@@ -124,6 +125,14 @@ export default function AIChats({
   const [includeBusinessContext, setIncludeBusinessContext] = useState(false);
   const [includeProjectContext, setIncludeProjectContext] = useState(false);
   const [draft, setDraft] = useState('');
+  const [chatImage,setChatImage]=useState<File|null>(null);
+  const [chatImagePreview,setChatImagePreview]=useState('');
+  useEffect(()=>{
+    if(!chatImage){setChatImagePreview('');return;}
+    const url=URL.createObjectURL(chatImage);setChatImagePreview(url);
+    return ()=>URL.revokeObjectURL(url);
+  },[chatImage]);
+  useEffect(()=>{setChatImage(null);},[selectedChatId]);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [hasOlder,setHasOlder]=useState(false);
   const [loadingOlder,setLoadingOlder]=useState(false);
@@ -441,7 +450,7 @@ export default function AIChats({
     const requestText = draft;
     const signature = JSON.stringify([
       selectedChatId, requestText, provider, modelId, reasoningEffort,
-      includeBusinessContext, includeProjectContext, newAgentId,
+      includeBusinessContext, includeProjectContext, newAgentId,chatImage?.name,chatImage?.size,chatImage?.lastModified,
     ]);
     const idempotencyKey = submissionRef.current?.signature === signature
       ? submissionRef.current.key : crypto.randomUUID();
@@ -450,13 +459,21 @@ export default function AIChats({
     setError('');
     try {
       const agent = !selectedChatId ? agents.find(a=>a.id===newAgentId) : undefined;
-      const result = agent ? await sendNewAgentChat(requestText,idempotencyKey,agent) : await sendAIChatMessage(selectedChatId, requestText, provider, idempotencyKey, {
+      if(chatImage && (agent || (selectedChatId && (agentBinding?.chatId!==selectedChatId || agentBinding.id))))
+        throw new Error('Los chats de agentes restringidos no admiten imágenes.');
+      if(chatImage && requestText.length>7979) throw new Error('Acortá el mensaje para adjuntar la imagen.');
+      const result = chatImage ? await submitChatImage<{chat_id:string;job:unknown}>(chatImage,{
+        chatId:selectedChatId,key:idempotencyKey,provider,text:'[Imagen adjunta]\n'+requestText,
+        business:provider!=='mock'&&includeBusinessContext,project:provider!=='mock'&&includeProjectContext,
+        model:provider==='codex'?modelId:null,effort:provider==='codex'?reasoningEffort:null,
+      }) : agent ? await sendNewAgentChat(requestText,idempotencyKey,agent) : await sendAIChatMessage(selectedChatId, requestText, provider, idempotencyKey, {
         includeBusinessContext: provider !== 'mock' && includeBusinessContext,
         includeProjectContext: provider !== 'mock' && includeProjectContext,
         modelId,
         reasoningEffort,
       });
       submissionRef.current = null;
+      setChatImage(null);
       updateDraft('');
       setListRevision(n=>n+1);
       setSelectedChatId(result.chat_id);
@@ -486,6 +503,10 @@ export default function AIChats({
     if (!canWriteBusiness || !selectedChatId || sending || hasPendingJob) return;
     const lastUserMessage = [...messages].reverse().find((message) => message.role === 'user');
     if (!lastUserMessage) return;
+    if(lastUserMessage.content.startsWith('[Imagen adjunta]')){
+      setError('Para repetir el análisis, adjuntá nuevamente la imagen original.');
+      return;
+    }
     setSending(true);
     setError('');
     try {
@@ -564,12 +585,17 @@ export default function AIChats({
   const composerTools = canWriteBusiness && <details className="text-xs text-[var(--ink-muted)]">
     <summary className="cursor-pointer font-semibold">Adjuntar o dictar</summary>
     <div className="mt-2"><Suspense fallback={<p role="status">Cargando herramientas.</p>}>
-      <TeachingInputTools workspace onApply={text=>{
+      <TeachingInputTools workspace disabled={sending||hasPendingJob||provider==='mock'||Boolean(newAgentId)||Boolean(selectedChatId&&(agentBinding?.chatId!==selectedChatId||agentBinding.id))}
+        onImage={file=>{setChatImage(file);if(!draft.trim())updateDraft('Analizá la imagen adjunta.');}} onApply={text=>{
         const combined=[draft.trim(),text].filter(Boolean).join('\n');
         if(combined.length>8000)return false;
         updateDraft(combined);return true;
       }}/>
     </Suspense></div>
+    {chatImagePreview&&<div className="mt-2 flex items-center gap-3">
+      <img src={chatImagePreview} alt="Imagen adjunta" className="max-h-28 max-w-40 rounded-lg object-contain"/>
+      <button type="button" className="rounded-lg border border-[var(--line)] px-3 py-2" onClick={()=>setChatImage(null)}>Quitar imagen</button>
+    </div>}
   </details>;
   const attentionPanel=attentionCorrection&&attentionCorrection.chatId===selectedChatId&&canWriteBusiness
     ? <section className="space-y-2 p-3" aria-label="Entrenamiento de Atención desde este chat">

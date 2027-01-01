@@ -53,6 +53,7 @@ export interface AIProjectContext {
 }
 
 export interface AIJobContext {
+  image_url?: string | null;
   internal_agent?: { restricted: true; id: string; name: string; goal: string; destination: string;
     tools: string[]; model: CodexModelId; effort: CodexReasoningEffort; revision: number; rules: string[]; delegates?: Array<{id:string;name:string}> } | null;
   teaching_rules?: string[];

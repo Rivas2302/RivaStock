@@ -43,6 +43,9 @@ beforeAll(async () => {
     if (file === '20270101183227_omni_conversational_photo_search.sql') continue;
     // Knowledge, AI memory, and suspension guards have dedicated PGlite fixtures.
     if (file.includes('_knowledge_') || file.includes('_ai_memory_')
+      || file === '20270101090000_ai_workspace_review_deliverables.sql'
+      || file === '20270101181117_ai_native_vision_conversation.sql'
+      || file === '20270101181218_ai_chat_native_images.sql'
       || file === '20261228190000_omni_chat_training.sql'
       // Audience grants and feedback depend on Knowledge and have dedicated PostgreSQL fixtures.
       || file === '20261228210000_ai_document_source_grants.sql'

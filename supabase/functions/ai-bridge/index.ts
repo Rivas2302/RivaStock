@@ -471,6 +471,18 @@ serve(withSupabaseAdminKeyMode(async (req) => {
       if (jobError) return safeDbError(jobError, 400, origin);
       if (!job) return jsonResponse({ error: 'La tarea no está reservada por este worker.' }, 409, origin);
 
+      const {data:imageLink,error:imageLinkError}=await serviceClient.from('ai_chat_image_links')
+        .select('image_job_id').eq('job_id',body.job_id).eq('owner_uid',ownerUid).maybeSingle();
+      if(imageLinkError) return jsonResponse({error:'No se pudo verificar el adjunto visual.'},409,origin);
+      let imageUrl:string|null=null;
+      if(imageLink){
+        if(body.image_protocol!==1) return jsonResponse({error:'Actualizá el Bridge para analizar imágenes.'},409,origin);
+        const path=ownerUid+'/'+imageLink.image_job_id+'/input';
+        const {data:signed,error}=await serviceClient.storage.from('ai-teaching-media').createSignedUrl(path,120);
+        if(error||!signed?.signedUrl) return jsonResponse({error:'No se pudo acceder al adjunto visual.'},409,origin);
+        imageUrl=signed.signedUrl;
+      }
+
       let internalAgent = null;
       if (job.chat_id) {
         const { data, error } = await serviceClient.rpc('ai_agent_job_guard', {
@@ -562,6 +574,7 @@ serve(withSupabaseAdminKeyMode(async (req) => {
         if (!error) compaction=data;
       }
       return jsonResponse({
+        image_url:imageUrl,
         include_business_context: job.include_business_context,
         include_project_context: job.include_project_context,
         model_id: internalAgent?.model ?? job.model_id ?? 'gpt-6-luna',
