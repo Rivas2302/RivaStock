@@ -1,0 +1,67 @@
+name: AI vision and conversation checks
+on:
+  push:
+    branches: [fix/ai-vision-conversacion]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  app-and-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact SHA
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git init .
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '[:space:]')
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-recurse-submodules --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git -c advice.detachedHead=false checkout --detach --no-recurse-submodules FETCH_HEAD
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: node --import tsx --test scripts/test-ai-native-vision-conversation.mjs
+      - run: npx vitest run src/components/omnichannel/TeachingInputTools.vision.test.tsx src/lib/financialSql.test.ts
+  bridge:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact SHA
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git init .
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '[:space:]')
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-recurse-submodules --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git -c advice.detachedHead=false checkout --detach --no-recurse-submodules FETCH_HEAD
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - run: npm.cmd ci --no-audit --no-fund
+        working-directory: tools/rivastock-ai-bridge
+      - run: npm.cmd run typecheck
+        working-directory: tools/rivastock-ai-bridge
+      - run: node --import tsx --test test/native-vision-conversation.test.ts
+        working-directory: tools/rivastock-ai-bridge
+  edge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact SHA
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git init .
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '[:space:]')
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-recurse-submodules --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git -c advice.detachedHead=false checkout --detach --no-recurse-submodules FETCH_HEAD
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with:
+          deno-version: '2.5.6'
+      - run: deno check --no-config --no-lock supabase/functions/ai-bridge/index.ts supabase/functions/omni-worker/index.ts
