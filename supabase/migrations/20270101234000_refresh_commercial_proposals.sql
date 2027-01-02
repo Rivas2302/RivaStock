@@ -17,7 +17,7 @@ BEGIN
     AND chat_id=p_chat_id AND action_key=p_action_key AND params=p_params
     ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE;
   IF FOUND THEN
-    IF existing.action_state='confirmed' THEN
+    IF existing.action_state='confirmed' AND p_action_key NOT IN ('quote.create','order.create') THEN
       RETURN jsonb_build_object('request_id',existing.id,'expires_at',existing.expires_at,'estado',existing.action_state);
     END IF;
     IF existing.action_state='pending' AND existing.expires_at>now() THEN
