@@ -345,7 +345,7 @@ async function applyIsolatedMigrations(network,nonce,project,directory,selectedF
     chunks.push(`\\echo RIVA_AI_MIGRATION_${file}\n`,sql,'\n');
     line+=2+(sql.match(/\n/g)?.length??0);
   }
-  const result=spawnSync('docker',['exec','-i',database,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-f','-'],{
+  const result=spawnSync('docker',['exec','-i',database,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-v','ECHO=errors','-f','-'],{
     input:chunks.join(''),encoding:'utf8',env:safeEnv(),windowsHide:true,timeout:600000,maxBuffer:32*1024*1024});
   if(result.error||result.status!==0) {
     const error=new Error('isolated_migration_failed');
@@ -370,8 +370,19 @@ async function applyIsolatedMigrations(network,nonce,project,directory,selectedF
     const sqlLine=(result.stderr??'').match(/^LINE \d+:([^\r\n]*)/m)?.[1]??'';
     const safeSqlWords=new Set('select insert into values on conflict do update set create function returns void language sql security definer search_path grant execute all revoke from public to table alter enable row level insert notify pgrst begin end if exists then return boolean declare exception when others null perform extension'.split(' '));
     const sqlShape=sqlLine.toLowerCase().replace(/'(?:''|[^'])*'/g,'?').replace(/[a-z_][a-z_0-9]*/g,w=>safeSqlWords.has(w)?w:'?').replace(/[^a-z_0-9?(),;.$= :*]/g,'?').slice(0,160);
+    // Match echoed failing SQL against local files without printing SQL or values.
+    const echoed=(result.stderr??'').split(/\r?\n/);
+    const matches=[];
+    for(const file of files) {
+      const lines=(await readFile(join(directory,file),'utf8')).split('\n');
+      for(let i=0;i<lines.length;i++) {
+        const line=lines[i].trim();
+        if(line.length>=24 && !line.startsWith('--') && echoed.some(e=>e.trim()===line))
+          matches.push({file,line:i+1});
+      }
+    }
     error.diagnostic={operation:'psql_migrations',...(markers.length?{last_migration:markers.at(-1)[1]}:{}),
-      ...(state?{sqlstate:state}:{}),...(position?{line:localLine-position.start+1}:{}),...(sqlShape?{sql_shape:sqlShape}:{}),
+      ...(state?{sqlstate:state}:{}),...(position?{line:localLine-position.start+1}:{}),...(matches.length?{echo_matches:matches.slice(-4)}:{}),
       ...(kind?{kind}:{}),...(words?{words}:{}),...(token?{token_sha256:createHash('sha256').update(token).digest('hex').slice(0,16)}:{})};
     throw error;
   }
