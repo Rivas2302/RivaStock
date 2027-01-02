@@ -52,7 +52,13 @@ export async function runIsolatedBrowser({root,origin,anon,email,password,client
       else socket.close();
     });
     stage='login';
+    const ocrNetwork={requested:0,failed:0,statusErrors:0,workerErrors:0};
+    const isOcrAsset=url=>{try{return new URL(url).pathname.startsWith('/tesseract/');}catch{return false;}};
+    context.on('request',request=>{if(isOcrAsset(request.url()))ocrNetwork.requested++;});
+    context.on('requestfailed',request=>{if(isOcrAsset(request.url()))ocrNetwork.failed++;});
+    context.on('response',response=>{if(isOcrAsset(response.url())&&response.status()>=400)ocrNetwork.statusErrors++;});
     const page=await context.newPage();
+    page.on('pageerror',error=>{if(/worker|tesseract|wasm/i.test(error.message))ocrNetwork.workerErrors++;});
     await page.goto(web+'/login');
     await page.getByLabel('Email',{exact:true}).fill(email);
     await page.getByLabel('Contraseña',{exact:true}).fill(password);
@@ -106,7 +112,7 @@ export async function runIsolatedBrowser({root,origin,anon,email,password,client
       try {await extracted.waitFor({state:'visible',timeout:120000});}
       catch(error) {
         const alert=await page.getByRole('alert').allTextContents().catch(()=>[]);
-        diagnostic={kind:alert.length?'attachment_reader_error':'reader_timeout',
+        diagnostic={...(stage==='image_ocr'?{ocrNetwork}:{}),kind:alert.length?'attachment_reader_error':'reader_timeout',
           error_type:error.name==='TimeoutError'?'timeout':'other'};
         throw error;
       }
