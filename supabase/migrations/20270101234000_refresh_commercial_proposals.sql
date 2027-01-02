@@ -37,3 +37,39 @@ BEGIN
   END IF;
   RETURN ai_action_propose_before_workspace(p_owner,p_job_id,p_chat_id,p_action_key,p_params);
 END $function$;
+
+-- Revalidate the catalog at the delivery boundary, including photo identity.
+ALTER FUNCTION public.ai_omni_semantic_finish(text,uuid,uuid,uuid,jsonb)
+  RENAME TO ai_omni_semantic_finish_before_catalog_check;
+REVOKE ALL ON FUNCTION public.ai_omni_semantic_finish_before_catalog_check(text,uuid,uuid,uuid,jsonb)
+  FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION public.ai_omni_semantic_finish(p_action text,p_owner uuid,p_worker uuid,p_id uuid,p_payload jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,extensions,pg_temp AS $$
+DECLARE products_snapshot jsonb;
+BEGIN
+  IF p_action='complete' AND public.ai_omni_turn_current(p_owner,p_worker,p_id) THEN
+    SELECT sources->'products' INTO products_snapshot FROM omni_suggestions
+      WHERE id=p_id AND owner_uid=p_owner AND worker_id=p_worker FOR UPDATE;
+    IF jsonb_typeof(products_snapshot)='array' THEN
+      PERFORM 1 FROM products p WHERE p.user_id=p_owner AND EXISTS
+        (SELECT 1 FROM jsonb_array_elements(products_snapshot) x WHERE x->>'id'=p.id::text)
+        ORDER BY p.id FOR SHARE;
+      IF EXISTS (
+        SELECT 1 FROM jsonb_array_elements(products_snapshot) x
+        LEFT JOIN products p ON p.id::text=x->>'id' AND p.user_id=p_owner
+        WHERE p.id IS NULL OR coalesce(p.catalog_only,false) OR coalesce(p.stock,0)<=0
+          OR to_jsonb(p.sale_price) IS DISTINCT FROM x->'price'
+          OR left(p.name,140) IS DISTINCT FROM x->>'name'
+          OR coalesce(to_jsonb(omni_agent_photo(p_owner,p.id,p.sale_price)),'null'::jsonb)
+             IS DISTINCT FROM coalesce(x->'imageUrl','null'::jsonb)
+      ) THEN
+        UPDATE omni_suggestions SET status='pending',answer=NULL,worker_id=NULL,lease_until=NULL,
+          available_at=now() WHERE id=p_id AND owner_uid=p_owner AND worker_id=p_worker;
+        RETURN jsonb_build_object('ok',false,'reason','catalog_changed');
+      END IF;
+    END IF;
+  END IF;
+  RETURN public.ai_omni_semantic_finish_before_catalog_check(p_action,p_owner,p_worker,p_id,p_payload);
+END $$;
+REVOKE ALL ON FUNCTION public.ai_omni_semantic_finish(text,uuid,uuid,uuid,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.ai_omni_semantic_finish(text,uuid,uuid,uuid,jsonb) TO service_role;
