@@ -81,6 +81,7 @@ beforeAll(async () => {
       || file === '20270101214934_omni_grounded_multiturn_replies.sql'
       || file === '20270101220627_omni_photo_offer.sql'
       || file === '20270101221728_ai_teaching_management.sql'
+      || file === '20270101234000_refresh_commercial_proposals.sql'
       // The catalog budget wrapper depends on the AI context chain, exercised in isolated Supabase.
       || file === '20261229000600_ai_catalog_budget_notice.sql'
       // Workspace contracts use their dedicated PostgreSQL fixture.
