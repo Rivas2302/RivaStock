@@ -4,8 +4,6 @@ import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
-  // Prebundle attachment readers before the isolated browser begins uploading.
-  optimizeDeps:{include:['tesseract.js','wasm-feature-detect','pdfjs-dist','fflate']},
   envDir:false,
   plugins:[react(),tailwindcss()],
   define:{__RIVASTOCK_BUILD_ID__:JSON.stringify('isolated-test')},
