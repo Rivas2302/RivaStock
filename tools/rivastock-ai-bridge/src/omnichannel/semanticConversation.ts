@@ -1,5 +1,6 @@
 import type { AgentHistoryMessage, CatalogBotSource, CatalogBotSkill } from './types.ts';
 import type { CodexGenerate } from './answerTurn.ts';
+import type { CustomerContext } from './customerIntelligence.ts';
 
 export type Audience = 'retail' | 'wholesale' | 'unknown';
 export type SemanticPlan = {
@@ -29,6 +30,7 @@ function objectReply(output: string): Record<string, unknown> | null {
 
 export function parseSemanticPlan(output: string, input: {
   question: string; history: AgentHistoryMessage[]; summary?: string | null; memory?: SemanticMemory | null;
+  customer?:CustomerContext | null;
 }): SemanticPlan | null {
   const p = objectReply(output);
   if (!p || !['product','delivery','purchase','information','photo','greeting','other'].includes(String(p.intent))
@@ -38,7 +40,10 @@ export function parseSemanticPlan(output: string, input: {
   const context = [customer, ...input.history.map(h => h.text), input.summary ?? '', input.memory?.productName ?? ''].join('\n');
   const audienceQuote = excerpt(p.audienceQuote, 300);
   let audience = p.audience as Audience;
-  if (audience === 'wholesale' && !inText(audienceQuote, customer) && input.memory?.audience !== 'wholesale') audience = 'unknown';
+  const customerType=input.customer?.facts?.find(f=>f.key==='customer_type')?.value;
+  if (audience === 'wholesale' && !inText(audienceQuote, customer) && input.memory?.audience !== 'wholesale'
+    && customerType!=='revendedor') audience = 'unknown';
+  if (!audienceQuote && customerType==='minorista' && audience==='wholesale') audience='retail';
   const productQuote = excerpt(p.productQuote, 180);
   const productQuery = excerpt(p.productQuery, 180);
   let reference = p.reference as SemanticPlan['reference'];
@@ -47,7 +52,9 @@ export function parseSemanticPlan(output: string, input: {
   if (reference === 'new' && !productQuery) return null;
   const locality = excerpt(p.locality, 80);
   const localityQuote = excerpt(p.localityQuote, 180);
-  if (locality && (!inText(locality, localityQuote) || !inText(localityQuote, customer))) return null;
+  const savedLocality=input.customer?.facts?.find(f=>f.key==='locality')?.value;
+  if (locality && (!inText(locality, localityQuote) || !inText(localityQuote, customer))
+    && !(savedLocality && norm(savedLocality)===norm(locality) && !localityQuote)) return null;
   const retrievalQuery = excerpt(p.retrievalQuery, 300);
   if (retrievalQuery.length < 2) return null;
   return { intent:p.intent as SemanticPlan['intent'], audience, audienceQuote, productQuery, productQuote, selected:p.selected === true,
@@ -56,6 +63,7 @@ export function parseSemanticPlan(output: string, input: {
 
 export async function planConversation(input: {
   question: string; history: AgentHistoryMessage[]; summary?: string | null; memory?: SemanticMemory | null;
+  customer?:CustomerContext | null;
 }, generate: CodexGenerate): Promise<SemanticPlan | null> {
   const prompt = [
     'Analizá el turno comercial en español rioplatense. Interpretá el significado del conjunto de mensajes pendientes y del historial en orden.',
@@ -67,9 +75,10 @@ export async function planConversation(input: {
     'productQuote (cita literal que identifica ese producto, o vacío), selected (booleano, solo true si el cliente ya eligió un producto concreto), reference (keep si continúa el producto elegido, new si cambia, none si no hay uno identificado),',
     'locality (localidad explícita del cliente, o vacío), localityQuote (cita literal del cliente, o vacío),',
     'retrievalQuery (consulta breve sobre la información comercial necesaria para este turno).',
-    'Usá el estado previo solo si sigue siendo pertinente. Una solicitud de foto y una de envío tienen intenciones distintas.',
+    'Usá el estado previo solo si sigue siendo pertinente. Si no hay una corrección actual, podés usar customer.facts confirmados para tipo de cliente o localidad.',
+    'Para datos permanentes de otra visita usá localityQuote o audienceQuote vacíos. Una solicitud de foto y una de envío tienen intenciones distintas.',
     'DATOS DE CONVERSACIÓN: '+JSON.stringify({question:input.question.slice(-6000),history:input.history.slice(-36),
-      summary:input.summary?.slice(0,1200)??'',memory:input.memory??null}),
+      summary:input.summary?.slice(0,1200)??'',memory:input.memory??null,customer:input.customer??null}),
   ].join('\n');
   return parseSemanticPlan(await generate({prompt,model:'gpt-6-luna',effort:'xhigh',signal:AbortSignal.timeout(120_000)}),input);
 }

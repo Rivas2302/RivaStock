@@ -1,4 +1,5 @@
 import SuggestionFeedback from '../components/omnichannel/SuggestionFeedback';
+import ClientIntelligencePanel from '../components/omnichannel/ClientIntelligencePanel';
 import ForwardDialog from '../components/omnichannel/ForwardDialog';
 import MessageMenu from '../components/omnichannel/MessageMenu';
 import MessageAudio from '../components/omnichannel/MessageAudio';
@@ -21,7 +22,6 @@ import {
 
 const btn = 'omni-button';
 const field = 'omni-field';
-type Note = { id: string; body: string; created_at: string };
 type Operator = { uid: string; label: string };
 const labels: Record<string,string> = { received:'Recibido', sent:'Enviado', delivered:'Entregado', read:'Leído', failed:'Falló', deleted:'Eliminado' };
 const time = (value: string) => new Date(value).toLocaleString('es-AR',{ dateStyle:'short',timeStyle:'short' });
@@ -121,7 +121,6 @@ export default function OmnichannelInbox() {
   const [messages,setMessages] = useState<Message[]>([]);
   const [older,setOlder] = useState(false);
   const [page,setPage] = useState(0);
-  const [notes,setNotes] = useState<Note[]>([]);
   const [suggestion,setSuggestion] = useState<Suggestion | null>(null);
   const [outbox,setOutbox] = useState<Outbox[]>([]);
   const [candidate,setCandidate] = useState<{outboxId:string;id:string;createdAt:string;message:string} | null>(null);
@@ -250,7 +249,6 @@ export default function OmnichannelInbox() {
       }
     } finally { if (gen === recordingGeneration.current) setRequestingMic(false); }
   }
-  const [note,setNote] = useState('');
   const [notice,setNotice] = useState('');
   const [busy,setBusy] = useState(false);
   const [loading,setLoading] = useState(true);
@@ -290,10 +288,9 @@ export default function OmnichannelInbox() {
   const refreshDetail = useCallback(async () => {
     if (!selected) return;
     const seq = ++detailSeq.current;
-    const [m,n,s,o,c] = await Promise.all([
+    const [m,s,o,c] = await Promise.all([
       supabase.from('omni_messages').select('id,external_id,platform_message_id,direction,body,status,occurred_at,attachments,reply_to_external_id,reply_preview,forwarded').eq('conversation_id',selected)
         .order('occurred_at',{ascending:false}).order('id',{ascending:false}).range(page*50,page*50+50),
-      supabase.from('omni_notes').select('id,body,created_at').eq('conversation_id',selected).order('created_at',{ascending:false}).limit(30),
       supabase.from('omni_suggestions').select('id,version,status,answer,sources').eq('conversation_id',selected)
         .order('created_at',{ascending:false}).limit(1).maybeSingle(),
       supabase.from('omni_outbox').select('id,status,body,available_at,error_code,auto_suggestion_id').eq('conversation_id',selected)
@@ -305,10 +302,9 @@ export default function OmnichannelInbox() {
     if (seq !== detailSeq.current || selectedRef.current !== selected) return;
     const rows = (m.data ?? []) as Message[];
     setMessages(previous=>retainRows(previous,rows.slice(0,50).reverse())); setOlder(rows.length > 50);
-    if (!n.error) setNotes(previous=>retainRows(previous,(n.data ?? []) as Note[]));
     if (!s.error) setSuggestion(previous=>sameData(previous,s.data as Suggestion | null));
     if (!o.error) setOutbox(previous=>retainRows(previous,(o.data ?? []) as Outbox[]));
-    if (n.error || s.error || o.error || c.error) setNotice('No se pudieron actualizar algunos detalles de la conversación.');
+    if (s.error || o.error || c.error) setNotice('No se pudieron actualizar algunos detalles de la conversación.');
     const contactData=c.data;
     if (contactData) setSelectedConversation(previous => previous?.id === selected && contactData.version >= previous.version
       ? sameData(previous,{ ...previous, ...contactData }) : previous);
@@ -385,7 +381,7 @@ export default function OmnichannelInbox() {
     stopRecording(true); setConverting(false); clearAttachment(); setReplyTo(null); setForwardSource(null); setMicIssue(null);
     setEmojiOpen(false);
     setSelectedConversation(items.find(c => c.id === id) ?? null);
-    setSelected(id); setPage(0); stickToBottom.current = true; previousPage.current = 0; setDraft(''); setNote(''); setSuggestion(null); setMessages([]); setNotes([]); setOutbox([]); setCandidate(null);
+    setSelected(id); setPage(0); stickToBottom.current = true; previousPage.current = 0; setDraft(''); setSuggestion(null); setMessages([]); setOutbox([]); setCandidate(null);
     requestKey.current = null;
     readKey.current = '';
     setDetailsOpen(window.innerWidth >= 1440);
@@ -696,16 +692,7 @@ export default function OmnichannelInbox() {
                 </select>
               </label>
             </section>}
-            <section className="omni-detail-section"><h3>Notas internas</h3>
-              {notes.map(n => <div key={n.id} className="omni-note"><p>{n.body}</p><small>{time(n.created_at)}</small></div>)}
-              {!notes.length && <p className="omni-muted">Sin notas internas.</p>}
-              {canWrite && <form className="omni-note-form" onSubmit={e => { e.preventDefault(); if (note.trim()) void act(async () => {
-                await operate('note',selected,{body:note.trim()}); setNote('');
-              }); }}>
-                <input className="omni-field" maxLength={2000} placeholder="Agregar nota interna" value={note} onChange={e => setNote(e.target.value)}/>
-                <button className="omni-button" disabled={busy || !note.trim()}>Guardar</button>
-              </form>}
-            </section>
+            {selected && <ClientIntelligencePanel key={selected} conversation={selected} canWrite={canWrite} operators={operators}/>}
           </aside>
         </>}
       </div>

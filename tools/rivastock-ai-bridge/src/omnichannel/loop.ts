@@ -12,12 +12,13 @@ import { codexModelId, summarizeConversationMemory } from './generate.ts';
 import { answerTurn, type CodexGenerate } from './answerTurn.ts';
 export { hasSupportedPrices } from './answerTurn.ts';
 import { planConversation, scopeConversation, type SemanticMemory, type SemanticPlan } from './semanticConversation.ts';
+import { processCustomerIntelligence, type MemoryJob, type CustomerContext } from './customerIntelligence.ts';
 import { boundedEmbedding, parseTrainingReply, trainingPrompt, type TrainingTurn } from './training.ts';
 import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type CatalogBotSource, type CatalogBotSkill } from './types.ts';
 
 interface Task { id: string; question: string; history?: AgentHistoryMessage[]; model?: string; media?: Array<{messageId:string;index:number;kind:string}> }
 interface Context { semantic_plan?: SemanticPlan; sources: CatalogBotSource[]; products: CatalogBotProduct[]; rules?: string[]; skills?: CatalogBotSkill[]; task_state?: unknown; preferences?: Array<{key:string;value:string}>; catalog_price_identity?: boolean }
-interface ConversationMemoryState { summary: string; batch: AgentHistoryMessage[]; token: string | null; semantic?: SemanticMemory | null }
+interface ConversationMemoryState { summary: string; batch: AgentHistoryMessage[]; token: string | null; semantic?: SemanticMemory | null; customer?:CustomerContext | null }
 function clean(text: string): string { return (typeof text === 'string' ? text : '').replace(/<\|[^<>]{0,80}\|>/g, ' ').slice(0, 1500); }
 
 export async function runOmnichannelLoop(options: {
@@ -42,6 +43,8 @@ export async function runOmnichannelLoop(options: {
     return payload.data;
   }
   const memoryJobs = new Set<Promise<void>>();
+  let customerMemoryInterrupt:AbortController|null=null;
+  let foregroundTasks=0;
   const compacting = new Set<string>();
   let mediaReady=false, warming=false, nextCheck=0;
   async function checkMedia() {
@@ -97,6 +100,8 @@ export async function runOmnichannelLoop(options: {
       void checkMedia();
       const task = await call<Task>(mediaReady ? 'claim_v2' : 'claim');
       if (!task) { await wait(1500 + Math.floor(Math.random() * 500)); continue; }
+      foregroundTasks++;
+      customerMemoryInterrupt?.abort();
       const timing = new TurnTiming();
       const superseded=new AbortController();
       const timingDetails: { turn_id: string; model?: string; effort?: string; context_bytes?: number; provider_usage?: ProviderUsage } = { turn_id: task.id };
@@ -119,7 +124,7 @@ export async function runOmnichannelLoop(options: {
         if (codexId) timingDetails.effort = 'xhigh';
         if (!options.generateCodex) throw new Error('Luna no está disponible para interpretar la conversación.');
         const plan = await timing.measure('semantic_plan', () => infer(() => planConversation({
-          question, history, summary:memory?.summary, memory:memory?.semantic,
+          question, history, summary:memory?.summary, memory:memory?.semantic, customer:memory?.customer,
         }, options.generateCodex!), true));
         if (!plan) throw new Error('No se pudo verificar la intención del turno.');
         const retrievalQuestion = plan.retrievalQuery;
@@ -155,7 +160,7 @@ export async function runOmnichannelLoop(options: {
         const timer=setInterval(()=>void check(),2500);
         const answer = await timing.measure('generation', () => answerTurn({
           question, retrievalQuestion, sources, products, history, model:selectedModel,
-          memorySummary:memory?.summary, rules:scoped.rules, skills:scoped.skills, taskState:context.task_state, preferences:context.preferences,
+          memorySummary:memory?.summary, customerMemory:memory?.customer, rules:scoped.rules, skills:scoped.skills, taskState:context.task_state, preferences:context.preferences,
           semanticPlan:effectivePlan,
           catalogPriceIdentity:context.catalog_price_identity === true,
           generateCodex:options.generateCodex ? request => options.generateCodex!({ ...request,
@@ -183,6 +188,7 @@ export async function runOmnichannelLoop(options: {
         options.log('Bandeja IA: falló la generación de la sugerencia.');
         await call('fail', { id: task.id }).catch(() => undefined);
       } finally {
+        foregroundTasks--;
         options.log('Bandeja IA tiempos: ' + JSON.stringify({ ...timingDetails, ...timing.report() }));
       }
     } catch {
@@ -253,7 +259,35 @@ export async function runOmnichannelLoop(options: {
       } catch { await wait(5000); }
     }
   }
-  await Promise.all([...Array.from({ length: 3 }, () => consume()), trainingLoop(), simulationLoop(), teachingMediaLoop()]);
+  async function customerMemoryLoop() {
+    if (!options.generateCodex) return;
+    while (!options.isStopping()) {
+      try {
+        if (!options.canProcess()) { await wait(5000); continue; }
+        if (foregroundTasks>0) { await wait(5000); continue; }
+        const job=await call<MemoryJob>('customer_memory_claim');
+        if (!job) { await wait(15000); continue; }
+        const fields={conversation_id:job.conversation_id,token:job.token};
+        const interrupt=new AbortController();
+        customerMemoryInterrupt=interrupt;
+        if (foregroundTasks>0) interrupt.abort();
+        try {
+          const result=await infer(()=>processCustomerIntelligence(job,options.generateCodex!,interrupt.signal),true);
+          await call('customer_memory_write',{...fields,result});
+        } catch {
+          if (interrupt.signal.aborted) {
+            await call('customer_memory_defer',fields).catch(()=>undefined);
+          } else {
+            await call('customer_memory_fail',fields).catch(()=>undefined);
+            options.log('Bandeja IA: la memoria privada se reintentará.');
+          }
+        } finally {
+          if (customerMemoryInterrupt===interrupt) customerMemoryInterrupt=null;
+        }
+      } catch { await wait(15000); }
+    }
+  }
+  await Promise.all([...Array.from({ length: 3 }, () => consume()), trainingLoop(), simulationLoop(), teachingMediaLoop(),customerMemoryLoop()]);
   await Promise.allSettled(Array.from(memoryJobs));
 }
 

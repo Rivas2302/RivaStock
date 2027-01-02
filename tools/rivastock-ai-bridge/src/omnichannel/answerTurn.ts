@@ -5,6 +5,7 @@ import { agentTextModel, type AgentHistoryMessage, type CatalogBotProduct, type 
 import type { CodexModelId } from '../types.ts';
 import type { ProviderUsage } from './providerUsage.ts';
 import type { SemanticPlan } from './semanticConversation.ts';
+import type { CustomerContext } from './customerIntelligence.ts';
 
 export type CodexGenerate = (input: {
   prompt: string; model: CodexModelId; signal: AbortSignal; effort?: 'low' | 'xhigh';
@@ -439,6 +440,7 @@ export async function answerTurn(input: {
   question: string; retrievalQuestion: string; history: AgentHistoryMessage[]; sources: CatalogBotSource[];
   products: CatalogBotProduct[]; model: string; memorySummary?: string | null; rules?: string[];
   skills?: CatalogBotSkill[]; preferences?: Array<{key:string;value:string}>;
+  customerMemory?:CustomerContext | null;
   catalogPriceIdentity?: boolean; destination?:string;
   generateCodex?: CodexGenerate;
   taskState?: unknown; forceGeneration?: boolean; semanticPlan?: SemanticPlan;
