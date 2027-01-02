@@ -29,11 +29,23 @@ Deno.serve(async (req: Request) => {
   if (req.method !== 'POST' || req.headers.has('origin')) return jsonResponse({ error: 'Acceso denegado' }, 403);
   if (!db) return jsonResponse({ error: 'Sin configurar' }, 503);
   const body = await readJsonLimited(req, 65_536);
-  if (!body || !isUuid(body.worker_id) || !['claim','claim_v2','context','semantic_scope','complete','fail','media','media_config','memory_read','memory_write','memory_v2_read','memory_v2_write','training_claim','training_complete','training_fail','turn_current','simulation_claim','simulation_check','simulation_complete','simulation_fail','teaching_media_claim','teaching_media_complete','teaching_media_fail'].includes(String(body.action))) {
-    return jsonResponse({ error: 'Solicitud inv�lida' }, 400);
+  if (!body || !isUuid(body.worker_id) || !['claim','claim_v2','context','semantic_scope','complete','fail','media','media_config','memory_read','memory_write','memory_v2_read','memory_v2_write','customer_memory_claim','customer_memory_write','customer_memory_fail','customer_memory_defer','training_claim','training_complete','training_fail','turn_current','simulation_claim','simulation_check','simulation_complete','simulation_fail','teaching_media_claim','teaching_media_complete','teaching_media_fail'].includes(String(body.action))) {
+    return jsonResponse({ error: 'Solicitud inválida' }, 400);
+
   }
   const owner = await authorizeWorker(req, body, db);
-  if (!owner) return jsonResponse({ error: 'Worker inv�lido' }, 401);
+  if (owner && String(body.action).startsWith('customer_memory_')) {
+    const action=String(body.action).replace('customer_memory_','');
+    if (action!=='claim' && (!isUuid(body.conversation_id) || !isUuid(body.token)))
+      return jsonResponse({error:'Trabajo inválido'},400);
+    if (action==='write' && (!body.result || typeof body.result!=='object' || Array.isArray(body.result)))
+      return jsonResponse({error:'Resultado inválido'},400);
+    const {data,error}=await db.rpc('omni_memory_worker',{p_action:action,p_owner:owner,p_worker:body.worker_id,
+      p_conversation:body.conversation_id??null,p_token:body.token??null,p_result:action==='write'?body.result:{}});
+    return error ? jsonResponse({error:'No se pudo procesar la memoria'},409) : jsonResponse({data});
+  }
+  if (!owner) return jsonResponse({ error: 'Worker inválido' }, 401);
+
   if ((body.action==='claim' || body.action==='claim_v2') && body.semantic_protocol!==1)
     return jsonResponse({error:'Actualiz� el Bridge para usar la atenci�n sem�ntica.'},409);
   if ((body.action==='claim' || body.action==='claim_v2') && body.catalog_protocol!==1)
@@ -133,8 +145,10 @@ Deno.serve(async (req: Request) => {
     if (error) return jsonResponse({error:'No se pudo actualizar la memoria'},409);
     if (body.action==='memory_v2_read') {
       const semantic=await db.rpc('ai_omni_semantic_memory',{p_owner:owner,p_worker:body.worker_id,p_id:body.id});
+      const customer=await db.rpc('omni_memory_answer_context',{p_owner:owner,p_worker:body.worker_id,p_suggestion:body.id});
+      if (customer.error) return jsonResponse({error:'No se pudo leer la memoria del cliente'},409);
       if(semantic.error) return jsonResponse({error:'No se pudo leer la memoria comercial'},409);
-      return jsonResponse({data:data?{...data,semantic:semantic.data}:null});
+      return jsonResponse({data:data?{...data,semantic:semantic.data,customer:customer.data}:null});
     }
     return jsonResponse({data});
   }
@@ -199,3 +213,4 @@ Deno.serve(async (req: Request) => {
   }
   return jsonResponse({ data });
 });
+

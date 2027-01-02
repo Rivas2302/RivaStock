@@ -280,34 +280,6 @@ function validateLinkedProjectRef(linkedRef, expectedRef) {
   return linked;
 }
 
-// Native PostgreSQL connections allow backups without Docker or the CLI dump planner.
-// The URL is supplied through the process environment and is never logged.
-function parseNativeBackupConnection(value, expectedRef) {
-  validateLinkedProjectRef(expectedRef, expectedRef);
-  let url;
-  try { url = new URL(value); } catch { throw new Error('native-backup-url-invalid'); }
-  if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.password ||
-      !url.username || !url.hostname || (url.port && url.port !== '5432')) {
-    throw new Error('native-backup-url-invalid');
-  }
-  const host = url.hostname.toLowerCase();
-  const user = decodeURIComponent(url.username);
-  const direct = host === 'db.' + expectedRef + '.supabase.co' && user === 'postgres';
-  const pooled = /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.pooler\.supabase\.com$/.test(host) &&
-    user === 'postgres.' + expectedRef;
-  if (!direct && !pooled) throw new Error('native-backup-project-mismatch');
-  const ssl = url.searchParams.get('sslmode');
-  if (ssl && !['require', 'verify-ca', 'verify-full'].includes(ssl)) {
-    throw new Error('native-backup-tls-required');
-  }
-  const connection = {};
-  connectionFromDatabaseUrl(value, connection);
-  if (connection.PGDATABASE !== 'postgres') throw new Error('native-backup-database-invalid');
-  connection.PGSSLMODE = ssl || 'require';
-  connection.PGCONNECT_TIMEOUT = '10';
-  return connection;
-}
-
 function runSupabaseDryRun() {
   const override = process.env.SUPABASE_CLI_BIN;
   let binary = override || 'supabase';
@@ -596,16 +568,7 @@ async function runBackup(argv = process.argv.slice(2)) {
     const linked = existsSync(linkedPath) ? readFileSync(linkedPath, 'utf8') : '';
     validateLinkedProjectRef(linked, process.env.SUPABASE_PROJECT_REF);
   }
-  let connection;
-  if (process.env.RIVASTOCK_BACKUP_DATABASE_URL?.trim()) {
-    const linkedPath = join(ROOT, 'supabase', '.temp', 'project-ref');
-    const linked = existsSync(linkedPath) ? readFileSync(linkedPath, 'utf8').trim() : '';
-    const expected = process.env.SUPABASE_PROJECT_REF?.trim() || linked;
-    validateLinkedProjectRef(linked, expected);
-    connection = parseNativeBackupConnection(process.env.RIVASTOCK_BACKUP_DATABASE_URL.trim(), expected);
-  } else {
-    ({ connection } = runSupabaseDryRun());
-  }
+  const { connection } = runSupabaseDryRun();
   const pgEnvironment = makePgEnvironment(connection);
   const pgDumpBinary = process.env.PG_DUMP_BIN || 'pg_dump';
   const psqlBinary = process.env.PSQL_BIN || 'psql';
@@ -719,7 +682,6 @@ export {
   compareCounts,
   countExportedRows,
   parseScriptArgs,
-  parseNativeBackupConnection,
   parseCountRows,
   parseCopyTable,
   parseDryRunOutput,

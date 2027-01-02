@@ -1,0 +1,36 @@
+name: Omnichannel customer memory
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20270101223000_omni_customer_intelligence.sql'
+      - 'supabase/functions/omni-worker/**'
+      - 'tools/rivastock-ai-bridge/src/omnichannel/**'
+      - 'src/components/omnichannel/**'
+      - 'src/pages/OmnichannelInbox.tsx'
+      - 'src/styles/omni-inbox.css'
+      - 'scripts/test-omni-customer-*.mjs'
+      - '.github/workflows/omni-customer-memory.yml'
+  push:
+    branches:
+      - 'feat/omni-client-memory-20270101'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - run: npm ci --no-audit --no-fund --ignore-scripts --prefix tools/rivastock-ai-bridge
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run typecheck --prefix tools/rivastock-ai-bridge
+      - run: node --test scripts/test-omni-customer-intelligence.mjs scripts/test-omni-customer-extraction.mjs
+      - run: node scripts/test-omni-customer-worker.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/test-omni-customer-ui.mjs
