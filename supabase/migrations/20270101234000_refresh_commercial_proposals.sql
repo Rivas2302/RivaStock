@@ -57,7 +57,10 @@ BEGIN
       IF EXISTS (
         SELECT 1 FROM jsonb_array_elements(products_snapshot) x
         LEFT JOIN products p ON p.id::text=x->>'id' AND p.user_id=p_owner
-        WHERE p.id IS NULL OR coalesce(p.catalog_only,false) OR coalesce(p.stock,0)<=0
+        WHERE p.id IS NULL OR coalesce(p.catalog_only,false) OR coalesce(CASE WHEN coalesce((SELECT holdings_enabled FROM inventory_operation_settings
+              WHERE user_id=p_owner),false) THEN (SELECT h.stock FROM inventory_holdings h
+              WHERE h.user_id=p_owner AND h.product_id=p.id AND h.inventory_owner_id=p.inventory_owner_id AND h.active)
+            ELSE p.stock END,0)<=0
           OR to_jsonb(p.sale_price) IS DISTINCT FROM x->'price'
           OR left(p.name,140) IS DISTINCT FROM x->>'name'
           OR coalesce(to_jsonb(omni_agent_photo(p_owner,p.id,p.sale_price)),'null'::jsonb)
