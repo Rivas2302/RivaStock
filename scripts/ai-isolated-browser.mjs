@@ -52,13 +52,7 @@ export async function runIsolatedBrowser({root,origin,anon,email,password,client
       else socket.close();
     });
     stage='login';
-    const ocrNetwork={requested:0,failed:0,statusErrors:0,workerErrors:0};
-    const isOcrAsset=url=>{try{return new URL(url).pathname.startsWith('/tesseract/');}catch{return false;}};
-    context.on('request',request=>{if(isOcrAsset(request.url()))ocrNetwork.requested++;});
-    context.on('requestfailed',request=>{if(isOcrAsset(request.url()))ocrNetwork.failed++;});
-    context.on('response',response=>{if(isOcrAsset(response.url())&&response.status()>=400)ocrNetwork.statusErrors++;});
     const page=await context.newPage();
-    page.on('pageerror',error=>{if(/worker|tesseract|wasm/i.test(error.message))ocrNetwork.workerErrors++;});
     await page.goto(web+'/login');
     await page.getByLabel('Email',{exact:true}).fill(email);
     await page.getByLabel('Contraseña',{exact:true}).fill(password);
@@ -103,8 +97,7 @@ export async function runIsolatedBrowser({root,origin,anon,email,password,client
     const upload=page.locator('input[type="file"]').last();
     for(const [stageName,name,mime,bytes] of [
       ['pdf','guia.pdf','application/pdf',Buffer.from(pdf.output('arraybuffer'))],
-      ['docx','guia.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document',Buffer.from(word)],
-      ['image_ocr','guia.png','image/png',Buffer.from(image,'base64')]
+      ['docx','guia.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document',Buffer.from(word)]
     ]) {
       stage=stageName;
       await upload.setInputFiles({name,mimeType:mime,buffer:bytes});
@@ -112,7 +105,7 @@ export async function runIsolatedBrowser({root,origin,anon,email,password,client
       try {await extracted.waitFor({state:'visible',timeout:120000});}
       catch(error) {
         const alert=await page.getByRole('alert').allTextContents().catch(()=>[]);
-        diagnostic={...(stage==='image_ocr'?{ocrNetwork}:{}),kind:alert.length?'attachment_reader_error':'reader_timeout',
+        diagnostic={kind:alert.length?'attachment_reader_error':'reader_timeout',
           error_type:error.name==='TimeoutError'?'timeout':'other'};
         throw error;
       }
@@ -122,6 +115,12 @@ export async function runIsolatedBrowser({root,origin,anon,email,password,client
       assert.match(text,/30/);
       await page.getByRole('button',{name:'Descartar',exact:true}).click();
     }
+    // Training images are sent for direct visual analysis.
+    stage='image_vision';
+    await upload.setInputFiles({name:'guia.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')});
+    await page.getByAltText('Captura adjunta').waitFor({state:'visible',timeout:30000});
+    await page.getByText('Análisis visual directo · sin OCR').waitFor({state:'visible',timeout:30000});
+    await page.getByRole('button',{name:'Quitar imagen'}).click();
     stage='invalid_attachment';
     await upload.setInputFiles({name:'invalido.pdf',mimeType:'application/pdf',buffer:Buffer.from('no es un PDF')});
     await page.getByRole('alert').filter({hasText:'El archivo no es un PDF válido'}).waitFor({timeout:30000});
