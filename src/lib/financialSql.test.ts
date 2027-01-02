@@ -74,6 +74,14 @@ beforeAll(async () => {
       || file === '20261228232000_ai_automation_sales_permission.sql'
       || file === '20261228233000_ai_teaching_expiration.sql'
       || file === '20261228234000_ai_catalog_typo_fallback.sql'
+      // AI migrations depend on the separately tested internal-agent and omnichannel schemas.
+      || file === '20270101190000_ai_cashflow_read_tools.sql'
+      || file === '20270101190100_ai_business_read_tools.sql'
+      || file === '20270101211314_omni_semantic_conversation.sql'
+      || file === '20270101214934_omni_grounded_multiturn_replies.sql'
+      || file === '20270101220627_omni_photo_offer.sql'
+      || file === '20270101221728_ai_teaching_management.sql'
+      || file === '20270101234000_refresh_commercial_proposals.sql'
       // The catalog budget wrapper depends on the AI context chain, exercised in isolated Supabase.
       || file === '20261229000600_ai_catalog_budget_notice.sql'
       // Workspace contracts use their dedicated PostgreSQL fixture.
@@ -108,6 +116,8 @@ beforeAll(async () => {
             ELSE NULL END
         $$`);
     }
+    // Omnichannel timing and cancellation have their own tenant-scoped SQL fixture.
+    if (file === '20270101223354_omni_adaptive_performance.sql') continue;
     // The historic 0006 assumes the text default was removed in the hosted DB.
     // Supply that prerequisite without changing the historic migration itself.
     if (file.startsWith('0006')) await sql.exec('ALTER TABLE quotes ALTER COLUMN client_id DROP DEFAULT');

@@ -367,9 +367,8 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
     assert.match(photo.answer,/no tengo fotos/i);
     assert.ok(!ids(await search('¿Cuánto sale el P9?',ownerB)).includes(byName('Parlante P9')));
   });
-  await record([40,41], 'real_worker_and_catalog_revalidation_without_model', async()=>{
+  await record([40,41], 'catalog_revalidation_at_delivery_sql', async()=>{
     await rpc(a,'ai_unified_attention_manage',{p_enabled:true});
-    const {runOmnichannelLoop}=await import('../tools/rivastock-ai-bridge/src/omnichannel/loop.ts');
     const product=await a.from('products').select('id,sale_price,stock').eq('name','Auricular S20 Rosa').single();
     assert.ok(!product.error);
     const {id,sale_price,stock}=product.data;
@@ -388,49 +387,26 @@ export async function runIsolatedScenarios({ a, b, service, ownerA, ownerB, work
         const chat=await service.from('omni_conversations').insert({owner_uid:ownerA,connection_id:connection.data.id,
           external_id:randomUUID(),control:'suggest',version:1}).select('id').single();
         assert.ok(!chat.error);
-        const now=new Date().toISOString();
+        const now=new Date().toISOString(),question='¿Cuánto sale el Auricular S20 Rosa?';
         const message=await service.from('omni_messages').insert({owner_uid:ownerA,conversation_id:chat.data.id,
-          external_id:randomUUID(),direction:'incoming',status:'received',body:'¿Cuánto sale el Auricular S20 Rosa?',
-          occurred_at:now,updated_at:now});
+          external_id:randomUUID(),direction:'incoming',status:'received',body:question,occurred_at:now,updated_at:now});
         assert.ok(!message.error);
         const suggestion=await service.from('omni_suggestions').insert({owner_uid:ownerA,
           conversation_id:chat.data.id,version:1,available_at:now}).select('id').single();
         assert.ok(!suggestion.error);
-        let changed=false,finished=false,providerCalls=0,errors=0;
-        async function transport(_url,init) {
-          const body=JSON.parse(init.body);
-          try {
-            let data=null;
-            if(body.action==='media_config') data={enabled:false};
-            else if(['training_claim','simulation_claim','teaching_media_claim'].includes(body.action)) data=null;
-            else if(body.action==='memory_v2_read') data=await rpc(service,'ai_conversation_compact',
-              {p_action:'read',p_owner:ownerA,p_worker:worker,p_suggestion:body.id});
-            else if(body.action==='context') {
-              data=await rpc(service,'omni_suggestion_context_v2',{p_owner:ownerA,p_worker:worker,p_id:body.id,
-                p_payload:{embedding:body.embedding,model:body.model,catalog_protocol:body.catalog_protocol,
-                  question:body.question,original_question:body.original_question,unified_protocol:body.unified_protocol}});
-              assert.ok(data?.products?.some(p=>p.id===id));
-              await updateProduct(change);
-              changed=true;
-            } else if(body.action==='claim') {
-              data=await rpc(service,'omni_suggestion_worker',{p_action:'claim',p_owner:ownerA,p_worker:worker});
-              if(data) assert.equal(data.id,suggestion.data.id);
-            } else if(['complete','fail'].includes(body.action)) {
-              data=await rpc(service,'omni_suggestion_worker',{p_action:body.action,p_owner:ownerA,p_worker:worker,
-                p_id:body.id,p_payload:body.action==='complete'?{answer:body.answer}:{}});
-              finished=true;
-            } else throw new Error('unsupported_action');
-            return Response.json({data});
-          } catch {errors++;return Response.json({}, {status:409});}
-        }
-        const deadline=Date.now()+30000;
-        await runOmnichannelLoop({endpoint:'http://127.0.0.1/isolated',token:'isolated',workerId:worker,
-          isStopping:()=>finished||Date.now()>deadline,canProcess:()=>true,log:()=>{},
-          runtime:{fetch:transport,embedQuery:async()=>null,wait:()=>wait(100)},
-          generateCodex:async()=>{providerCalls++;throw new Error('unexpected_provider');}});
-        assert.equal(errors,0);
-        assert.ok(changed&&finished);
-        assert.equal(providerCalls,0);
+        const claimed=await rpc(service,'omni_suggestion_worker',{p_action:'claim',p_owner:ownerA,p_worker:worker});
+        assert.equal(claimed?.id,suggestion.data.id);
+        const plan={intent:'product',audience:'retail',audienceQuote:'',productQuery:'Auricular S20 Rosa',
+          productQuote:'Auricular S20 Rosa',reference:'new',selected:false,locality:'',localityQuote:'',
+          retrievalQuery:question,complexity:'simple',confidence:'high'};
+        const context=await rpc(service,'ai_omni_semantic_context',{p_owner:ownerA,p_worker:worker,p_id:suggestion.data.id,
+          p_payload:{question,original_question:question,unified_protocol:2,catalog_protocol:1,embedding:null},
+          p_plan:plan});
+        assert.ok(context?.products?.some(p=>p.id===id));
+        await updateProduct(change);
+        const result=await rpc(service,'ai_omni_semantic_finish',{p_action:'complete',p_owner:ownerA,p_worker:worker,
+          p_id:suggestion.data.id,p_payload:{answer:'Auricular S20 Rosa · $'+sale_price}});
+        assert.equal(result?.reason,'catalog_changed');
         const stored=await service.from('omni_suggestions').select('status,answer').eq('id',suggestion.data.id).single();
         assert.ok(!stored.error);
         assert.equal(stored.data.status,'pending');

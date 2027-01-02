@@ -4,8 +4,9 @@ import { readFile } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { runOmnichannelLoop } from '../tools/rivastock-ai-bridge/src/omnichannel/loop.ts';
+import { semanticTestProvider } from '../tools/rivastock-ai-bridge/test/semantic-test-provider.ts';
 
-test('unified SQL context reaches the worker fast path only for redundant price context', async () => {
+test('unified SQL context preserves current prices and refreshes context across turns', async () => {
   const db = new PGlite();
   const owner='10000000-0000-4000-8000-000000000001', worker='20000000-0000-4000-8000-000000000001';
   const product='41111111-1111-4111-8111-111111111111', chat='30000000-0000-4000-8000-000000000001';
@@ -94,6 +95,7 @@ test('unified SQL context reaches the worker fast path only for redundant price 
           case 'context': {
             data=(await q('SELECT omni_suggestion_context_v2($1,$2,$3,$4::jsonb) r',
               [owner,worker,body.id,JSON.stringify(body)]))[0].r;
+            data={...data,semantic_plan:body.semantic_plan};
             contexts.push(data);
             break;
           }
@@ -102,6 +104,8 @@ test('unified SQL context reaches the worker fast path only for redundant price 
             if(results.length===1) await q("UPDATE fixture_state SET state='{\"query\":\"otra consulta\"}'");
             break;
           case 'media_config': data={enabled:false}; break;
+          case 'semantic_scope': data={ok:true}; break;
+          case 'turn_current': data={current:true}; break;
           case 'memory_v2_read': case 'training_claim': case 'simulation_claim': case 'teaching_media_claim': break;
           default: errors.push('Unexpected action '+body.action);
         }
@@ -112,14 +116,14 @@ test('unified SQL context reaches the worker fast path only for redundant price 
     await runOmnichannelLoop({endpoint:'https://test.invalid',token:'test',workerId:worker,
       isStopping:()=>results.length===ids.length || Date.now()>deadline,canProcess:()=>true,log:()=>{},
       runtime:{fetch:transport,embedQuery:async()=>Array(384).fill(0),wait:()=>wait(5)},
-      generateCodex:async()=>{calls++;return `[[PRODUCTO:${product}]]`;}});
+      generateCodex:semanticTestProvider(async()=>{calls++;return `[[PRODUCTO:${product}]]`;})});
     assert.deepEqual(errors,[]);
     assert.equal(results.length,2);
     assert.equal(contexts[0].task_state.search_notice,'Te puedo ofrecer estas opciones:\n• Auricular S20 Rosa · $ 21.900 (disponible)');
     assert.equal(contexts[1].task_state.query,'otra consulta');
-    assert.equal(calls,1);
+    assert.equal(calls,2);
     assert.equal(results[0].action,'complete');
-    assert.equal(results[0].answer,'Auricular S20 Rosa · $21.900 (disponible)');
+    assert.equal(results[0].answer,'Auricular S20 Rosa · $21.900');
     assert.equal(results[1].action,'complete');
   } finally { await db.close(); }
 });

@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { runOmnichannelLoop } from '../tools/rivastock-ai-bridge/src/omnichannel/loop.ts';
+import { semanticTestProvider } from '../tools/rivastock-ai-bridge/test/semantic-test-provider.ts';
 
 test('worker, catalog SQL and dispatch guard agree on variant identity and changed prices', async () => {
   const db = new PGlite();
@@ -66,7 +67,7 @@ test('worker, catalog SQL and dispatch guard agree on variant identity and chang
           case 'context': {
             const row = (await q('SELECT omni_suggestion_context_v2($1,$2,$3,$4::jsonb) r',
               [owner,worker,body.id,JSON.stringify(body)]))[0].r;
-            data = { ...row, sources:[] };
+            data = { ...row, sources:[], semantic_plan:body.semantic_plan };
             break;
           }
           case 'complete': case 'fail': {
@@ -80,6 +81,8 @@ test('worker, catalog SQL and dispatch guard agree on variant identity and chang
             break;
           }
           case 'media_config': data = { enabled:false }; break;
+          case 'semantic_scope': data = {ok:true}; break;
+          case 'turn_current': data = {current:true}; break;
           case 'memory_v2_read': case 'training_claim': case 'simulation_claim': case 'teaching_media_claim': break;
           default: errors.push('Unexpected action: ' + body.action);
         }
@@ -90,14 +93,14 @@ test('worker, catalog SQL and dispatch guard agree on variant identity and chang
     await runOmnichannelLoop({ endpoint:'https://test.invalid', token:'test', workerId:worker,
       isStopping:()=>completed.length === ids.length || Date.now()>deadline, canProcess:()=>true, log:()=>{},
       runtime:{fetch:transport,embedQuery:async()=>Array(384).fill(0),wait:()=>wait(5)},
-      generateCodex:async ({prompt}) => {
+      generateCodex:semanticTestProvider(async ({prompt}) => {
         const crossed = prompt.includes('PREGUNTA ACTUAL: Precio cruzado');
         if (prompt.includes('PREGUNTA ACTUAL: Precio desactualizado'))
           await q('UPDATE products SET sale_price=35000 WHERE id=$1',[white]);
         if (prompt.includes('PREGUNTA ACTUAL: Variante agotada'))
           await q('UPDATE products SET stock=0 WHERE id=$1',[white]);
         return JSON.stringify({message:(crossed ? 'Pava Blanca sale ' : '') + `[[PRODUCTO:${crossed ? black : white}]]`});
-      },
+      }),
     });
     assert.deepEqual(errors, []);
     assert.equal(completed.length, ids.length);

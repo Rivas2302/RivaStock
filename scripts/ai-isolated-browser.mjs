@@ -97,8 +97,7 @@ export async function runIsolatedBrowser({root,origin,anon,email,password,client
     const upload=page.locator('input[type="file"]').last();
     for(const [stageName,name,mime,bytes] of [
       ['pdf','guia.pdf','application/pdf',Buffer.from(pdf.output('arraybuffer'))],
-      ['docx','guia.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document',Buffer.from(word)],
-      ['image_ocr','guia.png','image/png',Buffer.from(image,'base64')]
+      ['docx','guia.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document',Buffer.from(word)]
     ]) {
       stage=stageName;
       await upload.setInputFiles({name,mimeType:mime,buffer:bytes});
@@ -116,6 +115,12 @@ export async function runIsolatedBrowser({root,origin,anon,email,password,client
       assert.match(text,/30/);
       await page.getByRole('button',{name:'Descartar',exact:true}).click();
     }
+    // Training images are sent for direct visual analysis.
+    stage='image_vision';
+    await upload.setInputFiles({name:'guia.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')});
+    await page.getByAltText('Captura adjunta').waitFor({state:'visible',timeout:30000});
+    await page.getByText('Análisis visual directo · sin OCR').waitFor({state:'visible',timeout:30000});
+    await page.getByRole('button',{name:'Quitar imagen'}).click();
     stage='invalid_attachment';
     await upload.setInputFiles({name:'invalido.pdf',mimeType:'application/pdf',buffer:Buffer.from('no es un PDF')});
     await page.getByRole('alert').filter({hasText:'El archivo no es un PDF válido'}).waitFor({timeout:30000});
