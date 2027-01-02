@@ -342,8 +342,8 @@ async function applyIsolatedMigrations(network,nonce,project,directory,selectedF
     if(!/^\d+_[a-zA-Z0-9_]+\.sql$/.test(file)) throw new Error('unexpected_migration');
     const sql=await readFile(join(directory,file),'utf8');
     positions.push({file,start:line+1});
-    chunks.push(`\\echo RIVA_AI_MIGRATION_${file}\n`,sql,'\n');
-    line+=2+(sql.match(/\n/g)?.length??0);
+    chunks.push(`\\echo RIVA_AI_MIGRATION_${file}\n`,sql,'\n;\n');
+    line+=3+(sql.match(/\n/g)?.length??0);
   }
   const result=spawnSync('docker',['exec','-i',database,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-v','ECHO=errors','-f','-'],{
     input:chunks.join(''),encoding:'utf8',env:safeEnv(),windowsHide:true,timeout:600000,maxBuffer:32*1024*1024});
@@ -382,7 +382,7 @@ async function applyIsolatedMigrations(network,nonce,project,directory,selectedF
       }
     }
     error.diagnostic={operation:'psql_migrations',...(markers.length?{last_migration:markers.at(-1)[1]}:{}),
-      ...(state?{sqlstate:state}:{}),...(position?{line:localLine-position.start+1}:{}),...(matches.length?{echo_matches:matches.slice(-4)}:{}),
+      ...(state?{sqlstate:state}:{}),...(position?{line:localLine-position.start+1}:{}),...(matches.length?{echo_matches:matches.slice(-20)}:{}),
       ...(kind?{kind}:{}),...(words?{words}:{}),...(token?{token_sha256:createHash('sha256').update(token).digest('hex').slice(0,16)}:{})};
     throw error;
   }
